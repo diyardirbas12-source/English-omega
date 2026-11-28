@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-private fun EmmaAnimatedPortrait(state: TutorState) {
+private fun EmmaAnimatedPortrait(state: TutorState, audioLevel: Float) {
     val motion = rememberInfiniteTransition(label = "emma_motion")
     val floatY by motion.animateFloat(
         initialValue = -1.5f,
@@ -87,19 +87,11 @@ private fun EmmaAnimatedPortrait(state: TutorState) {
         ),
         label = "emma_float"
     )
-    val pulse by motion.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(520, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "emma_speech_pulse"
-    )
+    val pulse = 0.25f + audioLevel.coerceIn(0f, 1f) * 1.4f
     val targetScale = when (state) {
         TutorState.LISTENING -> 1.025f
         TutorState.THINKING -> 1.012f
-        TutorState.SPEAKING -> 1.035f
+        TutorState.SPEAKING -> 1.025f + audioLevel.coerceIn(0f, 1f) * 0.018f
         else -> 1f
     }
     val stateScale by animateFloatAsState(
@@ -186,6 +178,7 @@ private fun EnglishOmegaApp() {
     var apiKey by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(CefrLevel.B1) }
     var tutorState by remember { mutableStateOf(TutorState.OFFLINE) }
+    var speechLevel by remember { mutableFloatStateOf(0f) }
     var engineRevision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("لم يتم تحميل نموذج ذكاء اصطناعي بعد. افتح «النماذج» لإضافة نموذج محلي.") }
@@ -370,7 +363,7 @@ private fun EnglishOmegaApp() {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    EmmaAnimatedPortrait(state = tutorState)
+                    EmmaAnimatedPortrait(state = tutorState, audioLevel = speechLevel)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -495,10 +488,23 @@ private fun EnglishOmegaApp() {
                                 if (message.fromTutor) TextButton(onClick = {
                                     scope.launch {
                                         tutorState = TutorState.SPEAKING
-                                        val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
-                                        if (kokoroReady) kokoroSpeaker.speak(message.text, speakerId = 7)
-                                        else status = "Kokoro غير مثبت؛ ثبّت نموذج النطق من «النماذج»."
-                                        tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
+                                        speechLevel = 0f
+                                        try {
+                                            val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+                                            if (kokoroReady) {
+                                                val played = kokoroSpeaker.speak(message.text, speakerId = 7) { level ->
+                                                    scope.launch(Dispatchers.Main.immediate) { speechLevel = level }
+                                                }
+                                                if (!played) status = "تعذر تشغيل صوت Emma."
+                                            } else {
+                                                status = "Kokoro غير مثبت؛ ثبّت نموذج النطق من «النماذج»."
+                                            }
+                                        } catch (error: Exception) {
+                                            status = "تعذر تشغيل صوت Emma: ${error.message}"
+                                        } finally {
+                                            speechLevel = 0f
+                                            tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
+                                        }
                                     }
                                 }, contentPadding = PaddingValues(0.dp)) {
                                     Icon(Icons.Default.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(17.dp))
