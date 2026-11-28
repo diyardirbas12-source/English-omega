@@ -1,23 +1,49 @@
 # ENGLISH Ω — parallel implementation status
 
-This branch advances all five workstreams together. A source file or a successful APK build is not evidence that native inference, speech quality, or device behaviour has been validated.
+This branch now contains implementation work across all five workstreams. The status below distinguishes committed source code from successful build evidence and physical-device validation.
 
-## Workstreams
+## 1. Native AI engines
 
-1. **Native AI:** pin and compile upstream llama.cpp and whisper.cpp for Android ABIs; implement JNI lifecycle and streaming inference/transcription; validate a small GGUF and Whisper model on a physical device. Until the JNI methods are backed by upstream APIs, local inference is not complete.
-2. **Voice:** download Kokoro model assets into private storage, verify their layout and checksums, initialize sherpa-onnx, connect its suspend speech API to Emma, and provide Android TTS fallback.
-3. **Learning:** retain all six CEFR levels; build placement, skill-specific exercises, deterministic grading, mistake persistence, spaced repetition, and adaptive recommendations based on sufficient attempts.
-4. **Emma/UI:** expose idle/listening/thinking/speaking states, report model installation/readiness, prevent blocking the UI, and add waveform/viseme timing only after reliable audio callbacks exist.
-5. **Release:** run CI for debug/release variants, unit tests, ABI checks, model-free install tests, then install and exercise the APK on a physical Android device. A signed release requires a user-provided signing configuration and must never commit credentials.
+- CMake FetchContent pins upstream `ggml-org/llama.cpp` at `v1.1.0` and `ggml-org/whisper.cpp` at `v1.9.6`.
+- JNI bridge implements GGUF loading, prompt tokenization/decoding and greedy token generation through llama.cpp.
+- JNI bridge implements Whisper model loading and transcription of mono 16 kHz PCM16 audio.
+- Kotlin `OfflineNativeEngines` owns native handles and runs inference on IO dispatchers.
+- The UI can discover and load installed GGUF/Whisper files; Emma chat uses local llama.cpp when a model has been loaded, otherwise it uses the configured OpenAI-compatible endpoint.
+- Microphone input uses a six-second AudioRecord capture and Whisper when a local model is loaded; Android SpeechRecognizer remains the fallback.
+- **Not yet verified:** Android NDK compilation against both pinned upstream tags, inference on a physical device, model compatibility, memory/performance on the target phone, and audio transcription quality. A JNI implementation in source is not proof of runtime success.
 
-## Offline model storage
+## 2. Voice and model management
 
-All model files are downloaded on demand into app-private storage. The app does not bundle multi-gigabyte weights. Downloads require HTTPS, have a caller-defined size cap, are written to temporary files, and optionally verify SHA-256. ZIP extraction rejects path traversal.
+- In-app model manager supports HTTPS downloads for GGUF, Whisper and Kokoro ZIP archives, size caps, temporary files and optional SHA-256 verification.
+- ZIP extraction rejects path traversal.
+- sherpa-onnx/Kokoro adapter is connected to Emma's speak action, with Android TextToSpeech fallback.
+- Models are stored in app-private storage and are not bundled in the APK.
+- **Not yet verified:** the actual archive layout for a selected Kokoro release, sherpa-onnx runtime initialization with that archive, naturalness/latency, and alignment callbacks. Emma's state changes are not phoneme/viseme lip-sync.
 
-## Current limitations
+## 3. CEFR and adaptive learning
 
-- The JNI bridge currently reports unavailable and must be replaced with actual llama.cpp/whisper.cpp calls.
-- GGUF and Whisper model files are not included in the repository.
-- Kokoro's Android AAR and adapter exist, but the upstream API signature and a real Kokoro archive still need build/runtime verification.
-- CEFR level labels exist; this branch adds adaptive domain logic but does not yet constitute a complete curriculum or validated placement test.
-- No physical-device test can be claimed from GitHub Actions alone.
+- Six CEFR levels (A1–C2), a short 18-item diagnostic quiz with Arabic explanations, and estimated placement.
+- Room schema v3 persists exercise attempts with a 2→3 migration.
+- Adaptive practice records attempts and recommends a focus skill; promotion requires at least ten recent attempts and the configured accuracy thresholds.
+- Existing vocabulary review and mistake logging remain in place.
+- **Not yet complete:** comprehensive curriculum coverage, skill-balanced validated item bank, listening/reading/writing/speaking rubrics, calibration against a recognized CEFR assessment, and AI-generated exercise quality controls. The diagnostic is indicative, not a certificate.
+
+## 4. Emma and UI
+
+- Emma can use the local LLM when loaded, configured remote API otherwise, Kokoro speech when installed, and system TTS as fallback.
+- UI exposes model management, CEFR placement, adaptive practice, and microphone status.
+- **Not yet implemented:** reliable phoneme timing, lip-sync/visemes, expressive animation states driven by playback callbacks, and accessibility/usability testing.
+
+## 5. Build and release validation
+
+- GitHub Actions builds a debug APK and publishes it as an artifact.
+- Superseded pull-request builds are cancelled to reduce duplicate native compilation.
+- **Release is not complete until** the current branch build and unit tests pass, APK is installed on a physical Android device, both native engines and Kokoro are exercised with real model files, ABI/package contents are checked, and a signed release is configured without committing secrets.
+
+## Model storage and security
+
+All model weights are user-selected and downloaded on demand. The installer requires HTTPS, applies a caller-defined maximum size, writes temporary files, optionally verifies SHA-256, and safely extracts ZIP paths. No model URL or checksum should be treated as trusted merely because a user entered it; use official project releases and verify published hashes.
+
+## Current evidence
+
+The source changes are committed to `feature/parallel-ai-learning-release` and remain in draft PR #1. The latest CI run must be checked against the exact PR head SHA before any APK is distributed. No physical-device test has been performed by this workflow.
