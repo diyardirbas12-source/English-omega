@@ -41,6 +41,7 @@ import com.englishomega.app.data.room.LearningDatabaseProvider
 import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
+import com.englishomega.app.domain.CefrPlacementDialog
 import com.englishomega.app.domain.SpacedRepetitionService
 import com.englishomega.app.domain.RecallGrade
 import kotlinx.coroutines.launch
@@ -85,6 +86,7 @@ private fun EnglishOmegaApp() {
     var status by remember { mutableStateOf("اضبط عنوان خادم النموذج ثم ابدأ المحادثة.") }
     var showSettings by remember { mutableStateOf(false) }
     var showModelManager by remember { mutableStateOf(false) }
+    var showPlacement by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
 
@@ -144,6 +146,16 @@ private fun EnglishOmegaApp() {
     }
 
     if (showModelManager) OfflineModelManagerDialog(onDismiss = { showModelManager = false })
+    if (showPlacement) CefrPlacementDialog(
+        onDismiss = { showPlacement = false },
+        onComplete = { result ->
+            level = result.estimatedLevel
+            scope.launch {
+                val previous = dao.observeProgress().first() ?: LearningProgressEntity()
+                dao.saveProgress(previous.copy(cefrLevel = result.estimatedLevel.name, updatedAt = System.currentTimeMillis()))
+            }
+        }
+    )
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,6 +173,7 @@ private fun EnglishOmegaApp() {
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = { showModelManager = true }) { Text("النماذج") }
+                    TextButton(onClick = { showPlacement = true }) { Text("اختبار CEFR") }
                     TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
                 }
             }
