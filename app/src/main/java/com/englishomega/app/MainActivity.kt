@@ -183,9 +183,6 @@ private fun EnglishOmegaApp() {
             )
         }
     }
-    val nextLessons = remember(adaptiveAttempts, level) {
-        AdaptiveLearningEngine().planNextLessons(adaptiveAttempts, level)
-    }
     var showVocabulary by remember { mutableStateOf(false) }
     var newWord by remember { mutableStateOf("") }
     var newMeaning by remember { mutableStateOf("") }
@@ -196,6 +193,9 @@ private fun EnglishOmegaApp() {
     var model by remember { mutableStateOf("local-model") }
     var apiKey by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(CefrLevel.B1) }
+    val nextLessons = remember(adaptiveAttempts, level) {
+        AdaptiveLearningEngine().planNextLessons(adaptiveAttempts, level)
+    }
     var tutorState by remember { mutableStateOf(TutorState.OFFLINE) }
     var speechLevel by remember { mutableFloatStateOf(0f) }
     var engineRevision by remember { mutableIntStateOf(0) }
