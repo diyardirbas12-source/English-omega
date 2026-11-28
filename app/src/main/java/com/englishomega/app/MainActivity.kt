@@ -155,7 +155,7 @@ private fun EnglishOmegaApp() {
                     }
                     append("Student: ")
                     append(question)
-                    append('\nEmma:')
+                    append("\nEmma:")
                 }
                 offlineEngines.generate(prompt, 320).map { com.englishomega.app.data.ai.TutorReply(it) }
             } else {
