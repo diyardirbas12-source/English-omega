@@ -4,7 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [VocabularyEntity::class, MistakeEntity::class, LearningProgressEntity::class],
+    entities = [VocabularyEntity::class, MistakeEntity::class, LearningProgressEntity::class, ExerciseAttemptEntity::class],
     version = 3,
     exportSchema = false
 )
