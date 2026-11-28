@@ -26,7 +26,8 @@ class SherpaKokoroSpeaker(context: Context) {
         File(modelDir, "model.onnx").isFile &&
         File(modelDir, "voices.bin").isFile &&
         File(modelDir, "tokens.txt").isFile &&
-        File(modelDir, "lexicon-en-us.txt").isFile
+        File(modelDir, "lexicon-us-en.txt").isFile &&
+        File(modelDir, "espeak-ng-data").isDirectory
 
     @Synchronized
     fun initialize(): Boolean {
@@ -35,8 +36,14 @@ class SherpaKokoroSpeaker(context: Context) {
         val config = getOfflineTtsConfig(
             modelDir = modelDir.absolutePath,
             modelName = "model.onnx",
+            acousticModelName = "",
+            vocoder = "",
             voices = "voices.bin",
-            lexicon = "lexicon-en-us.txt",
+            lexicon = "lexicon-us-en.txt",
+            dataDir = File(modelDir, "espeak-ng-data").absolutePath,
+            dictDir = "",
+            ruleFsts = "",
+            ruleFars = "",
             numThreads = 2
         )
         tts = OfflineTts(config = config)
