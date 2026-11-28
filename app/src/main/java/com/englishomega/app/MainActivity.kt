@@ -132,7 +132,7 @@ private fun EnglishOmegaApp() {
                 Image(
                     painter = painterResource(id = R.drawable.tutor_emma),
                     contentDescription = "Emma, AI English tutor",
-                    modifier = Modifier.size(58.dp).clip(CircleShape),
+                    modifier = Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(22.dp)),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(Modifier.width(12.dp))
