@@ -73,7 +73,9 @@ class OfflineModelInstaller(context: Context) {
                     val target = File(destination, "kokoro-en-v0_19")
                     extractZipSafely(temp, target)
                     check(File(target, "model.onnx").isFile && File(target, "tokens.txt").isFile &&
-                        File(target, "voices.bin").isFile) { "Kokoro archive is missing required model files." }
+                        File(target, "voices.bin").isFile && File(target, "lexicon-en-us.txt").isFile) {
+                        "Kokoro archive must contain model.onnx, tokens.txt, voices.bin and lexicon-en-us.txt."
+                    }
                     temp.delete()
                     onProgress(100)
                     target
@@ -99,25 +101,51 @@ class OfflineModelInstaller(context: Context) {
             mkdirs()
         }
         try {
+            var expandedBytes = 0L
+            var entries = 0
             ZipInputStream(archive.inputStream().buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
+                    entries++
+                    require(entries <= 20_000) { "Kokoro archive contains too many entries." }
                     val out = File(staging, entry.name).canonicalFile
                     require(out.path.startsWith(staging.canonicalPath + File.separator) || out == staging) {
                         "Unsafe path in model archive."
                     }
-                    if (entry.isDirectory) out.mkdirs() else {
+                    if (entry.isDirectory) {
+                        out.mkdirs()
+                    } else {
                         out.parentFile?.mkdirs()
-                        out.outputStream().buffered().use { zip.copyTo(it) }
+                        out.outputStream().buffered().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = zip.read(buffer)
+                                if (count < 0) break
+                                expandedBytes += count
+                                require(expandedBytes <= 3L * 1024 * 1024 * 1024) {
+                                    "Expanded Kokoro archive exceeds the 3 GB safety limit."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                        }
                     }
                     zip.closeEntry()
                 }
             }
+            val modelFile = staging.walkTopDown().firstOrNull { it.isFile && it.name == "model.onnx" }
+                ?: error("Kokoro archive does not contain model.onnx.")
+            val modelRoot = modelFile.parentFile ?: error("Invalid Kokoro model directory.")
+            val required = listOf("model.onnx", "tokens.txt", "voices.bin", "lexicon-en-us.txt")
+            require(required.all { File(modelRoot, it).isFile }) {
+                "Kokoro archive must include all required files in one directory."
+            }
             target.deleteRecursively()
-            check(staging.renameTo(target)) { "Could not finalize Kokoro model directory." }
+            check(modelRoot.renameTo(target)) { "Could not finalize Kokoro model directory." }
         } catch (error: Throwable) {
             staging.deleteRecursively()
             throw error
+        } finally {
+            staging.deleteRecursively()
         }
     }
 }
