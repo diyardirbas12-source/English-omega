@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.englishomega.app.data.ai.TutorClient
 import com.englishomega.app.data.room.LearningDatabaseProvider
+import com.englishomega.app.data.room.ConversationMessageEntity
 import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
@@ -224,6 +225,16 @@ private fun EnglishOmegaApp() {
     DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
 
     LaunchedEffect(Unit) {
+        val saved = withContext(Dispatchers.IO) { dao.getRecentConversationMessages(200).reversed() }
+        if (saved.isNotEmpty()) {
+            messages.clear()
+            history.clear()
+            saved.forEach { row ->
+                val fromTutor = row.role == "assistant"
+                messages.add(ChatMessage(row.content, fromTutor))
+                history.add(row.role to row.content)
+            }
+        }
         status = "جارٍ تثبيت نماذج الذكاء الاصطناعي المضمّنة داخل التطبيق…"
         val bundled = withContext(Dispatchers.IO) {
             com.englishomega.app.models.BundledModelInstaller.install(context)
@@ -265,6 +276,10 @@ private fun EnglishOmegaApp() {
         input = ""
         messages.add(ChatMessage(question, false))
         history.add("user" to question)
+        scope.launch(Dispatchers.IO) {
+            dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = question))
+            dao.trimConversationHistory(200)
+        }
         busy = true
         tutorState = TutorState.THINKING
         status = "Emma is preparing a response…"
@@ -303,6 +318,10 @@ private fun EnglishOmegaApp() {
             result.onSuccess { answer ->
                 messages.add(ChatMessage(answer.text, true))
                 history.add("assistant" to answer.text)
+                withContext(Dispatchers.IO) {
+                    dao.insertConversationMessage(ConversationMessageEntity(role = "assistant", content = answer.text))
+                    dao.trimConversationHistory(200)
+                }
                 val correction = Regex("(?im)^\\s*Correction:\\s*(.+)$").find(answer.text)?.groupValues?.getOrNull(1)
                 if (correction != null) {
                     dao.insertMistake(MistakeEntity(originalText = question, correction = correction, explanationArabic = answer.text.take(1200)))
