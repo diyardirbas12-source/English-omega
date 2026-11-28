@@ -219,20 +219,24 @@ private fun EnglishOmegaApp() {
                     com.englishomega.app.models.OfflineModelKind.LLAMA_GGUF -> {
                         status = "جارٍ تحميل نموذج اللغة المحلي…"
                         offlineEngines.loadLlama(installed).onSuccess {
+                            engineRevision++
+                            tutorState = TutorState.IDLE
                             status = "تم تحميل نموذج llama.cpp المحلي بنجاح."
-                        }.onFailure { status = "فشل تحميل llama.cpp: ${it.message}" }
+                        }.onFailure { status = "فشل تحميل llama.cpp: " + it.message }
                     }
                     com.englishomega.app.models.OfflineModelKind.WHISPER -> {
                         status = "جارٍ تحميل نموذج التعرف الصوتي…"
                         offlineEngines.loadWhisper(installed).onSuccess {
+                            engineRevision++
                             status = "تم تحميل whisper.cpp بنجاح."
-                        }.onFailure { status = "فشل تحميل Whisper: ${it.message}" }
+                        }.onFailure { status = "فشل تحميل Whisper: " + it.message }
                     }
                     com.englishomega.app.models.OfflineModelKind.KOKORO_ZIP -> {
                         status = "جارٍ تهيئة Kokoro…"
                         val ready = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+                        engineRevision++
                         status = if (ready) "تم تثبيت Kokoro وتهيئته بنجاح." else
-                            "اكتمل فك الضغط، لكن ملفات Kokoro أو مساراتها غير مكتملة."
+                            "اكتمل التنزيل، لكن ملفات Kokoro أو مساراتها غير مكتملة."
                     }
                 }
             }
@@ -364,7 +368,7 @@ private fun EnglishOmegaApp() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(when (tutorState) {
                     TutorState.OFFLINE -> "Emma غير متصلة بمحرك الذكاء الاصطناعي"
-                    TutorState.IDLE -> if (offlineEngines.isLlamaLoaded) "Emma جاهزة • نموذج محلي" else "Emma جاهزة للإعداد"
+                    TutorState.IDLE -> if (engineRevision >= 0 && offlineEngines.isLlamaLoaded) "Emma جاهزة • نموذج محلي" else "Emma بانتظار تحميل نموذج اللغة"
                     TutorState.LISTENING -> "Emma تستمع…"
                     TutorState.THINKING -> "Emma تفكر…"
                     TutorState.SPEAKING -> "Emma تتحدث…"
@@ -385,8 +389,9 @@ private fun EnglishOmegaApp() {
                                     scope.launch {
                                         tutorState = TutorState.SPEAKING
                                         val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
-                                        if (kokoroReady) kokoroSpeaker.speak(message.text) else speaker.speak(message.text)
-                                        tutorState = TutorState.IDLE
+                                        if (kokoroReady) kokoroSpeaker.speak(message.text, speakerId = 7)
+                                        else status = "Kokoro غير مثبت؛ ثبّت نموذج النطق من «النماذج»."
+                                        tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
                                     }
                                 }, contentPadding = PaddingValues(0.dp)) {
                                     Icon(Icons.Default.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(17.dp))
