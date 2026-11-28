@@ -26,8 +26,7 @@ class SherpaKokoroSpeaker(context: Context) {
         File(modelDir, "model.onnx").isFile &&
         File(modelDir, "voices.bin").isFile &&
         File(modelDir, "tokens.txt").isFile &&
-        File(modelDir, "lexicon-us-en.txt").isFile &&
-        File(modelDir, "espeak-ng-data").isDirectory
+        File(modelDir, "lexicon-en-us.txt").isFile
 
     @Synchronized
     fun initialize(): Boolean {
@@ -39,8 +38,8 @@ class SherpaKokoroSpeaker(context: Context) {
             acousticModelName = "",
             vocoder = "",
             voices = "voices.bin",
-            lexicon = "lexicon-us-en.txt",
-            dataDir = File(modelDir, "espeak-ng-data").absolutePath,
+            lexicon = "lexicon-en-us.txt",
+            dataDir = "",
             dictDir = "",
             ruleFsts = "",
             ruleFars = "",
@@ -82,15 +81,21 @@ class SherpaKokoroSpeaker(context: Context) {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(maxOf(minBytes, audio.samples.size * 4))
-                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(maxOf(minBytes, 64 * 1024))
+                .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
 
             try {
-                track.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
                 track.play()
-                while (track.playState == AudioTrack.PLAYSTATE_PLAYING &&
-                    track.playbackHeadPosition < audio.samples.size) {
+                var offset = 0
+                while (offset < audio.samples.size) {
+                    val written = track.write(
+                        audio.samples, offset, audio.samples.size - offset, AudioTrack.WRITE_BLOCKING
+                    )
+                    check(written > 0) { "AudioTrack failed while writing Kokoro audio: $written" }
+                    offset += written
+                }
+                while (track.playbackHeadPosition < audio.samples.size) {
                     kotlinx.coroutines.delay(20)
                 }
                 true
