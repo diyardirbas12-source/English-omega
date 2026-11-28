@@ -102,18 +102,6 @@ private fun EnglishOmegaApp() {
         AndroidSpeechRecognizer(context, onResult = { input = it; tutorState = TutorState.IDLE },
             onError = { status = it; tutorState = TutorState.IDLE })
     }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startVoiceInput()
-        else status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
-    }
-    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
-
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { kokoroSpeaker.initialize() } }
-
-    LaunchedEffect(Unit) {
-        if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
-    }
-
     fun startVoiceInput() {
         if (offlineEngines.isWhisperLoaded) {
             scope.launch {
@@ -133,6 +121,18 @@ private fun EnglishOmegaApp() {
         }
     }
 
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startVoiceInput()
+        else status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
+    }
+    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
+
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { kokoroSpeaker.initialize() } }
+
+    LaunchedEffect(Unit) {
+        if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
+    }
+
     fun sendMessage() {
         val question = input.trim()
         if (question.isEmpty() || busy) return
@@ -147,11 +147,11 @@ private fun EnglishOmegaApp() {
                 val prompt = buildString {
                     append("You are Emma, a precise English tutor. Student CEFR level: ${level.name}. ")
                     append("Reply in clear English, explain important corrections in Arabic, and include one follow-up question. ")
-                    append("When correcting, write a line beginning exactly with Correction: .\\n")
+                    append("When correcting, write a line beginning exactly with Correction: .\n")
                     history.dropLast(1).takeLast(10).forEach { (role, text) ->
                         append(if (role == "user") "Student: " else "Emma: ")
                         append(text)
-                        append('\\n')
+                        append('\n')
                     }
                     append("Student: ")
                     append(question)
