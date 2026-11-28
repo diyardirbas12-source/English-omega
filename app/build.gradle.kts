@@ -20,6 +20,10 @@ android {
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++17") } }
     }
 
+    androidResources {
+        noCompress += listOf("gguf", "bin", "onnx", "bz2")
+    }
+
     buildFeatures { compose = true }
 
     externalNativeBuild {
