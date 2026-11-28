@@ -42,6 +42,7 @@ import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
 import com.englishomega.app.domain.CefrPlacementDialog
+import com.englishomega.app.domain.AdaptivePracticeDialog
 import com.englishomega.app.domain.SpacedRepetitionService
 import com.englishomega.app.domain.RecallGrade
 import kotlinx.coroutines.launch
@@ -87,6 +88,7 @@ private fun EnglishOmegaApp() {
     var showSettings by remember { mutableStateOf(false) }
     var showModelManager by remember { mutableStateOf(false) }
     var showPlacement by remember { mutableStateOf(false) }
+    var showPractice by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
 
@@ -146,6 +148,7 @@ private fun EnglishOmegaApp() {
     }
 
     if (showModelManager) OfflineModelManagerDialog(onDismiss = { showModelManager = false })
+    if (showPractice) AdaptivePracticeDialog(dao = dao, level = level, onDismiss = { showPractice = false })
     if (showPlacement) CefrPlacementDialog(
         onDismiss = { showPlacement = false },
         onComplete = { result ->
@@ -174,6 +177,7 @@ private fun EnglishOmegaApp() {
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = { showModelManager = true }) { Text("النماذج") }
                     TextButton(onClick = { showPlacement = true }) { Text("اختبار CEFR") }
+                    TextButton(onClick = { showPractice = true }) { Text("تدريب تكيفي") }
                     TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
                 }
             }
