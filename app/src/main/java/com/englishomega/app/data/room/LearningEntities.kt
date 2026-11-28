@@ -11,7 +11,10 @@ data class VocabularyEntity(
     val example: String,
     val level: String,
     val createdAt: Long = System.currentTimeMillis(),
-    val nextReviewAt: Long = System.currentTimeMillis()
+    val nextReviewAt: Long = System.currentTimeMillis(),
+    val repetitions: Int = 0,
+    val intervalDays: Int = 0,
+    val easeFactor: Double = 2.5
 )
 
 @Entity(tableName = "mistakes")
