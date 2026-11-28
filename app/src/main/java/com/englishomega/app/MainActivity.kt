@@ -9,6 +9,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -63,6 +71,53 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { MaterialTheme(colorScheme = NightScheme) { EnglishOmegaApp() } }
     }
+}
+
+
+@Composable
+private fun EmmaAnimatedPortrait(state: TutorState) {
+    val breathing = rememberInfiniteTransition(label = "emma_breathing")
+    val floatY by breathing.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emma_float"
+    )
+    val targetScale = when (state) {
+        TutorState.LISTENING -> 1.025f
+        TutorState.THINKING -> 1.012f
+        TutorState.SPEAKING -> 1.035f
+        else -> 1f
+    }
+    val stateScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "emma_state_scale"
+    )
+    val tilt = when (state) {
+        TutorState.LISTENING -> -1.2f
+        TutorState.THINKING -> 0.8f
+        TutorState.SPEAKING -> 0f
+        else -> 0f
+    }
+    Image(
+        painter = painterResource(id = R.drawable.tutor_emma),
+        contentDescription = "Emma, AI English tutor",
+        modifier = Modifier
+            .width(112.dp)
+            .height(128.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .graphicsLayer {
+                translationY = floatY
+                scaleX = stateScale
+                scaleY = stateScale
+                rotationZ = tilt
+            },
+        contentScale = ContentScale.Crop
+    )
 }
 
 @Composable
@@ -269,12 +324,7 @@ private fun EnglishOmegaApp() {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = R.drawable.tutor_emma),
-                        contentDescription = "Emma, AI English tutor",
-                        modifier = Modifier.width(112.dp).height(128.dp).clip(RoundedCornerShape(18.dp)),
-                        contentScale = ContentScale.Crop
-                    )
+                    EmmaAnimatedPortrait(state = tutorState)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
