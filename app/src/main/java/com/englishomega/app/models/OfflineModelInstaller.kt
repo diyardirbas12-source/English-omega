@@ -33,7 +33,7 @@ class OfflineModelInstaller(context: Context) {
             val destination = when (spec.kind) {
                 OfflineModelKind.LLAMA_GGUF -> File(root, "llama").apply { mkdirs() }
                 OfflineModelKind.WHISPER -> File(root, "whisper").apply { mkdirs() }
-                OfflineModelKind.KOKORO_ZIP -> File(root, "tts")
+                OfflineModelKind.KOKORO_ZIP -> File(root, "tts").apply { mkdirs() }
             }
             val output = if (spec.kind == OfflineModelKind.KOKORO_ZIP)
                 File(destination, spec.fileName) else File(destination, spec.fileName)
