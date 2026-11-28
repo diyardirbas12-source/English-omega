@@ -30,19 +30,19 @@ Open the project in Android Studio with JDK 17 and Android SDK 36 installed, syn
 
 The project source is intended to use MIT or Apache-2.0 compatible components. Verify each dependency's license before distribution.
 
-## Native engine integration status (0.3.0)
+## Native engine integration status (0.3.1)
 
 - A JNI boundary and Android CMake shared-library target have been added.
 - The JNI functions currently return explicit unavailable/empty results. They are **not** llama.cpp or whisper.cpp inference implementations yet.
 - The Android app still uses the configurable OpenAI-compatible HTTP endpoint for LLM requests.
-- Speech input/output still use Android SpeechRecognizer and Android TextToSpeech.
+- Speech input still uses Android SpeechRecognizer. Offline Kokoro TTS is being integrated through the Apache-2.0 sherpa-onnx Android runtime; the voice model is downloaded separately into app-private storage.
 - GGUF model files and Whisper model files are not bundled. They must be selected/downloaded into app-private storage after a compatible native backend is integrated.
 - Room schema v2 adds SM-2-style review metadata (repetitions, interval and ease factor), a migration from schema v1, and DAO operations for due words and review scheduling.
 - The vocabulary notebook UI allows adding words and grading due reviews (Again / Good / Easy).
 
-### Licensing decision required for Piper
+### Offline TTS licensing
 
-The maintained Piper Android application currently declares GPL-3.0. This repository's stated MIT/Apache-2.0-only compatibility goal conflicts with incorporating GPL-3.0 code into the same distributed application. Piper is therefore not copied or linked in this change. A deliberate project license change or a different TTS engine is required before shipping Piper.
+Piper is not used. The selected alternative is sherpa-onnx (Apache-2.0) with the Kokoro-82M model weights (Apache-2.0). The integration uses a supplied pronunciation lexicon and does not add the separate piper-phonemize package. The model is not bundled in the APK; users/build automation must place the model files in app-private storage. Review upstream notices and the exact model package contents before redistribution.
 
 ### Native build
 
