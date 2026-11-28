@@ -155,7 +155,7 @@ private fun EnglishOmegaApp() {
                     }
                     append("Student: ")
                     append(question)
-                    append("\\nEmma:")
+                    append('\nEmma:')
                 }
                 offlineEngines.generate(prompt, 320).map { com.englishomega.app.data.ai.TutorReply(it) }
             } else {
@@ -259,10 +259,18 @@ private fun EnglishOmegaApp() {
                         Text("لا تحفظ مفتاحاً سرياً في المستودع أو داخل APK.", color = Color(0xFFFFC078), fontSize = 11.sp)
                         Button(onClick = {
                             scope.launch {
+                                status = withContext(Dispatchers.IO) {
+                                    runCatching { com.englishomega.app.nativeai.NativeEngines.engineInfo() }
+                                        .getOrElse { "تعذر تحميل المكتبة الأصلية: ${it.message}" }
+                                }
+                            }
+                        }) { Text("فحص مكتبات llama.cpp و whisper.cpp") }
+                        Button(onClick = {
+                            scope.launch {
                                 status = "جارٍ فحص ملفات النماذج المحلية…"
                                 val modelRoot = java.io.File(context.filesDir, "models")
                                 val gguf = java.io.File(modelRoot, "llama").listFiles()?.firstOrNull { it.isFile && it.extension.equals("gguf", true) }
-                                val whisper = java.io.File(modelRoot, "whisper").listFiles()?.firstOrNull { it.isFile && it.length() > 0L }
+                                val whisper = java.io.File(modelRoot, "whisper").listFiles()?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
                                 val messages = mutableListOf<String>()
                                 if (gguf != null) offlineEngines.loadLlama(gguf).onSuccess { messages += "LLM جاهز" }.onFailure { messages += "LLM: ${it.message}" }
                                 else messages += "لم يُعثر على GGUF"
