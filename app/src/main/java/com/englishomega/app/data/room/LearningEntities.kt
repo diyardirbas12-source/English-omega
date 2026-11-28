@@ -35,3 +35,13 @@ data class LearningProgressEntity(
     val totalMistakes: Int = 0,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "exercise_attempts")
+data class ExerciseAttemptEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val exerciseId: String,
+    val level: String,
+    val type: String,
+    val correct: Boolean,
+    val answeredAt: Long = System.currentTimeMillis()
+)
