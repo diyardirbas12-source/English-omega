@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <limits>
 #include <vector>
 
 #include "llama.h"
@@ -110,6 +111,7 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaGenerate(
     }
     auto samplerParams = llama_sampler_chain_default_params();
     llama_sampler * sampler = llama_sampler_chain_init(samplerParams);
+    if (!sampler) { llama_batch_free(batch); return toJava(env, "ERROR: could not initialize sampler."); }
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
     std::string output;
     const int limit = std::clamp(static_cast<int>(maxTokens), 1, 1024);
@@ -166,7 +168,9 @@ Java_com_englishomega_app_nativeai_NativeEngines_whisperTranscribe(
         [](jshort sample) { return static_cast<float>(sample) / 32768.0f; });
     std::lock_guard<std::mutex> lock(handle->mutex);
     auto params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    params.n_threads = std::max(2, static_cast<int>(std::thread::hardware_concurrency()) - 1);
+    params.n_threads = std::max(1, static_cast<int>(std::thread::hardware_concurrency()) - 1);
+    params.language = "en";
+    params.detect_language = false;
     params.print_progress = false;
     params.print_realtime = false;
     params.print_timestamps = false;
