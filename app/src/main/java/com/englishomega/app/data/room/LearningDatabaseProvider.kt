@@ -14,6 +14,21 @@ object LearningDatabaseProvider {
         }
     }
 
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS exercise_attempts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    exerciseId TEXT NOT NULL,
+                    level TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    correct INTEGER NOT NULL,
+                    answeredAt INTEGER NOT NULL
+                )
+            """.trimIndent())
+        }
+    }
+
     @Volatile private var instance: LearningDatabase? = null
 
     fun get(context: Context): LearningDatabase =
@@ -22,6 +37,6 @@ object LearningDatabaseProvider {
                 context.applicationContext,
                 LearningDatabase::class.java,
                 "english_omega_learning.db"
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
 }
