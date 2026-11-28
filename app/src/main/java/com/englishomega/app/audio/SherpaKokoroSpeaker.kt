@@ -10,12 +10,13 @@ import com.k2fsa.sherpa.onnx.getOfflineTtsConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.sqrt
 
 /**
  * Fully offline English TTS using sherpa-onnx + Kokoro.
  *
- * Model files are deliberately kept outside the APK to avoid a very large
- * install. Place the extracted Kokoro model and lexicon in app-private storage:
+ * Model files are bundled in APK assets and copied into app-private storage
+ * on first launch by BundledModelInstaller:
  * filesDir/tts/kokoro-en-v0_19/{model.onnx,voices.bin,tokens.txt,lexicon-en-us.txt}
  */
 class SherpaKokoroSpeaker(context: Context) {
@@ -49,7 +50,12 @@ class SherpaKokoroSpeaker(context: Context) {
         return true
     }
 
-    suspend fun speak(text: String, speakerId: Int = 0, speed: Float = 1.0f): Boolean =
+    suspend fun speak(
+        text: String,
+        speakerId: Int = 0,
+        speed: Float = 1.0f,
+        onAudioLevel: ((Float) -> Unit)? = null
+    ): Boolean =
         withContext(Dispatchers.IO) {
             require(text.isNotBlank()) { "Text must not be blank" }
             require(speed in 0.6f..1.5f) { "Speed must be between 0.6 and 1.5" }
@@ -89,10 +95,18 @@ class SherpaKokoroSpeaker(context: Context) {
                 track.play()
                 var offset = 0
                 while (offset < audio.samples.size) {
+                    val requested = minOf(2048, audio.samples.size - offset)
                     val written = track.write(
-                        audio.samples, offset, audio.samples.size - offset, AudioTrack.WRITE_BLOCKING
+                        audio.samples, offset, requested, AudioTrack.WRITE_BLOCKING
                     )
                     check(written > 0) { "AudioTrack failed while writing Kokoro audio: $written" }
+                    var energy = 0.0
+                    for (index in offset until offset + written) {
+                        val sample = audio.samples[index].toDouble()
+                        energy += sample * sample
+                    }
+                    val rms = sqrt(energy / written).toFloat()
+                    onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
                     offset += written
                 }
                 while (track.playbackHeadPosition < audio.samples.size) {
@@ -100,6 +114,7 @@ class SherpaKokoroSpeaker(context: Context) {
                 }
                 true
             } finally {
+                onAudioLevel?.invoke(0f)
                 track.stop()
                 track.release()
             }
