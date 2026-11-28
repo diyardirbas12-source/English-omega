@@ -52,12 +52,14 @@ jobs:
           LLVM_NM="$ANDROID_SDK_ROOT/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
           test -x "$LLVM_NM"
           for ABI in arm64-v8a x86_64; do
-            LIB="/tmp/english-omega-apk/lib/$ABI/libenglishomega_native.so"
-            test -s "$LIB" || { echo "Missing native library for $ABI"; exit 1; }
-            "$LLVM_NM" --defined-only "$LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel"
-            "$LLVM_NM" --defined-only "$LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_whisperLoadModel"
-            "$LLVM_NM" --defined-only "$LIB" | grep "whisper_init_from_file_with_params"
-            "$LLVM_NM" --defined-only "$LIB" | grep "llama_model_load_from_file"
+            APK_LIB="/tmp/english-omega-apk/lib/$ABI/libenglishomega_native.so"
+            BUILD_LIB="$(find app/.cxx -path "*/$ABI/libenglishomega_native.so" -print -quit)"
+            test -s "$APK_LIB" || { echo "Missing packaged native library for $ABI"; exit 1; }
+            test -n "$BUILD_LIB" && test -s "$BUILD_LIB" || { echo "Missing unstripped native build for $ABI"; exit 1; }
+            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel"
+            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_whisperLoadModel"
+            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "whisper_init_from_file_with_params"
+            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "llama_model_load_from_file"
             echo "Verified llama.cpp + whisper.cpp JNI symbols for $ABI"
           done
       - name: Upload debug APK
