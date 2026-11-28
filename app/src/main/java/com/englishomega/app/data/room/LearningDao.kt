@@ -9,6 +9,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface LearningDao {
     @Insert
+    suspend fun insertConversationMessage(item: ConversationMessageEntity)
+
+    @Query("SELECT * FROM conversation_messages ORDER BY createdAt DESC, id DESC LIMIT :limit")
+    suspend fun getRecentConversationMessages(limit: Int = 200): List<ConversationMessageEntity>
+
+    @Query("DELETE FROM conversation_messages WHERE id NOT IN (SELECT id FROM conversation_messages ORDER BY createdAt DESC, id DESC LIMIT :keep)")
+    suspend fun trimConversationHistory(keep: Int = 200)
+
+    @Insert
     suspend fun insertExerciseAttempt(item: ExerciseAttemptEntity)
 
     @Query("SELECT * FROM exercise_attempts ORDER BY answeredAt ASC")

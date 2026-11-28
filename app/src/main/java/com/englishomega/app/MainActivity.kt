@@ -49,9 +49,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.englishomega.app.data.ai.TutorClient
 import com.englishomega.app.data.room.LearningDatabaseProvider
+import com.englishomega.app.data.room.ConversationMessageEntity
 import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
+import com.englishomega.app.domain.AdaptiveLearningEngine
+import com.englishomega.app.domain.ExerciseAttempt
+import com.englishomega.app.domain.ExerciseType
 import com.englishomega.app.domain.CefrPlacementDialog
 import com.englishomega.app.domain.AdaptivePracticeDialog
 import com.englishomega.app.domain.SpacedRepetitionService
@@ -167,6 +171,18 @@ private fun EnglishOmegaApp() {
     val spaced = remember(dao) { SpacedRepetitionService(dao) }
     val vocabulary by spaced.observeAll().collectAsState(initial = emptyList())
     val dueWords by spaced.observeDue().collectAsState(initial = emptyList())
+    val savedExerciseRows by dao.observeExerciseAttempts().collectAsState(initial = emptyList())
+    val adaptiveAttempts = remember(savedExerciseRows) {
+        savedExerciseRows.map { row ->
+            ExerciseAttempt(
+                exerciseId = row.exerciseId,
+                level = CefrLevel.from(row.level),
+                type = runCatching { ExerciseType.valueOf(row.type) }.getOrDefault(ExerciseType.GRAMMAR),
+                correct = row.correct,
+                answeredAt = row.answeredAt
+            )
+        }
+    }
     var showVocabulary by remember { mutableStateOf(false) }
     var newWord by remember { mutableStateOf("") }
     var newMeaning by remember { mutableStateOf("") }
@@ -177,6 +193,9 @@ private fun EnglishOmegaApp() {
     var model by remember { mutableStateOf("local-model") }
     var apiKey by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(CefrLevel.B1) }
+    val nextLessons = remember(adaptiveAttempts, level) {
+        AdaptiveLearningEngine().planNextLessons(adaptiveAttempts, level)
+    }
     var tutorState by remember { mutableStateOf(TutorState.OFFLINE) }
     var speechLevel by remember { mutableFloatStateOf(0f) }
     var engineRevision by remember { mutableIntStateOf(0) }
@@ -188,6 +207,7 @@ private fun EnglishOmegaApp() {
     var showPractice by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
+    var conversationReady by remember { mutableStateOf(false) }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
     val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
@@ -224,6 +244,17 @@ private fun EnglishOmegaApp() {
     DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
 
     LaunchedEffect(Unit) {
+        val saved = withContext(Dispatchers.IO) { dao.getRecentConversationMessages(200).reversed() }
+        if (saved.isNotEmpty()) {
+            messages.clear()
+            history.clear()
+            saved.forEach { row ->
+                val fromTutor = row.role == "assistant"
+                messages.add(ChatMessage(row.content, fromTutor))
+                history.add(row.role to row.content)
+            }
+        }
+        conversationReady = true
         status = "جارٍ تثبيت نماذج الذكاء الاصطناعي المضمّنة داخل التطبيق…"
         val bundled = withContext(Dispatchers.IO) {
             com.englishomega.app.models.BundledModelInstaller.install(context)
@@ -262,6 +293,10 @@ private fun EnglishOmegaApp() {
     fun sendMessage() {
         val question = input.trim()
         if (question.isEmpty() || busy) return
+        if (!conversationReady) {
+            status = "جارٍ استعادة سجل المحادثة؛ انتظر لحظة ثم أرسل رسالتك."
+            return
+        }
         input = ""
         messages.add(ChatMessage(question, false))
         history.add("user" to question)
@@ -269,6 +304,11 @@ private fun EnglishOmegaApp() {
         tutorState = TutorState.THINKING
         status = "Emma is preparing a response…"
         scope.launch {
+            // Persist the user turn before generating/persisting Emma's reply to preserve order.
+            withContext(Dispatchers.IO) {
+                dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = question))
+                dao.trimConversationHistory(200)
+            }
             val result = if (offlineEngines.isLlamaLoaded) {
                 val prompt = buildString {
                     append("<|im_start|>system\n")
@@ -303,6 +343,10 @@ private fun EnglishOmegaApp() {
             result.onSuccess { answer ->
                 messages.add(ChatMessage(answer.text, true))
                 history.add("assistant" to answer.text)
+                withContext(Dispatchers.IO) {
+                    dao.insertConversationMessage(ConversationMessageEntity(role = "assistant", content = answer.text))
+                    dao.trimConversationHistory(200)
+                }
                 val correction = Regex("(?im)^\\s*Correction:\\s*(.+)$").find(answer.text)?.groupValues?.getOrNull(1)
                 if (correction != null) {
                     dao.insertMistake(MistakeEntity(originalText = question, correction = correction, explanationArabic = answer.text.take(1200)))
@@ -441,6 +485,32 @@ private fun EnglishOmegaApp() {
                             level = all[(all.indexOf(level) + 1) % all.size]
                         }) { Text("تغيير المستوى") }
                     }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("خطة التعلم التالية", fontWeight = FontWeight.Bold)
+                    Text(
+                        if (adaptiveAttempts.isEmpty()) "خطة مبدئية؛ ستتحسن الأولويات بعد تسجيل نتائج التدريبات."
+                        else "تُحدَّث الخطة تلقائياً وفق آخر نتائجك المحفوظة.",
+                        color = Color(0xFFAAAFC2), fontSize = 11.sp
+                    )
+                    nextLessons.forEachIndexed { index, lesson ->
+                        val skillName = when (lesson.type) {
+                            ExerciseType.GRAMMAR -> "القواعد"
+                            ExerciseType.VOCABULARY -> "المفردات"
+                            ExerciseType.READING -> "القراءة"
+                            ExerciseType.LISTENING -> "الاستماع"
+                            ExerciseType.WRITING -> "الكتابة"
+                            ExerciseType.SPEAKING -> "المحادثة"
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Text("${index + 1}. $skillName", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("${lesson.minutes} دقيقة", color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp)
+                        }
+                        Text(lesson.reasonArabic, color = Color(0xFFAAAFC2), fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { showPractice = true }) { Text("ابدأ التدريب التكيفي") }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
