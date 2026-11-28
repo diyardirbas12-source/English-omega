@@ -100,8 +100,8 @@ private fun EnglishOmegaApp() {
     val offlineEngines = remember { OfflineNativeEngines() }
     val offlineRecorder = remember { OfflineAudioRecorder() }
     val speech = remember(context) {
-        AndroidSpeechRecognizer(context, onResult = { input = it; tutorState = TutorState.IDLE },
-            onError = { status = it; tutorState = TutorState.IDLE })
+        AndroidSpeechRecognizer(context, onResult = { input = it; tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE },
+            onError = { status = it; tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE })
     }
     fun startVoiceInput() {
         if (offlineEngines.isWhisperLoaded) {
@@ -203,9 +203,9 @@ private fun EnglishOmegaApp() {
                 status = "تم الاتصال بالنموذج واستلام الإجابة."
                 tutorState = TutorState.IDLE
             }.onFailure { error ->
-                messages.add(ChatMessage("تعذر الاتصال بالنموذج: ${error.message ?: "Unknown error"}\nتحقق من عنوان الخادم وتشغيله على الشبكة.", true))
-                status = "فشل الاتصال بالنموذج؛ لم يتم استخدام رد تجريبي."
-                tutorState = TutorState.IDLE
+                messages.add(ChatMessage("تعذر تشغيل نموذج Emma المحلي: " + (error.message ?: "خطأ غير معروف") + "\nافتح «النماذج» وثبّت نموذج Qwen المتوافق.", true))
+                status = "لم يتم توليد إجابة؛ محرك اللغة المحلي غير متاح."
+                tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
             }
             busy = false
         }
@@ -368,7 +368,7 @@ private fun EnglishOmegaApp() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(when (tutorState) {
                     TutorState.OFFLINE -> "Emma غير متصلة بمحرك الذكاء الاصطناعي"
-                    TutorState.IDLE -> if (engineRevision >= 0 && offlineEngines.isLlamaLoaded) "Emma جاهزة • نموذج محلي" else "Emma بانتظار تحميل نموذج اللغة"
+                    TutorState.IDLE -> if (engineRevision > 0 && offlineEngines.isLlamaLoaded) "Emma جاهزة • نموذج محلي" else "Emma بانتظار تحميل نموذج اللغة"
                     TutorState.LISTENING -> "Emma تستمع…"
                     TutorState.THINKING -> "Emma تفكر…"
                     TutorState.SPEAKING -> "Emma تتحدث…"
