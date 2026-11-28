@@ -19,6 +19,8 @@ struct LlamaHandle {
     llama_model * model = nullptr;
     llama_context * context = nullptr;
     const llama_vocab * vocab = nullptr;
+    uint32_t contextSize = 0;
+    uint32_t batchSize = 0;
     std::mutex mutex;
     ~LlamaHandle() {
         if (context) llama_free(context);
@@ -55,11 +57,14 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel(
     if (!handle->model) { LOGE("Failed to load GGUF model"); return 0; }
     auto contextParams = llama_context_default_params();
     contextParams.n_ctx = static_cast<uint32_t>(std::clamp(contextSize, 256, 8192));
-    contextParams.n_batch = std::min<uint32_t>(contextParams.n_batch, 512);
+    contextParams.n_batch = std::min<uint32_t>(contextParams.n_batch, 2048);
+    contextParams.n_ubatch = std::min(contextParams.n_ubatch, contextParams.n_batch);
     contextParams.n_threads = std::max(2, static_cast<int>(std::thread::hardware_concurrency()) - 1);
     handle->context = llama_init_from_model(handle->model, contextParams);
     if (!handle->context) { LOGE("Failed to create llama context"); return 0; }
     handle->vocab = llama_model_get_vocab(handle->model);
+    handle->contextSize = contextParams.n_ctx;
+    handle->batchSize = contextParams.n_batch;
     return reinterpret_cast<jlong>(handle.release());
 }
 
@@ -72,7 +77,6 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaGenerate(
     if (input.empty()) return toJava(env, "");
     std::lock_guard<std::mutex> lock(handle->mutex);
     llama_memory_clear(llama_get_memory(handle->context), true);
-    const int32_t vocabSize = llama_vocab_n_tokens(handle->vocab);
     std::vector<llama_token> tokens(std::max<size_t>(input.size() + 16, 64));
     int32_t tokenCount = llama_tokenize(handle->vocab, input.c_str(),
         static_cast<int32_t>(input.size()), tokens.data(),
@@ -86,7 +90,11 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaGenerate(
     if (tokenCount <= 0 || tokenCount > static_cast<int32_t>(tokens.size()))
         return toJava(env, "ERROR: prompt tokenization failed.");
     tokens.resize(tokenCount);
-    llama_batch batch = llama_batch_init(std::max(512, tokenCount + 1), 0, 1);
+    if (static_cast<uint32_t>(tokenCount) >= handle->contextSize ||
+        static_cast<uint32_t>(tokenCount) > handle->batchSize) {
+        return toJava(env, "ERROR: prompt exceeds the configured context or batch size.");
+    }
+    llama_batch batch = llama_batch_init(static_cast<int32_t>(handle->batchSize), 0, 1);
     if (!batch.token) { llama_batch_free(batch); return toJava(env, "ERROR: could not allocate token batch."); }
     for (int i = 0; i < tokenCount; ++i) {
         batch.token[i] = tokens[i];
@@ -105,7 +113,7 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaGenerate(
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
     std::string output;
     const int limit = std::clamp(static_cast<int>(maxTokens), 1, 1024);
-    for (int i = 0; i < limit; ++i) {
+    for (int i = 0; i < limit && static_cast<uint32_t>(tokenCount + i) < handle->contextSize; ++i) {
         const llama_token token = llama_sampler_sample(sampler, handle->context, -1);
         if (llama_vocab_is_eog(handle->vocab, token)) break;
         char piece[256];
@@ -121,7 +129,6 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaGenerate(
     }
     llama_sampler_free(sampler);
     llama_batch_free(batch);
-    (void)vocabSize;
     return toJava(env, output);
 }
 
