@@ -294,14 +294,15 @@ private fun EnglishOmegaApp() {
         input = ""
         messages.add(ChatMessage(question, false))
         history.add("user" to question)
-        scope.launch(Dispatchers.IO) {
-            dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = question))
-            dao.trimConversationHistory(200)
-        }
         busy = true
         tutorState = TutorState.THINKING
         status = "Emma is preparing a response…"
         scope.launch {
+            // Persist the user turn before generating/persisting Emma's reply to preserve order.
+            withContext(Dispatchers.IO) {
+                dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = question))
+                dao.trimConversationHistory(200)
+            }
             val result = if (offlineEngines.isLlamaLoaded) {
                 val prompt = buildString {
                     append("<|im_start|>system\n")
