@@ -53,6 +53,9 @@ import com.englishomega.app.data.room.ConversationMessageEntity
 import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
+import com.englishomega.app.domain.AdaptiveLearningEngine
+import com.englishomega.app.domain.ExerciseAttempt
+import com.englishomega.app.domain.ExerciseType
 import com.englishomega.app.domain.CefrPlacementDialog
 import com.englishomega.app.domain.AdaptivePracticeDialog
 import com.englishomega.app.domain.SpacedRepetitionService
@@ -168,6 +171,21 @@ private fun EnglishOmegaApp() {
     val spaced = remember(dao) { SpacedRepetitionService(dao) }
     val vocabulary by spaced.observeAll().collectAsState(initial = emptyList())
     val dueWords by spaced.observeDue().collectAsState(initial = emptyList())
+    val savedExerciseRows by dao.observeExerciseAttempts().collectAsState(initial = emptyList())
+    val adaptiveAttempts = remember(savedExerciseRows) {
+        savedExerciseRows.map { row ->
+            ExerciseAttempt(
+                exerciseId = row.exerciseId,
+                level = CefrLevel.from(row.level),
+                type = runCatching { ExerciseType.valueOf(row.type) }.getOrDefault(ExerciseType.GRAMMAR),
+                correct = row.correct,
+                answeredAt = row.answeredAt
+            )
+        }
+    }
+    val nextLessons = remember(adaptiveAttempts, level) {
+        AdaptiveLearningEngine().planNextLessons(adaptiveAttempts, level)
+    }
     var showVocabulary by remember { mutableStateOf(false) }
     var newWord by remember { mutableStateOf("") }
     var newMeaning by remember { mutableStateOf("") }
@@ -460,6 +478,32 @@ private fun EnglishOmegaApp() {
                             level = all[(all.indexOf(level) + 1) % all.size]
                         }) { Text("تغيير المستوى") }
                     }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("خطة التعلم التالية", fontWeight = FontWeight.Bold)
+                    Text(
+                        if (adaptiveAttempts.isEmpty()) "خطة مبدئية؛ ستتحسن الأولويات بعد تسجيل نتائج التدريبات."
+                        else "تُحدَّث الخطة تلقائياً وفق آخر نتائجك المحفوظة.",
+                        color = Color(0xFFAAAFC2), fontSize = 11.sp
+                    )
+                    nextLessons.forEachIndexed { index, lesson ->
+                        val skillName = when (lesson.type) {
+                            ExerciseType.GRAMMAR -> "القواعد"
+                            ExerciseType.VOCABULARY -> "المفردات"
+                            ExerciseType.READING -> "القراءة"
+                            ExerciseType.LISTENING -> "الاستماع"
+                            ExerciseType.WRITING -> "الكتابة"
+                            ExerciseType.SPEAKING -> "المحادثة"
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Text("${index + 1}. $skillName", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("${lesson.minutes} دقيقة", color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp)
+                        }
+                        Text(lesson.reasonArabic, color = Color(0xFFAAAFC2), fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { showPractice = true }) { Text("ابدأ التدريب التكيفي") }
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
