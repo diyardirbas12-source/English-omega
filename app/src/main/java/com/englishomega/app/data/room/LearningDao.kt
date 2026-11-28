@@ -9,6 +9,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface LearningDao {
     @Insert
+    suspend fun insertExerciseAttempt(item: ExerciseAttemptEntity)
+
+    @Query("SELECT * FROM exercise_attempts ORDER BY answeredAt ASC")
+    fun observeExerciseAttempts(): Flow<List<ExerciseAttemptEntity>>
+
+    @Insert
     suspend fun insertVocabulary(item: VocabularyEntity)
 
     @Query("SELECT * FROM vocabulary ORDER BY nextReviewAt ASC")

@@ -32,11 +32,19 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.englishomega.app.audio.AndroidSpeechRecognizer
 import com.englishomega.app.audio.AndroidTextSpeaker
+import com.englishomega.app.audio.OfflineAudioRecorder
+import com.englishomega.app.nativeai.OfflineNativeEngines
+import com.englishomega.app.audio.SherpaKokoroSpeaker
+import com.englishomega.app.models.OfflineModelManagerDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.englishomega.app.data.ai.TutorClient
 import com.englishomega.app.data.room.LearningDatabaseProvider
 import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
+import com.englishomega.app.domain.CefrPlacementDialog
+import com.englishomega.app.domain.AdaptivePracticeDialog
 import com.englishomega.app.domain.SpacedRepetitionService
 import com.englishomega.app.domain.RecallGrade
 import kotlinx.coroutines.launch
@@ -80,19 +88,46 @@ private fun EnglishOmegaApp() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("اضبط عنوان خادم النموذج ثم ابدأ المحادثة.") }
     var showSettings by remember { mutableStateOf(false) }
+    var showModelManager by remember { mutableStateOf(false) }
+    var showPlacement by remember { mutableStateOf(false) }
+    var showPractice by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
+    val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
+    val offlineEngines = remember { OfflineNativeEngines() }
+    val offlineRecorder = remember { OfflineAudioRecorder() }
     val speech = remember(context) {
         AndroidSpeechRecognizer(context, onResult = { input = it; tutorState = TutorState.IDLE },
             onError = { status = it; tutorState = TutorState.IDLE })
     }
+    fun startVoiceInput() {
+        if (offlineEngines.isWhisperLoaded) {
+            scope.launch {
+                tutorState = TutorState.LISTENING
+                status = "جارٍ تسجيل الصوت محلياً…"
+                val result = runCatching { offlineRecorder.record(6) }
+                    .mapCatching { pcm -> offlineEngines.transcribe(pcm).getOrThrow() }
+                result.onSuccess { text ->
+                    input = text
+                    status = if (text.isBlank()) "لم يتم التعرف على كلام واضح." else "تم التعرف على الكلام محلياً باستخدام Whisper."
+                }.onFailure { status = "تعذر التسجيل أو التفريغ: ${it.message}" }
+                tutorState = TutorState.IDLE
+            }
+        } else {
+            tutorState = TutorState.LISTENING
+            speech.start()
+        }
+    }
+
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { tutorState = TutorState.LISTENING; speech.start() }
+        if (granted) startVoiceInput()
         else status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
     }
-    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown() } }
+    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
+
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { kokoroSpeaker.initialize() } }
 
     LaunchedEffect(Unit) {
         if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
@@ -108,7 +143,24 @@ private fun EnglishOmegaApp() {
         tutorState = TutorState.THINKING
         status = "Emma is preparing a response…"
         scope.launch {
-            val result = tutorClient.reply(endpoint, apiKey, model, level.name, history.dropLast(1).toList(), question)
+            val result = if (offlineEngines.isLlamaLoaded) {
+                val prompt = buildString {
+                    append("You are Emma, a precise English tutor. Student CEFR level: ${level.name}. ")
+                    append("Reply in clear English, explain important corrections in Arabic, and include one follow-up question. ")
+                    append("When correcting, write a line beginning exactly with Correction: .\n")
+                    history.dropLast(1).takeLast(10).forEach { (role, text) ->
+                        append(if (role == "user") "Student: " else "Emma: ")
+                        append(text)
+                        append('\n')
+                    }
+                    append("Student: ")
+                    append(question)
+                    append("\nEmma:")
+                }
+                offlineEngines.generate(prompt, 320).map { com.englishomega.app.data.ai.TutorReply(it) }
+            } else {
+                tutorClient.reply(endpoint, apiKey, model, level.name, history.dropLast(1).toList(), question)
+            }
             result.onSuccess { answer ->
                 messages.add(ChatMessage(answer.text, true))
                 history.add("assistant" to answer.text)
@@ -135,6 +187,45 @@ private fun EnglishOmegaApp() {
         }
     }
 
+    if (showModelManager) OfflineModelManagerDialog(
+        onDismiss = { showModelManager = false },
+        onInstalled = { kind, installed ->
+            scope.launch {
+                when (kind) {
+                    com.englishomega.app.models.OfflineModelKind.LLAMA_GGUF -> {
+                        status = "جارٍ تحميل نموذج اللغة المحلي…"
+                        offlineEngines.loadLlama(installed).onSuccess {
+                            status = "تم تحميل نموذج llama.cpp المحلي بنجاح."
+                        }.onFailure { status = "فشل تحميل llama.cpp: ${it.message}" }
+                    }
+                    com.englishomega.app.models.OfflineModelKind.WHISPER -> {
+                        status = "جارٍ تحميل نموذج التعرف الصوتي…"
+                        offlineEngines.loadWhisper(installed).onSuccess {
+                            status = "تم تحميل whisper.cpp بنجاح."
+                        }.onFailure { status = "فشل تحميل Whisper: ${it.message}" }
+                    }
+                    com.englishomega.app.models.OfflineModelKind.KOKORO_ZIP -> {
+                        status = "جارٍ تهيئة Kokoro…"
+                        val ready = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+                        status = if (ready) "تم تثبيت Kokoro وتهيئته بنجاح." else
+                            "اكتمل فك الضغط، لكن ملفات Kokoro أو مساراتها غير مكتملة."
+                    }
+                }
+            }
+        }
+    )
+    if (showPractice) AdaptivePracticeDialog(dao = dao, level = level, onDismiss = { showPractice = false })
+    if (showPlacement) CefrPlacementDialog(
+        onDismiss = { showPlacement = false },
+        onComplete = { result ->
+            level = result.estimatedLevel
+            scope.launch {
+                val previous = dao.observeProgress().first() ?: LearningProgressEntity()
+                dao.saveProgress(previous.copy(cefrLevel = result.estimatedLevel.name, updatedAt = System.currentTimeMillis()))
+            }
+        }
+    )
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +240,12 @@ private fun EnglishOmegaApp() {
                     Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("Emma • AI English Tutor", color = Color(0xFFAAAFC2), fontSize = 12.sp)
                 }
-                TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { showModelManager = true }) { Text("النماذج") }
+                    TextButton(onClick = { showPlacement = true }) { Text("اختبار CEFR") }
+                    TextButton(onClick = { showPractice = true }) { Text("تدريب تكيفي") }
+                    TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
+                }
             }
             if (showSettings) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -161,6 +257,28 @@ private fun EnglishOmegaApp() {
                         OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("اسم النموذج") })
                         OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("API Key (اختياري)") })
                         Text("لا تحفظ مفتاحاً سرياً في المستودع أو داخل APK.", color = Color(0xFFFFC078), fontSize = 11.sp)
+                        Button(onClick = {
+                            scope.launch {
+                                status = withContext(Dispatchers.IO) {
+                                    runCatching { com.englishomega.app.nativeai.NativeEngines.engineInfo() }
+                                        .getOrElse { "تعذر تحميل المكتبة الأصلية: ${it.message}" }
+                                }
+                            }
+                        }) { Text("فحص مكتبات llama.cpp و whisper.cpp") }
+                        Button(onClick = {
+                            scope.launch {
+                                status = "جارٍ فحص ملفات النماذج المحلية…"
+                                val modelRoot = java.io.File(context.filesDir, "models")
+                                val gguf = java.io.File(modelRoot, "llama").listFiles()?.firstOrNull { it.isFile && it.extension.equals("gguf", true) }
+                                val whisper = java.io.File(modelRoot, "whisper").listFiles()?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
+                                val messages = mutableListOf<String>()
+                                if (gguf != null) offlineEngines.loadLlama(gguf).onSuccess { messages += "LLM جاهز" }.onFailure { messages += "LLM: ${it.message}" }
+                                else messages += "لم يُعثر على GGUF"
+                                if (whisper != null) offlineEngines.loadWhisper(whisper).onSuccess { messages += "Whisper جاهز" }.onFailure { messages += "Whisper: ${it.message}" }
+                                else messages += "لم يُعثر على نموذج Whisper"
+                                status = messages.joinToString(" • ")
+                            }
+                        }) { Text("تحميل محركات الذكاء الاصطناعي المحلية") }
                     }
                 }
             }
@@ -232,9 +350,12 @@ private fun EnglishOmegaApp() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(message.text, fontSize = 14.sp, lineHeight = 20.sp)
                                 if (message.fromTutor) TextButton(onClick = {
-                                    tutorState = TutorState.SPEAKING
-                                    speaker.speak(message.text)
-                                    tutorState = TutorState.IDLE
+                                    scope.launch {
+                                        tutorState = TutorState.SPEAKING
+                                        val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+                                        if (kokoroReady) kokoroSpeaker.speak(message.text) else speaker.speak(message.text)
+                                        tutorState = TutorState.IDLE
+                                    }
                                 }, contentPadding = PaddingValues(0.dp)) {
                                     Icon(Icons.Default.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(5.dp))
@@ -252,7 +373,7 @@ private fun EnglishOmegaApp() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = {
                             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                            if (granted) { tutorState = TutorState.LISTENING; speech.start() }
+                            if (granted) startVoiceInput()
                             else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                         }) { Icon(Icons.Default.Mic, contentDescription = "Voice input", tint = MaterialTheme.colorScheme.secondary) }
                         IconButton(onClick = { sendMessage() }, enabled = input.isNotBlank() && !busy) {

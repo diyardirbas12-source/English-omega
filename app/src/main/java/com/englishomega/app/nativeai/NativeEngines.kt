@@ -7,6 +7,8 @@ package com.englishomega.app.nativeai
 object NativeEngines {
     init { System.loadLibrary("englishomega_native") }
 
+    external fun engineInfo(): String
+
     external fun llamaLoadModel(modelPath: String, contextSize: Int): Long
     external fun llamaGenerate(handle: Long, prompt: String, maxTokens: Int): String
     external fun llamaRelease(handle: Long)
