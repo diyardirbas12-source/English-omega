@@ -1,6 +1,7 @@
 package com.englishomega.app.data.room
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "vocabulary")
@@ -46,5 +47,5 @@ data class ExerciseAttemptEntity(
     val answeredAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "conversation_messages")
+@Entity(tableName = "conversation_messages", indices = [Index(value = ["createdAt"])])
 data class ConversationMessageEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val role: String, val content: String, val createdAt: Long = System.currentTimeMillis())
