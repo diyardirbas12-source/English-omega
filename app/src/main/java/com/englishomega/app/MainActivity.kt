@@ -55,7 +55,7 @@ private val NightScheme = darkColorScheme(
     background = Color(0xFF090C14), surface = Color(0xFF151B29),
     onBackground = Color(0xFFF4F4FA), onSurface = Color(0xFFF4F4FA)
 )
-private enum class TutorState { IDLE, LISTENING, THINKING, SPEAKING }
+private enum class TutorState { OFFLINE, IDLE, LISTENING, THINKING, SPEAKING }
 private data class ChatMessage(val text: String, val fromTutor: Boolean)
 
 class MainActivity : ComponentActivity() {
@@ -80,13 +80,13 @@ private fun EnglishOmegaApp() {
     var newExample by remember { mutableStateOf("") }
     val tutorClient = remember { TutorClient() }
     var input by remember { mutableStateOf("") }
-    var endpoint by remember { mutableStateOf("http://127.0.0.1:8080/v1") }
+    var endpoint by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("local-model") }
     var apiKey by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(CefrLevel.B1) }
-    var tutorState by remember { mutableStateOf(TutorState.IDLE) }
+    var tutorState by remember { mutableStateOf(TutorState.OFFLINE) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("اضبط عنوان خادم النموذج ثم ابدأ المحادثة.") }
+    var status by remember { mutableStateOf("لم يتم تحميل نموذج ذكاء اصطناعي بعد. افتح «النماذج» لإضافة نموذج محلي.") }
     var showSettings by remember { mutableStateOf(false) }
     var showModelManager by remember { mutableStateOf(false) }
     var showPlacement by remember { mutableStateOf(false) }
@@ -158,8 +158,10 @@ private fun EnglishOmegaApp() {
                     append("\nEmma:")
                 }
                 offlineEngines.generate(prompt, 320).map { com.englishomega.app.data.ai.TutorReply(it) }
-            } else {
+            } else if (endpoint.isNotBlank()) {
                 tutorClient.reply(endpoint, apiKey, model, level.name, history.dropLast(1).toList(), question)
+            } else {
+                Result.failure(IllegalStateException("لم يتم تحميل نموذج لغة محلي ولم يتم إعداد خادم خارجي. افتح «النماذج» لتحميل GGUF، أو أدخل عنوان خادم صالحاً من الإعدادات."))
             }
             result.onSuccess { answer ->
                 messages.add(ChatMessage(answer.text, true))
@@ -228,23 +230,30 @@ private fun EnglishOmegaApp() {
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.tutor_emma),
-                    contentDescription = "Emma, AI English tutor",
-                    modifier = Modifier.width(190.dp).height(205.dp).clip(RoundedCornerShape(22.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Emma • AI English Tutor", color = Color(0xFFAAAFC2), fontSize = 12.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.tutor_emma),
+                        contentDescription = "Emma, AI English tutor",
+                        modifier = Modifier.width(112.dp).height(128.dp).clip(RoundedCornerShape(18.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Emma • AI English Tutor", color = Color(0xFFAAAFC2), fontSize = 12.sp)
+                        Text(
+                            if (offlineEngines.isLlamaLoaded) "نموذج اللغة المحلي محمّل" else "لم يتم تحميل نموذج اللغة",
+                            color = if (offlineEngines.isLlamaLoaded) MaterialTheme.colorScheme.secondary else Color(0xFFFFC078),
+                            fontSize = 11.sp
+                        )
+                    }
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { showModelManager = true }) { Text("النماذج") }
-                    TextButton(onClick = { showPlacement = true }) { Text("اختبار CEFR") }
-                    TextButton(onClick = { showPractice = true }) { Text("تدريب تكيفي") }
-                    TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showModelManager = true }, modifier = Modifier.weight(1f)) { Text("النماذج", maxLines = 1) }
+                    TextButton(onClick = { showPlacement = true }, modifier = Modifier.weight(1f)) { Text("اختبار CEFR", maxLines = 1) }
+                    TextButton(onClick = { showPractice = true }, modifier = Modifier.weight(1f)) { Text("تدريب تكيفي", maxLines = 1) }
+                    TextButton(onClick = { showSettings = !showSettings }, modifier = Modifier.weight(1f)) { Text(if (showSettings) "إغلاق" else "الإعدادات", maxLines = 1) }
                 }
             }
             if (showSettings) {
@@ -332,7 +341,8 @@ private fun EnglishOmegaApp() {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(when (tutorState) {
-                    TutorState.IDLE -> "Emma جاهزة"
+                    TutorState.OFFLINE -> "Emma غير متصلة بمحرك الذكاء الاصطناعي"
+                    TutorState.IDLE -> if (offlineEngines.isLlamaLoaded) "Emma جاهزة • نموذج محلي" else "Emma جاهزة للإعداد"
                     TutorState.LISTENING -> "Emma تستمع…"
                     TutorState.THINKING -> "Emma تفكر…"
                     TutorState.SPEAKING -> "Emma تتحدث…"
