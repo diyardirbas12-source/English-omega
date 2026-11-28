@@ -1,0 +1,101 @@
+package com.englishomega.app.audio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import com.k2fsa.sherpa.onnx.GenerationConfig
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.getOfflineTtsConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Fully offline English TTS using sherpa-onnx + Kokoro.
+ *
+ * Model files are deliberately kept outside the APK to avoid a very large
+ * install. Place the extracted Kokoro model and lexicon in app-private storage:
+ * filesDir/tts/kokoro-en-v0_19/{model.onnx,voices.bin,tokens.txt,lexicon-en-us.txt}
+ */
+class SherpaKokoroSpeaker(context: Context) {
+    private val modelDir = File(context.filesDir, "tts/kokoro-en-v0_19")
+    private var tts: OfflineTts? = null
+
+    fun isModelInstalled(): Boolean =
+        File(modelDir, "model.onnx").isFile &&
+        File(modelDir, "voices.bin").isFile &&
+        File(modelDir, "tokens.txt").isFile &&
+        File(modelDir, "lexicon-en-us.txt").isFile
+
+    @Synchronized
+    fun initialize(): Boolean {
+        if (tts != null) return true
+        if (!isModelInstalled()) return false
+        val config = getOfflineTtsConfig(
+            modelDir = modelDir.absolutePath,
+            modelName = "model.onnx",
+            voices = "voices.bin",
+            lexicon = "lexicon-en-us.txt",
+            numThreads = 2
+        )
+        tts = OfflineTts(config = config)
+        return true
+    }
+
+    suspend fun speak(text: String, speakerId: Int = 0, speed: Float = 1.0f): Boolean =
+        withContext(Dispatchers.IO) {
+            require(text.isNotBlank()) { "Text must not be blank" }
+            require(speed in 0.6f..1.5f) { "Speed must be between 0.6 and 1.5" }
+            val engine = synchronized(this@SherpaKokoroSpeaker) { tts } ?: return@withContext false
+            val audio = engine.generateWithConfig(
+                text,
+                GenerationConfig(sid = speakerId, speed = speed)
+            )
+            if (audio.samples.isEmpty() || audio.sampleRate <= 0) return@withContext false
+
+            val minBytes = AudioTrack.getMinBufferSize(
+                audio.sampleRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_FLOAT
+            )
+            if (minBytes <= 0) return@withContext false
+
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                        .setSampleRate(audio.sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(maxOf(minBytes, audio.samples.size * 4))
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+
+            try {
+                track.write(audio.samples, 0, audio.samples.size, AudioTrack.WRITE_BLOCKING)
+                track.play()
+                while (track.playState == AudioTrack.PLAYSTATE_PLAYING &&
+                    track.playbackHeadPosition < audio.samples.size) {
+                    kotlinx.coroutines.delay(20)
+                }
+                true
+            } finally {
+                track.stop()
+                track.release()
+            }
+        }
+
+    @Synchronized
+    fun release() {
+        tts?.release()
+        tts = null
+    }
+}
