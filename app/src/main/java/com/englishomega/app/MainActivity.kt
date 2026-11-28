@@ -32,6 +32,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.englishomega.app.audio.AndroidSpeechRecognizer
 import com.englishomega.app.audio.AndroidTextSpeaker
+import com.englishomega.app.audio.SherpaKokoroSpeaker
+import com.englishomega.app.models.OfflineModelManagerDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.englishomega.app.data.ai.TutorClient
 import com.englishomega.app.data.room.LearningDatabaseProvider
 import com.englishomega.app.data.room.LearningProgressEntity
@@ -80,10 +84,12 @@ private fun EnglishOmegaApp() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("اضبط عنوان خادم النموذج ثم ابدأ المحادثة.") }
     var showSettings by remember { mutableStateOf(false) }
+    var showModelManager by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
+    val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
     val speech = remember(context) {
         AndroidSpeechRecognizer(context, onResult = { input = it; tutorState = TutorState.IDLE },
             onError = { status = it; tutorState = TutorState.IDLE })
@@ -92,7 +98,9 @@ private fun EnglishOmegaApp() {
         if (granted) { tutorState = TutorState.LISTENING; speech.start() }
         else status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
     }
-    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown() } }
+    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release() } }
+
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { kokoroSpeaker.initialize() } }
 
     LaunchedEffect(Unit) {
         if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
@@ -135,6 +143,8 @@ private fun EnglishOmegaApp() {
         }
     }
 
+    if (showModelManager) OfflineModelManagerDialog(onDismiss = { showModelManager = false })
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +159,10 @@ private fun EnglishOmegaApp() {
                     Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("Emma • AI English Tutor", color = Color(0xFFAAAFC2), fontSize = 12.sp)
                 }
-                TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { showModelManager = true }) { Text("النماذج") }
+                    TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
+                }
             }
             if (showSettings) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -232,9 +245,12 @@ private fun EnglishOmegaApp() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(message.text, fontSize = 14.sp, lineHeight = 20.sp)
                                 if (message.fromTutor) TextButton(onClick = {
-                                    tutorState = TutorState.SPEAKING
-                                    speaker.speak(message.text)
-                                    tutorState = TutorState.IDLE
+                                    scope.launch {
+                                        tutorState = TutorState.SPEAKING
+                                        val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+                                        if (kokoroReady) kokoroSpeaker.speak(message.text) else speaker.speak(message.text)
+                                        tutorState = TutorState.IDLE
+                                    }
                                 }, contentPadding = PaddingValues(0.dp)) {
                                     Icon(Icons.Default.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(5.dp))
