@@ -209,6 +209,7 @@ private fun EnglishOmegaApp() {
     val history = remember { mutableStateListOf<Pair<String, String>>() }
     var conversationReady by remember { mutableStateOf(false) }
     var continuousConversation by remember { mutableStateOf(false) }
+    var pendingContinuousPermission by remember { mutableStateOf(false) }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
     val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
@@ -240,8 +241,14 @@ private fun EnglishOmegaApp() {
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
-            if (!continuousConversation) startVoiceInput()
+            if (pendingContinuousPermission) {
+                pendingContinuousPermission = false
+                continuousConversation = true
+            } else {
+                startVoiceInput()
+            }
         } else {
+            pendingContinuousPermission = false
             continuousConversation = false
             status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
         }
@@ -501,7 +508,7 @@ private fun EnglishOmegaApp() {
                             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                             if (granted) continuousConversation = true
                             else {
-                                continuousConversation = true
+                                pendingContinuousPermission = true
                                 micPermission.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         }
