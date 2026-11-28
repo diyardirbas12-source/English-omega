@@ -70,8 +70,8 @@ class AdaptiveLearningEngine {
             val snapshot = snapshots[type]
             val accuracy = snapshot?.accuracy
             val reason = when {
-                snapshot == null -> "لم تتوفر بيانات كافية؛ نبدأ بتقييم هذه المهارة."
-                accuracy!! < 60 -> "هذه أضعف مهاراتك حالياً؛ نخصص لها تدريباً مكثفاً."
+                accuracy == null -> "لم تتوفر بيانات كافية؛ نبدأ بتقييم هذه المهارة."
+                accuracy < 60 -> "هذه أضعف مهاراتك حالياً؛ نخصص لها تدريباً مكثفاً."
                 accuracy < 80 -> "تحتاج هذه المهارة إلى تثبيت وممارسة إضافية."
                 else -> "أداؤك جيد؛ نحافظ على المهارة بتدريب قصير."
             }
