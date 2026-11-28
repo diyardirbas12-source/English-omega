@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -166,6 +169,7 @@ private fun EmmaAnimatedPortrait(state: TutorState, audioLevel: Float) {
 private fun EnglishOmegaApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val database = remember(context) { LearningDatabaseProvider.get(context) }
     val dao = remember(database) { database.learningDao() }
     val spaced = remember(dao) { SpacedRepetitionService(dao) }
@@ -210,6 +214,17 @@ private fun EnglishOmegaApp() {
     var conversationReady by remember { mutableStateOf(false) }
     var continuousConversation by remember { mutableStateOf(false) }
     var pendingContinuousPermission by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                continuousConversation = false
+                pendingContinuousPermission = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
     val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
