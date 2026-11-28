@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 @Composable
-fun OfflineModelManagerDialog(onDismiss: () -> Unit) {
+fun OfflineModelManagerDialog(
+    onDismiss: () -> Unit,
+    onInstalled: (OfflineModelKind, java.io.File) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
     val installer = remember(context) { OfflineModelInstaller(context) }
     val scope = rememberCoroutineScope()
@@ -101,6 +104,9 @@ fun OfflineModelManagerDialog(onDismiss: () -> Unit) {
                             ) { progress = it }
                         }
                         busy = false
+                        result.onSuccess { installed ->
+                            onInstalled(kind, installed)
+                        }
                         message = result.fold(
                             onSuccess = { "اكتمل التثبيت: ${it.absolutePath}" },
                             onFailure = { "فشل التثبيت: ${it.message ?: "خطأ غير معروف"}" }
