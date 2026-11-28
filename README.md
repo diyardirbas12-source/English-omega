@@ -29,3 +29,21 @@ Open the project in Android Studio with JDK 17 and Android SDK 36 installed, syn
 ## Licensing
 
 The project source is intended to use MIT or Apache-2.0 compatible components. Verify each dependency's license before distribution.
+
+## Native engine integration status (0.3.0)
+
+- A JNI boundary and Android CMake shared-library target have been added.
+- The JNI functions currently return explicit unavailable/empty results. They are **not** llama.cpp or whisper.cpp inference implementations yet.
+- The Android app still uses the configurable OpenAI-compatible HTTP endpoint for LLM requests.
+- Speech input/output still use Android SpeechRecognizer and Android TextToSpeech.
+- GGUF model files and Whisper model files are not bundled. They must be selected/downloaded into app-private storage after a compatible native backend is integrated.
+- Room schema v2 adds SM-2-style review metadata (repetitions, interval and ease factor), a migration from schema v1, and DAO operations for due words and review scheduling.
+- The vocabulary notebook UI allows adding words and grading due reviews (Again / Good / Easy).
+
+### Licensing decision required for Piper
+
+The maintained Piper Android application currently declares GPL-3.0. This repository's stated MIT/Apache-2.0-only compatibility goal conflicts with incorporating GPL-3.0 code into the same distributed application. Piper is therefore not copied or linked in this change. A deliberate project license change or a different TTS engine is required before shipping Piper.
+
+### Native build
+
+The JNI bridge is built with Android NDK/CMake for arm64-v8a and x86_64. This bridge is only scaffolding until the upstream llama.cpp and whisper.cpp source libraries and their model-loading/inference calls are linked and tested on-device.
