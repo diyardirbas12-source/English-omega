@@ -101,7 +101,7 @@ private fun EnglishOmegaApp() {
                 history.add("assistant" to answer.text)
                 val correction = Regex("(?im)^\\s*Correction:\\s*(.+)$").find(answer.text)?.groupValues?.getOrNull(1)
                 if (correction != null) {
-                    dao.insertMistake(MistakeEntity(question, correction, answer.text.take(1200)))
+                    dao.insertMistake(MistakeEntity(originalText = question, correction = correction, explanationArabic = answer.text.take(1200)))
                 }
                 val previous = dao.observeProgress().first() ?: LearningProgressEntity()
                 dao.saveProgress(previous.copy(
