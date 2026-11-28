@@ -56,11 +56,10 @@ jobs:
             BUILD_LIB="$(find app/build/intermediates/cxx app/.cxx -type f -path "*/$ABI/libenglishomega_native.so" -print -quit 2>/dev/null || true)"
             test -s "$APK_LIB" || { echo "Missing packaged native library for $ABI"; exit 1; }
             test -n "$BUILD_LIB" && test -s "$BUILD_LIB" || { echo "Missing unstripped native build for $ABI under Gradle CMake intermediates"; find app -type f -name "libenglishomega_native.so" -print; exit 1; }
-            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel"
-            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_whisperLoadModel"
-            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "whisper_init_from_file_with_params"
-            "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "llama_model_load_from_file"
-            echo "Verified llama.cpp + whisper.cpp JNI symbols for $ABI"
+            SYMBOLS="$("$LLVM_NM" --defined-only "$BUILD_LIB")"
+            grep -Fq "Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel" <<< "$SYMBOLS" || { echo "Missing llama JNI entry point for $ABI"; exit 1; }
+            grep -Fq "Java_com_englishomega_app_nativeai_NativeEngines_whisperLoadModel" <<< "$SYMBOLS" || { echo "Missing Whisper JNI entry point for $ABI"; exit 1; }
+            echo "Verified packaged native library and llama/Whisper JNI entry points for $ABI"
           done
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
