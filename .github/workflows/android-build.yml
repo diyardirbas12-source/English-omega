@@ -72,6 +72,14 @@ jobs:
           test -n "$APK"
           mkdir -p /tmp/english-omega-apk
           unzip -q "$APK" -d /tmp/english-omega-apk
+          MODEL_ASSETS="/tmp/english-omega-apk/assets/bundled_models"
+          test -s "$MODEL_ASSETS/llama/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf" || { echo "Qwen GGUF missing from APK assets"; exit 1; }
+          test -s "$MODEL_ASSETS/whisper/ggml-tiny.en.bin" || { echo "Whisper model missing from APK assets"; exit 1; }
+          for ITEM in model.onnx tokens.txt voices.bin lexicon-en-us.txt; do
+            test -s "$MODEL_ASSETS/tts/kokoro-en-v0_19/$ITEM" || { echo "Kokoro asset missing: $ITEM"; exit 1; }
+          done
+          test -d "$MODEL_ASSETS/tts/kokoro-en-v0_19/espeak-ng-data" || { echo "Kokoro eSpeak data missing from APK assets"; exit 1; }
+          echo "Verified Qwen, Whisper and Kokoro model payloads are embedded in APK assets"
           LLVM_NM="$ANDROID_SDK_ROOT/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
           test -x "$LLVM_NM"
           for ABI in arm64-v8a x86_64; do
