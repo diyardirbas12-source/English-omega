@@ -76,15 +76,24 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun EmmaAnimatedPortrait(state: TutorState) {
-    val breathing = rememberInfiniteTransition(label = "emma_breathing")
-    val floatY by breathing.animateFloat(
+    val motion = rememberInfiniteTransition(label = "emma_motion")
+    val floatY by motion.animateFloat(
         initialValue = -1.5f,
         targetValue = 1.5f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            animation = tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "emma_float"
+    )
+    val pulse by motion.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(520, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "emma_speech_pulse"
     )
     val targetScale = when (state) {
         TutorState.LISTENING -> 1.025f
@@ -100,24 +109,60 @@ private fun EmmaAnimatedPortrait(state: TutorState) {
     val tilt = when (state) {
         TutorState.LISTENING -> -1.2f
         TutorState.THINKING -> 0.8f
-        TutorState.SPEAKING -> 0f
         else -> 0f
     }
-    Image(
-        painter = painterResource(id = R.drawable.tutor_emma),
-        contentDescription = "Emma, AI English tutor",
-        modifier = Modifier
-            .width(112.dp)
-            .height(128.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .graphicsLayer {
-                translationY = floatY
-                scaleX = stateScale
-                scaleY = stateScale
-                rotationZ = tilt
-            },
-        contentScale = ContentScale.Crop
-    )
+
+    Box(
+        modifier = Modifier.width(112.dp).height(128.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.tutor_emma),
+            contentDescription = "Emma, AI English tutor",
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(18.dp))
+                .graphicsLayer {
+                    translationY = floatY
+                    scaleX = stateScale
+                    scaleY = stateScale
+                    rotationZ = tilt
+                },
+            contentScale = ContentScale.Crop
+        )
+        if (state == TutorState.SPEAKING) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 7.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val levels = listOf(0.55f, 0.9f, 1.25f, 0.8f, 1.05f, 0.65f, 0.95f)
+                levels.forEachIndexed { index, level ->
+                    val wave = if (index % 2 == 0) pulse else 1.76f - pulse
+                    Box(
+                        Modifier
+                            .padding(horizontal = 1.5.dp)
+                            .width(3.dp)
+                            .height((8f + 12f * level * wave).dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Color(0xFF75E6D0))
+                    )
+                }
+            }
+        }
+        if (state == TutorState.LISTENING) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),
+                color = Color(0xCC172D39),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text("● تستمع", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    color = Color(0xFF8BE8D7), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
 
 @Composable
