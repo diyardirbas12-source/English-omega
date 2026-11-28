@@ -46,6 +46,17 @@ jstring toJava(JNIEnv * env, const std::string & value) {
 }
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_englishomega_app_nativeai_NativeEngines_engineInfo(JNIEnv * env, jobject) {
+    const char * llamaInfo = llama_print_system_info();
+    const char * whisperInfo = whisper_print_system_info();
+    std::string info = "llama.cpp: ";
+    info += llamaInfo ? llamaInfo : "unavailable";
+    info += "\\nwhisper.cpp: ";
+    info += whisperInfo ? whisperInfo : "unavailable";
+    return toJava(env, info);
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel(
     JNIEnv * env, jobject, jstring path, jint contextSize) {
