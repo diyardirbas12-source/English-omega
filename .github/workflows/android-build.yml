@@ -53,9 +53,9 @@ jobs:
           test -x "$LLVM_NM"
           for ABI in arm64-v8a x86_64; do
             APK_LIB="/tmp/english-omega-apk/lib/$ABI/libenglishomega_native.so"
-            BUILD_LIB="$(find app/.cxx -path "*/$ABI/libenglishomega_native.so" -print -quit)"
+            BUILD_LIB="$(find app/build/intermediates/cxx app/.cxx -type f -path "*/$ABI/libenglishomega_native.so" -print -quit 2>/dev/null || true)"
             test -s "$APK_LIB" || { echo "Missing packaged native library for $ABI"; exit 1; }
-            test -n "$BUILD_LIB" && test -s "$BUILD_LIB" || { echo "Missing unstripped native build for $ABI"; exit 1; }
+            test -n "$BUILD_LIB" && test -s "$BUILD_LIB" || { echo "Missing unstripped native build for $ABI under Gradle CMake intermediates"; find app -type f -name "libenglishomega_native.so" -print; exit 1; }
             "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel"
             "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "Java_com_englishomega_app_nativeai_NativeEngines_whisperLoadModel"
             "$LLVM_NM" --defined-only "$BUILD_LIB" | grep "whisper_init_from_file_with_params"
