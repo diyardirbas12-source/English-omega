@@ -65,7 +65,7 @@ class AdaptiveLearningEngine {
 
     fun planNextLessons(attempts: List<ExerciseAttempt>, current: CefrLevel): List<PlannedLesson> {
         val snapshots = skillSnapshots(attempts).associateBy { it.type }
-        val ordered = ExerciseType.entries.sortedBy { snapshots[it]?.accuracy ?: -1 }
+        val ordered = ExerciseType.entries.sortedBy { type -> snapshots[type]?.accuracy ?: 101 }
         return ordered.take(4).mapIndexed { index, type ->
             val snapshot = snapshots[type]
             val accuracy = snapshot?.accuracy
