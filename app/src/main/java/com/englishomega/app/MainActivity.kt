@@ -37,6 +37,8 @@ import com.englishomega.app.data.room.LearningDatabaseProvider
 import com.englishomega.app.data.room.LearningProgressEntity
 import com.englishomega.app.data.room.MistakeEntity
 import com.englishomega.app.domain.CefrLevel
+import com.englishomega.app.domain.SpacedRepetitionService
+import com.englishomega.app.domain.RecallGrade
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
@@ -61,6 +63,13 @@ private fun EnglishOmegaApp() {
     val scope = rememberCoroutineScope()
     val database = remember(context) { LearningDatabaseProvider.get(context) }
     val dao = remember(database) { database.learningDao() }
+    val spaced = remember(dao) { SpacedRepetitionService(dao) }
+    val vocabulary by spaced.observeAll().collectAsState(initial = emptyList())
+    val dueWords by spaced.observeDue().collectAsState(initial = emptyList())
+    var showVocabulary by remember { mutableStateOf(false) }
+    var newWord by remember { mutableStateOf("") }
+    var newMeaning by remember { mutableStateOf("") }
+    var newExample by remember { mutableStateOf("") }
     val tutorClient = remember { TutorClient() }
     var input by remember { mutableStateOf("") }
     var endpoint by remember { mutableStateOf("http://127.0.0.1:8080/v1") }
@@ -132,7 +141,7 @@ private fun EnglishOmegaApp() {
                 Image(
                     painter = painterResource(id = R.drawable.tutor_emma),
                     contentDescription = "Emma, AI English tutor",
-                    modifier = Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(22.dp)),
+                    modifier = Modifier.width(190.dp).height(205.dp).clip(RoundedCornerShape(22.dp)),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(Modifier.width(12.dp))
@@ -168,6 +177,38 @@ private fun EnglishOmegaApp() {
                             val all = CefrLevel.entries
                             level = all[(all.indexOf(level) + 1) % all.size]
                         }) { Text("تغيير المستوى") }
+                    }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Saved words: " + vocabulary.size, fontWeight = FontWeight.SemiBold)
+                        Text("Due today: " + dueWords.size, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { showVocabulary = !showVocabulary }) { Text("Vocabulary") }
+                }
+            }
+            if (showVocabulary) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(newWord, { newWord = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("English word") })
+                        OutlinedTextField(newMeaning, { newMeaning = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Arabic meaning") })
+                        OutlinedTextField(newExample, { newExample = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Example") })
+                        Button(onClick = { scope.launch { spaced.add(newWord, newMeaning, newExample, level.name); newWord = ""; newMeaning = ""; newExample = "" } }, enabled = newWord.isNotBlank() && newMeaning.isNotBlank()) { Text("Save word") }
+                        Text("Words due for review", fontWeight = FontWeight.SemiBold)
+                        if (dueWords.isEmpty()) Text("No words are due right now.", fontSize = 12.sp)
+                        dueWords.take(3).forEach { word ->
+                            Column {
+                                Text(word.word, fontWeight = FontWeight.Bold)
+                                Text(word.meaningArabic, fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { scope.launch { spaced.grade(word.id, RecallGrade.AGAIN) } }) { Text("Again") }
+                                    TextButton(onClick = { scope.launch { spaced.grade(word.id, RecallGrade.GOOD) } }) { Text("Good") }
+                                    TextButton(onClick = { scope.launch { spaced.grade(word.id, RecallGrade.EASY) } }) { Text("Easy") }
+                                }
+                            }
+                        }
                     }
                 }
             }
