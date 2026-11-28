@@ -85,6 +85,7 @@ private fun EnglishOmegaApp() {
     var apiKey by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(CefrLevel.B1) }
     var tutorState by remember { mutableStateOf(TutorState.OFFLINE) }
+    var engineRevision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("لم يتم تحميل نموذج ذكاء اصطناعي بعد. افتح «النماذج» لإضافة نموذج محلي.") }
     var showSettings by remember { mutableStateOf(false) }
@@ -127,7 +128,28 @@ private fun EnglishOmegaApp() {
     }
     DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
 
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { kokoroSpeaker.initialize() } }
+    LaunchedEffect(Unit) {
+        status = "جارٍ فحص النماذج المحلية المحفوظة…"
+        val modelRoot = java.io.File(context.filesDir, "models")
+        val gguf = java.io.File(modelRoot, "llama").listFiles()
+            ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
+        val whisper = java.io.File(modelRoot, "whisper").listFiles()
+            ?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
+        if (gguf != null) offlineEngines.loadLlama(gguf).onFailure {
+            status = "تعذر تحميل نموذج اللغة المحفوظ: " + it.message
+        }
+        if (whisper != null) offlineEngines.loadWhisper(whisper).onFailure {
+            status = "تعذر تحميل نموذج Whisper المحفوظ: " + it.message
+        }
+        val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+        engineRevision++
+        tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
+        status = buildList {
+            add(if (offlineEngines.isLlamaLoaded) "نموذج اللغة المحلي جاهز" else "حمّل نموذج Qwen من «النماذج» لتفعيل المحادثة")
+            add(if (offlineEngines.isWhisperLoaded) "Whisper جاهز" else "Whisper غير محمّل")
+            add(if (kokoroReady) "Kokoro جاهز" else "Kokoro غير محمّل")
+        }.joinToString(" • ")
+    }
 
     LaunchedEffect(Unit) {
         if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
