@@ -8,7 +8,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.util.zip.ZipInputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
 enum class OfflineModelKind { LLAMA_GGUF, WHISPER, KOKORO_ZIP }
 
@@ -71,10 +72,12 @@ class OfflineModelInstaller(context: Context) {
                 }
                 if (spec.kind == OfflineModelKind.KOKORO_ZIP) {
                     val target = File(destination, "kokoro-en-v0_19")
-                    extractZipSafely(temp, target)
+                    extractTarBz2Safely(temp, target)
+                    downloadKokoroLexicon(target)
                     check(File(target, "model.onnx").isFile && File(target, "tokens.txt").isFile &&
-                        File(target, "voices.bin").isFile && File(target, "lexicon-en-us.txt").isFile) {
-                        "Kokoro archive must contain model.onnx, tokens.txt, voices.bin and lexicon-en-us.txt."
+                        File(target, "voices.bin").isFile && File(target, "lexicon-en-us.txt").isFile &&
+                        File(target, "espeak-ng-data").isDirectory) {
+                        "Kokoro archive is incomplete: model, tokens, voices and eSpeak data are required."
                     }
                     temp.delete()
                     onProgress(100)
@@ -101,57 +104,63 @@ class OfflineModelInstaller(context: Context) {
             }
         }
 
-    private fun extractZipSafely(archive: File, target: File) {
-        val staging = File(target.parentFile, target.name + ".staging").apply {
-            deleteRecursively()
-            mkdirs()
-        }
+    private fun extractTarBz2Safely(archive: File, target: File) {
+        val staging = File(target.parentFile, target.name + ".staging").apply { deleteRecursively(); mkdirs() }
         try {
             var expandedBytes = 0L
             var entries = 0
-            ZipInputStream(archive.inputStream().buffered()).use { zip ->
+            TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered())).use { tar ->
                 while (true) {
-                    val entry = zip.nextEntry ?: break
+                    val entry = tar.nextTarEntry ?: break
                     entries++
-                    require(entries <= 20_000) { "Kokoro archive contains too many entries." }
+                    require(entries <= 30_000) { "Kokoro archive contains too many entries." }
+                    require(!entry.isSymbolicLink && !entry.isLink) { "Kokoro archive contains unsupported links." }
                     val out = File(staging, entry.name).canonicalFile
-                    require(out.path.startsWith(staging.canonicalPath + File.separator) || out == staging) {
-                        "Unsafe path in model archive."
-                    }
-                    if (entry.isDirectory) {
-                        out.mkdirs()
-                    } else {
+                    require(out.path.startsWith(staging.canonicalPath + File.separator) || out == staging) { "Unsafe path in Kokoro archive." }
+                    if (entry.isDirectory) out.mkdirs()
+                    else if (entry.isFile) {
                         out.parentFile?.mkdirs()
                         out.outputStream().buffered().use { output ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
-                                val count = zip.read(buffer)
+                                val count = tar.read(buffer)
                                 if (count < 0) break
                                 expandedBytes += count
-                                require(expandedBytes <= 3L * 1024 * 1024 * 1024) {
-                                    "Expanded Kokoro archive exceeds the 3 GB safety limit."
-                                }
+                                require(expandedBytes <= 2L * 1024 * 1024 * 1024) { "Expanded Kokoro archive exceeds the 2 GB safety limit." }
                                 output.write(buffer, 0, count)
                             }
                         }
                     }
-                    zip.closeEntry()
                 }
             }
-            val modelFile = staging.walkTopDown().firstOrNull { it.isFile && it.name == "model.onnx" }
-                ?: error("Kokoro archive does not contain model.onnx.")
+            val modelFile = staging.walkTopDown().firstOrNull { it.isFile && it.name == "model.onnx" } ?: error("Kokoro archive does not contain model.onnx.")
             val modelRoot = modelFile.parentFile ?: error("Invalid Kokoro model directory.")
-            val required = listOf("model.onnx", "tokens.txt", "voices.bin", "lexicon-en-us.txt")
-            require(required.all { File(modelRoot, it).isFile }) {
-                "Kokoro archive must include all required files in one directory."
-            }
+            val required = listOf("model.onnx", "tokens.txt", "voices.bin", "espeak-ng-data")
+            require(required.all { File(modelRoot, it).exists() }) { "Kokoro archive is missing required runtime files." }
             target.deleteRecursively()
             check(modelRoot.renameTo(target)) { "Could not finalize Kokoro model directory." }
-        } catch (error: Throwable) {
-            staging.deleteRecursively()
-            throw error
-        } finally {
-            staging.deleteRecursively()
+        } catch (error: Throwable) { staging.deleteRecursively(); throw error }
+        finally { staging.deleteRecursively() }
+    }
+
+    private fun downloadKokoroLexicon(target: File) {
+        val lexicon = File(target, "lexicon-en-us.txt")
+        val connection = (URL(ModelCatalog.kokoroLexiconUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000; readTimeout = 60_000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "EnglishOmega/0.5")
         }
+        try {
+            connection.connect()
+            check(connection.responseCode in 200..299) { "Kokoro lexicon download failed: HTTP " + connection.responseCode }
+            val declared = connection.contentLengthLong
+            require(declared in 1..(16L * 1024 * 1024)) { "Kokoro lexicon has an invalid size." }
+            connection.inputStream.use { input -> lexicon.outputStream().buffered().use { output ->
+                val buffer = ByteArray(16 * 1024); var total = 0L
+                while (true) { val count = input.read(buffer); if (count < 0) break; total += count
+                    require(total <= 16L * 1024 * 1024) { "Kokoro lexicon is too large." }; output.write(buffer, 0, count) }
+                check(total > 0) { "Kokoro lexicon is empty." }
+            } }
+        } catch (error: Throwable) { lexicon.delete(); target.deleteRecursively(); throw error }
+        finally { connection.disconnect() }
     }
 }
