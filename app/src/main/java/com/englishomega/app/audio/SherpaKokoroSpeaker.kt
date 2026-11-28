@@ -39,7 +39,7 @@ class SherpaKokoroSpeaker(context: Context) {
             vocoder = "",
             voices = "voices.bin",
             lexicon = "lexicon-en-us.txt",
-            dataDir = "",
+            dataDir = File(modelDir, "espeak-ng-data").absolutePath,
             dictDir = "",
             ruleFsts = "",
             ruleFars = "",
