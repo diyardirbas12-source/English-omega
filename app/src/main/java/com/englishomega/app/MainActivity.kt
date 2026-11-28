@@ -207,6 +207,7 @@ private fun EnglishOmegaApp() {
     var showPractice by remember { mutableStateOf(false) }
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
+    var conversationReady by remember { mutableStateOf(false) }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
     val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
@@ -253,6 +254,7 @@ private fun EnglishOmegaApp() {
                 history.add(row.role to row.content)
             }
         }
+        conversationReady = true
         status = "جارٍ تثبيت نماذج الذكاء الاصطناعي المضمّنة داخل التطبيق…"
         val bundled = withContext(Dispatchers.IO) {
             com.englishomega.app.models.BundledModelInstaller.install(context)
@@ -291,6 +293,10 @@ private fun EnglishOmegaApp() {
     fun sendMessage() {
         val question = input.trim()
         if (question.isEmpty() || busy) return
+        if (!conversationReady) {
+            status = "جارٍ استعادة سجل المحادثة؛ انتظر لحظة ثم أرسل رسالتك."
+            return
+        }
         input = ""
         messages.add(ChatMessage(question, false))
         history.add("user" to question)
