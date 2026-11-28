@@ -187,7 +187,33 @@ private fun EnglishOmegaApp() {
         }
     }
 
-    if (showModelManager) OfflineModelManagerDialog(onDismiss = { showModelManager = false })
+    if (showModelManager) OfflineModelManagerDialog(
+        onDismiss = { showModelManager = false },
+        onInstalled = { kind, installed ->
+            scope.launch {
+                when (kind) {
+                    com.englishomega.app.models.OfflineModelKind.LLAMA_GGUF -> {
+                        status = "جارٍ تحميل نموذج اللغة المحلي…"
+                        offlineEngines.loadLlama(installed).onSuccess {
+                            status = "تم تحميل نموذج llama.cpp المحلي بنجاح."
+                        }.onFailure { status = "فشل تحميل llama.cpp: ${it.message}" }
+                    }
+                    com.englishomega.app.models.OfflineModelKind.WHISPER -> {
+                        status = "جارٍ تحميل نموذج التعرف الصوتي…"
+                        offlineEngines.loadWhisper(installed).onSuccess {
+                            status = "تم تحميل whisper.cpp بنجاح."
+                        }.onFailure { status = "فشل تحميل Whisper: ${it.message}" }
+                    }
+                    com.englishomega.app.models.OfflineModelKind.KOKORO_ZIP -> {
+                        status = "جارٍ تهيئة Kokoro…"
+                        val ready = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
+                        status = if (ready) "تم تثبيت Kokoro وتهيئته بنجاح." else
+                            "اكتمل فك الضغط، لكن ملفات Kokoro أو مساراتها غير مكتملة."
+                    }
+                }
+            }
+        }
+    )
     if (showPractice) AdaptivePracticeDialog(dao = dao, level = level, onDismiss = { showPractice = false })
     if (showPlacement) CefrPlacementDialog(
         onDismiss = { showPlacement = false },
