@@ -72,6 +72,18 @@ fun OfflineModelManagerDialog(
                         })
                     }
                 }
+                Button(onClick = {
+                    val preset = when (kind) {
+                        OfflineModelKind.LLAMA_GGUF -> ModelCatalog.llama
+                        OfflineModelKind.WHISPER -> ModelCatalog.whisper
+                        OfflineModelKind.KOKORO_ZIP -> ModelCatalog.kokoro
+                    }
+                    url = preset.url
+                    filename = preset.fileName
+                    maxMb = (preset.maxBytes / (1024L * 1024L)).toString()
+                    sha = preset.sha256.orEmpty()
+                    message = "تم اختيار النموذج الموصى به. سيُتحقق من SHA-256 عند توفره وبنية الملفات بعد التنزيل."
+                }, modifier = Modifier.fillMaxWidth()) { Text("استخدام رابط النموذج الموصى به") }
                 OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("رابط HTTPS") }, singleLine = true)
                 OutlinedTextField(filename, { filename = it }, Modifier.fillMaxWidth(), label = { Text("اسم الملف") }, singleLine = true)
                 OutlinedTextField(maxMb, { maxMb = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), label = { Text("الحد الأقصى للحجم (MB)") }, singleLine = true)
