@@ -130,7 +130,16 @@ private fun EnglishOmegaApp() {
     DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
 
     LaunchedEffect(Unit) {
-        status = "جارٍ فحص النماذج المحلية المحفوظة…"
+        status = "جارٍ تثبيت نماذج الذكاء الاصطناعي المضمّنة داخل التطبيق…"
+        val bundled = withContext(Dispatchers.IO) {
+            com.englishomega.app.models.BundledModelInstaller.install(context)
+        }
+        if (bundled.isFailure) {
+            status = "تعذر تجهيز النماذج المضمّنة: " + bundled.exceptionOrNull()?.message
+            tutorState = TutorState.OFFLINE
+            return@LaunchedEffect
+        }
+        status = "تم تجهيز ملفات النماذج؛ جارٍ تشغيل المحركات المحلية…"
         val modelRoot = java.io.File(context.filesDir, "models")
         val gguf = java.io.File(modelRoot, "llama").listFiles()
             ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
@@ -146,9 +155,9 @@ private fun EnglishOmegaApp() {
         engineRevision++
         tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
         status = buildList {
-            add(if (offlineEngines.isLlamaLoaded) "نموذج اللغة المحلي جاهز" else "حمّل نموذج Qwen من «النماذج» لتفعيل المحادثة")
-            add(if (offlineEngines.isWhisperLoaded) "Whisper جاهز" else "Whisper غير محمّل")
-            add(if (kokoroReady) "Kokoro جاهز" else "Kokoro غير محمّل")
+            add(if (offlineEngines.isLlamaLoaded) "نموذج Qwen المحلي جاهز" else "تعذر تشغيل Qwen المحلي")
+            add(if (offlineEngines.isWhisperLoaded) "Whisper جاهز" else "تعذر تشغيل Whisper")
+            add(if (kokoroReady) "صوت Emma Kokoro جاهز" else "تعذر تشغيل Kokoro")
         }.joinToString(" • ")
     }
 
