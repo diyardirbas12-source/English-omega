@@ -167,18 +167,18 @@ private fun EnglishOmegaApp() {
         scope.launch {
             val result = if (offlineEngines.isLlamaLoaded) {
                 val prompt = buildString {
-                    append("<|im_start|>system\\n")
+                    append("<|im_start|>system\n")
                     append("You are Emma, a precise English tutor. Student CEFR level: ${level.name}. ")
                     append("Reply in clear English, explain important corrections in Arabic, and include one follow-up question. ")
-                    append("When correcting, write a line beginning exactly with Correction: .<|im_end|>\\n")
+                    append("When correcting, write a line beginning exactly with Correction: .<|im_end|>\n")
                     history.dropLast(1).takeLast(10).forEach { (role, text) ->
-                        append(if (role == "user") "<|im_start|>user\\n" else "<|im_start|>assistant\\n")
+                        append(if (role == "user") "<|im_start|>user\n" else "<|im_start|>assistant\n")
                         append(text)
-                        append("<|im_end|>\\n")
+                        append("<|im_end|>\n")
                     }
-                    append("<|im_start|>user\\n")
+                    append("<|im_start|>user\n")
                     append(question)
-                    append("<|im_end|>\\n<|im_start|>assistant\\n")
+                    append("<|im_end|>\n<|im_start|>assistant\n")
                 }
                 offlineEngines.generate(prompt, 320).map { com.englishomega.app.data.ai.TutorReply(it) }
             } else if (endpoint.isNotBlank()) {
