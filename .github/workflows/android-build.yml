@@ -39,6 +39,29 @@ jobs:
         run: |
           mkdir -p app/libs
           curl --fail --location --retry 3 --output app/libs/sherpa-onnx-2.0.3.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar
+      - name: Download and bundle offline AI models
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSETS="app/src/main/assets/bundled_models"
+          mkdir -p "$ASSETS/llama" "$ASSETS/whisper" "$ASSETS/tts/kokoro-en-v0_19"
+          curl --fail --location --retry 4 --retry-all-errors --output "$ASSETS/llama/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf" "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"
+          echo "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653  $ASSETS/llama/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf" | sha256sum --check
+          curl --fail --location --retry 4 --retry-all-errors --output "$ASSETS/whisper/ggml-tiny.en.bin" "https://huggingface.co/ggerganov/whisper.cpp/resolve/fb5ed9369c26eaf08392504d8446da431e0fffb9/ggml-tiny.en.bin"
+          echo "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  $ASSETS/whisper/ggml-tiny.en.bin" | sha256sum --check
+          curl --fail --location --retry 4 --retry-all-errors --output /tmp/kokoro-en-v0_19.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-en-v0_19.tar.bz2"
+          mkdir -p /tmp/kokoro-extract
+          tar -xjf /tmp/kokoro-en-v0_19.tar.bz2 -C /tmp/kokoro-extract
+          MODEL="$(find /tmp/kokoro-extract -type f -name model.onnx -print -quit)"
+          test -n "$MODEL"
+          ROOT="$(dirname "$MODEL")"
+          for ITEM in model.onnx tokens.txt voices.bin espeak-ng-data; do test -e "$ROOT/$ITEM"; done
+          cp -a "$ROOT/." "$ASSETS/tts/kokoro-en-v0_19/"
+          curl --fail --location --retry 4 --retry-all-errors --output "$ASSETS/tts/kokoro-en-v0_19/lexicon-en-us.txt" "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt"
+          test -s "$ASSETS/tts/kokoro-en-v0_19/lexicon-en-us.txt"
+          echo "Bundled model payload:"
+          du -sh "$ASSETS"
+          find "$ASSETS" -maxdepth 3 -type f -printf '%p %s bytes\\n'
       - name: Build debug APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Verify native engines are packaged
