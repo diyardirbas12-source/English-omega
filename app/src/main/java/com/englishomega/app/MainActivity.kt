@@ -143,7 +143,24 @@ private fun EnglishOmegaApp() {
         tutorState = TutorState.THINKING
         status = "Emma is preparing a response…"
         scope.launch {
-            val result = tutorClient.reply(endpoint, apiKey, model, level.name, history.dropLast(1).toList(), question)
+            val result = if (offlineEngines.isLlamaLoaded) {
+                val prompt = buildString {
+                    append("You are Emma, a precise English tutor. Student CEFR level: ${level.name}. ")
+                    append("Reply in clear English, explain important corrections in Arabic, and include one follow-up question. ")
+                    append("When correcting, write a line beginning exactly with Correction: .\\n")
+                    history.dropLast(1).takeLast(10).forEach { (role, text) ->
+                        append(if (role == "user") "Student: " else "Emma: ")
+                        append(text)
+                        append('\\n')
+                    }
+                    append("Student: ")
+                    append(question)
+                    append("\\nEmma:")
+                }
+                offlineEngines.generate(prompt, 320).map { com.englishomega.app.data.ai.TutorReply(it) }
+            } else {
+                tutorClient.reply(endpoint, apiKey, model, level.name, history.dropLast(1).toList(), question)
+            }
             result.onSuccess { answer ->
                 messages.add(ChatMessage(answer.text, true))
                 history.add("assistant" to answer.text)
