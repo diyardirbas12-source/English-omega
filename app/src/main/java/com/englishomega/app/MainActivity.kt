@@ -1,186 +1,221 @@
 package com.englishomega.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.englishomega.app.audio.AndroidSpeechRecognizer
+import com.englishomega.app.audio.AndroidTextSpeaker
+import com.englishomega.app.data.ai.TutorClient
+import com.englishomega.app.data.room.LearningDatabaseProvider
+import com.englishomega.app.data.room.LearningProgressEntity
+import com.englishomega.app.data.room.MistakeEntity
+import com.englishomega.app.domain.CefrLevel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 private val NightScheme = darkColorScheme(
-    primary = Color(0xFF9B8CFF),
-    secondary = Color(0xFF65D6C4),
-    background = Color(0xFF0B0D14),
-    surface = Color(0xFF151925),
-    onBackground = Color(0xFFF3F4FA),
-    onSurface = Color(0xFFF3F4FA)
+    primary = Color(0xFFB4A7FF), secondary = Color(0xFF65D6C4),
+    background = Color(0xFF090C14), surface = Color(0xFF151B29),
+    onBackground = Color(0xFFF4F4FA), onSurface = Color(0xFFF4F4FA)
 )
-
-data class ChatMessage(val text: String, val fromTutor: Boolean)
+private enum class TutorState { IDLE, LISTENING, THINKING, SPEAKING }
+private data class ChatMessage(val text: String, val fromTutor: Boolean)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme(colorScheme = NightScheme) {
-                EnglishOmegaApp()
-            }
-        }
+        setContent { MaterialTheme(colorScheme = NightScheme) { EnglishOmegaApp() } }
     }
 }
 
 @Composable
 private fun EnglishOmegaApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val database = remember(context) { LearningDatabaseProvider.get(context) }
+    val dao = remember(database) { database.learningDao() }
+    val tutorClient = remember { TutorClient() }
     var input by remember { mutableStateOf("") }
-    var messages by remember {
-        mutableStateOf(
-            listOf(
-                ChatMessage("Hello! I'm Emma, your English tutor. What would you like to practise today?", true),
-                ChatMessage("I want to improve my English speaking.", false),
-                ChatMessage("Excellent. Let's practise step by step. Tell me about your work in three sentences.", true)
-            )
-        )
+    var endpoint by remember { mutableStateOf("http://127.0.0.1:8080/v1") }
+    var model by remember { mutableStateOf("local-model") }
+    var apiKey by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf(CefrLevel.B1) }
+    var tutorState by remember { mutableStateOf(TutorState.IDLE) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("اضبط عنوان خادم النموذج ثم ابدأ المحادثة.") }
+    var showSettings by remember { mutableStateOf(false) }
+    val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
+    val history = remember { mutableStateListOf<Pair<String, String>>() }
+
+    val speaker = remember(context) { AndroidTextSpeaker(context) }
+    val speech = remember(context) {
+        AndroidSpeechRecognizer(context, onResult = { input = it; tutorState = TutorState.IDLE },
+            onError = { status = it; tutorState = TutorState.IDLE })
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { tutorState = TutorState.LISTENING; speech.start() }
+        else status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
+    }
+    DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown() } }
+
+    LaunchedEffect(Unit) {
+        if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    fun sendMessage() {
+        val question = input.trim()
+        if (question.isEmpty() || busy) return
+        input = ""
+        messages.add(ChatMessage(question, false))
+        history.add("user" to question)
+        busy = true
+        tutorState = TutorState.THINKING
+        status = "Emma is preparing a response…"
+        scope.launch {
+            val result = tutorClient.reply(endpoint, apiKey, model, level.name, history.dropLast(1).toList(), question)
+            result.onSuccess { answer ->
+                messages.add(ChatMessage(answer.text, true))
+                history.add("assistant" to answer.text)
+                val correction = Regex("(?im)^\\s*Correction:\\s*(.+)$").find(answer.text)?.groupValues?.getOrNull(1)
+                if (correction != null) {
+                    dao.insertMistake(MistakeEntity(question, correction, answer.text.take(1200)))
+                }
+                val previous = dao.observeProgress().first() ?: LearningProgressEntity()
+                dao.saveProgress(previous.copy(
+                    cefrLevel = level.name,
+                    totalMessages = previous.totalMessages + 2,
+                    totalMistakes = dao.mistakeCount(),
+                    totalVocabulary = dao.vocabularyCount(),
+                    updatedAt = System.currentTimeMillis()
+                ))
+                status = "تم الاتصال بالنموذج واستلام الإجابة."
+                tutorState = TutorState.IDLE
+            }.onFailure { error ->
+                messages.add(ChatMessage("تعذر الاتصال بالنموذج: ${error.message ?: "Unknown error"}\nتحقق من عنوان الخادم وتشغيله على الشبكة.", true))
+                status = "فشل الاتصال بالنموذج؛ لم يتم استخدام رد تجريبي."
+                tutorState = TutorState.IDLE
+            }
+            busy = false
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(52.dp),
-                    shape = CircleShape,
-                    color = Color(0xFF292342)
-                ) {
-                    BoxInitials()
+                Surface(Modifier.size(54.dp), shape = CircleShape, color = Color(0xFF30294F)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("E", fontSize = 26.sp, color = Color(0xFFE0D9FF), fontWeight = FontWeight.Bold)
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text("ENGLISH Ω", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Your personal English tutor", color = Color(0xFFAAAFC2), fontSize = 12.sp)
+                    Text("Emma • AI English Tutor", color = Color(0xFFAAAFC2), fontSize = 12.sp)
                 }
+                TextButton(onClick = { showSettings = !showSettings }) { Text(if (showSettings) "إغلاق" else "الإعدادات") }
+            }
+            if (showSettings) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("إعداد اتصال نموذج الذكاء الاصطناعي", fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(endpoint, { endpoint = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text("عنوان API الأساسي") },
+                            supportingText = { Text("مثال: http://192.168.1.10:8080/v1") })
+                        OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("اسم النموذج") })
+                        OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("API Key (اختياري)") })
+                        Text("لا تحفظ مفتاحاً سرياً في المستودع أو داخل APK.", color = Color(0xFFFFC078), fontSize = 11.sp)
+                    }
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("مستوى التعلم", color = Color(0xFFAAAFC2), fontSize = 12.sp)
+                        Text("${level.name} • ${level.title}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(level.descriptionArabic, color = Color(0xFFAAAFC2), fontSize = 11.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("CEFR", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = {
+                            val all = CefrLevel.entries
+                            level = all[(all.indexOf(level) + 1) % all.size]
+                        }) { Text("تغيير المستوى") }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(when (tutorState) {
+                    TutorState.IDLE -> "Emma جاهزة"
+                    TutorState.LISTENING -> "Emma تستمع…"
+                    TutorState.THINKING -> "Emma تفكر…"
+                    TutorState.SPEAKING -> "Emma تتحدث…"
+                }, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
-                Text("B1", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Today’s practice", color = Color(0xFFAAAFC2), fontSize = 12.sp)
-                    Text("Speak with Emma", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Conversation • Vocabulary • Corrections", color = Color(0xFFAAAFC2), fontSize = 12.sp)
-                }
-            }
-
-            Text("Conversation", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(messages) { message ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (message.fromTutor) Arrangement.Start else Arrangement.End
-                    ) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(0.88f),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (message.fromTutor) MaterialTheme.colorScheme.surface else Color(0xFF292342)
-                            ),
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            Text(
-                                message.text,
-                                modifier = Modifier.padding(14.dp),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 14.sp
-                            )
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                itemsIndexed(messages) { _, message ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromTutor) Arrangement.Start else Arrangement.End) {
+                        Card(Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (message.fromTutor) MaterialTheme.colorScheme.surface else Color(0xFF30294F))) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(if (message.fromTutor) "EMMA" else "YOU", color = MaterialTheme.colorScheme.secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
+                                Text(message.text, fontSize = 14.sp, lineHeight = 20.sp)
+                                if (message.fromTutor) TextButton(onClick = {
+                                    tutorState = TutorState.SPEAKING
+                                    speaker.speak(message.text)
+                                    tutorState = TutorState.IDLE
+                                }, contentPadding = PaddingValues(0.dp)) {
+                                    Icon(Icons.Default.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(17.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("استمع للنطق")
+                                }
+                            }
                         }
                     }
                 }
             }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Write in English…") },
-                    shape = RoundedCornerShape(18.dp),
-                    singleLine = true
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = {
-                        val question = input.trim()
-                        if (question.isNotEmpty()) {
-                            messages = messages + ChatMessage(question, false) +
-                                ChatMessage(
-                                    "Thanks for your answer. This starter version is using a local demo tutor; AI-powered feedback will be connected in the next implementation stage.",
-                                    true
-                                )
-                            input = ""
+            OutlinedTextField(
+                value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("اكتب جملة باللغة الإنجليزية…") }, shape = RoundedCornerShape(16.dp),
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                            if (granted) { tutorState = TutorState.LISTENING; speech.start() }
+                            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        }) { Icon(Icons.Default.Mic, contentDescription = "Voice input", tint = MaterialTheme.colorScheme.secondary) }
+                        IconButton(onClick = { sendMessage() }, enabled = input.isNotBlank() && !busy) {
+                            Icon(Icons.Default.Send, contentDescription = "Send")
                         }
-                    },
-                    enabled = input.isNotBlank(),
-                    modifier = Modifier.size(52.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                ) {
-                    Icon(Icons.Default.Send, contentDescription = "Send")
+                    }
                 }
-            }
-            Text(
-                "Text demo is active • Voice and live AI are not connected yet",
-                color = Color(0xFF858BA0),
-                fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
             )
+            Text(status, Modifier.align(Alignment.CenterHorizontally), color = Color(0xFF9CA4B8), fontSize = 10.sp)
         }
-    }
-}
-
-@Composable
-private fun BoxInitials() {
-    androidx.compose.foundation.layout.Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF292342)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("E", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD8D0FF))
     }
 }
