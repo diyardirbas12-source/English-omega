@@ -24,6 +24,8 @@ data class ExerciseAttempt(
 
 data class SkillSnapshot(val type: ExerciseType, val attempts: Int, val accuracy: Int)
 
+data class PlannedLesson(val type: ExerciseType, val minutes: Int, val reasonArabic: String)
+
 data class AdaptiveRecommendation(
     val currentLevel: CefrLevel,
     val nextLevel: CefrLevel,
@@ -49,6 +51,32 @@ class AdaptiveLearningEngine {
         val levels = CefrLevel.entries
         val next = if (advance) levels[(levels.indexOf(current) + 1).coerceAtMost(levels.lastIndex)] else current
         return AdaptiveRecommendation(current, next, focus, accuracy, advance && next != current)
+    }
+
+    fun skillSnapshots(attempts: List<ExerciseAttempt>): List<SkillSnapshot> =
+        ExerciseType.entries.mapNotNull { type ->
+            val rows = attempts.filter { it.type == type }.takeLast(20)
+            if (rows.isEmpty()) null else SkillSnapshot(
+                type = type,
+                attempts = rows.size,
+                accuracy = (rows.count { it.correct } * 100.0 / rows.size).roundToInt()
+            )
+        }
+
+    fun planNextLessons(attempts: List<ExerciseAttempt>, current: CefrLevel): List<PlannedLesson> {
+        val snapshots = skillSnapshots(attempts).associateBy { it.type }
+        val ordered = ExerciseType.entries.sortedBy { snapshots[it]?.accuracy ?: -1 }
+        return ordered.take(4).mapIndexed { index, type ->
+            val snapshot = snapshots[type]
+            val accuracy = snapshot?.accuracy
+            val reason = when {
+                snapshot == null -> "لم تتوفر بيانات كافية؛ نبدأ بتقييم هذه المهارة."
+                accuracy!! < 60 -> "هذه أضعف مهاراتك حالياً؛ نخصص لها تدريباً مكثفاً."
+                accuracy < 80 -> "تحتاج هذه المهارة إلى تثبيت وممارسة إضافية."
+                else -> "أداؤك جيد؛ نحافظ على المهارة بتدريب قصير."
+            }
+            PlannedLesson(type, if (index == 0) 20 else 12, reason + " المستوى المستهدف: " + current.name + ".")
+        }
     }
 
     fun grade(exercise: Exercise, selectedIndex: Int): Pair<Boolean, String> {
