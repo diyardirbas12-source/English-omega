@@ -80,8 +80,14 @@ class OfflineModelInstaller(context: Context) {
                     onProgress(100)
                     target
                 } else {
-                    check(spec.kind != OfflineModelKind.LLAMA_GGUF || output.extension.equals("gguf", true)) {
-                        "llama.cpp models must use the .gguf extension."
+                    when (spec.kind) {
+                        OfflineModelKind.LLAMA_GGUF -> require(output.extension.equals("gguf", true)) {
+                            "llama.cpp models must use the .gguf extension."
+                        }
+                        OfflineModelKind.WHISPER -> require(output.extension.equals("bin", true)) {
+                            "whisper.cpp model files must use the .bin extension."
+                        }
+                        OfflineModelKind.KOKORO_ZIP -> Unit
                     }
                     check(temp.renameTo(output)) { "Could not finalize model file." }
                     onProgress(100)
