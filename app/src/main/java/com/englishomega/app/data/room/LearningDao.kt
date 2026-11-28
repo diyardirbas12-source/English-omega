@@ -14,11 +14,29 @@ interface LearningDao {
     @Query("SELECT * FROM vocabulary ORDER BY nextReviewAt ASC")
     fun observeVocabulary(): Flow<List<VocabularyEntity>>
 
+    @Query("SELECT * FROM vocabulary WHERE nextReviewAt <= :now ORDER BY nextReviewAt ASC")
+    fun observeDueVocabulary(now: Long = System.currentTimeMillis()): Flow<List<VocabularyEntity>>
+
+    @Query("SELECT COUNT(*) FROM vocabulary WHERE nextReviewAt <= :now")
+    suspend fun dueVocabularyCount(now: Long = System.currentTimeMillis()): Int
+
+    @Query("SELECT * FROM vocabulary WHERE id = :id LIMIT 1")
+    suspend fun getVocabulary(id: Long): VocabularyEntity?
+
+    @Query("UPDATE vocabulary SET repetitions = :repetitions, intervalDays = :intervalDays, easeFactor = :easeFactor, nextReviewAt = :nextReviewAt WHERE id = :id")
+    suspend fun updateReviewSchedule(id: Long, repetitions: Int, intervalDays: Int, easeFactor: Double, nextReviewAt: Long)
+
+    @Query("DELETE FROM vocabulary WHERE id = :id")
+    suspend fun deleteVocabulary(id: Long)
+
     @Insert
     suspend fun insertMistake(item: MistakeEntity)
 
     @Query("SELECT * FROM mistakes ORDER BY createdAt DESC")
     fun observeMistakes(): Flow<List<MistakeEntity>>
+
+    @Query("DELETE FROM mistakes WHERE id = :id")
+    suspend fun deleteMistake(id: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveProgress(item: LearningProgressEntity)
