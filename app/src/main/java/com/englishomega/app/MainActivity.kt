@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -166,6 +169,7 @@ private fun EmmaAnimatedPortrait(state: TutorState, audioLevel: Float) {
 private fun EnglishOmegaApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val database = remember(context) { LearningDatabaseProvider.get(context) }
     val dao = remember(database) { database.learningDao() }
     val spaced = remember(dao) { SpacedRepetitionService(dao) }
@@ -208,6 +212,19 @@ private fun EnglishOmegaApp() {
     val messages = remember { mutableStateListOf(ChatMessage("Hello! I’m Emma. I can help you practise English, correct your sentences and explain mistakes in Arabic.", true)) }
     val history = remember { mutableStateListOf<Pair<String, String>>() }
     var conversationReady by remember { mutableStateOf(false) }
+    var continuousConversation by remember { mutableStateOf(false) }
+    var pendingContinuousPermission by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                continuousConversation = false
+                pendingContinuousPermission = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val speaker = remember(context) { AndroidTextSpeaker(context) }
     val kokoroSpeaker = remember(context) { SherpaKokoroSpeaker(context) }
@@ -238,8 +255,18 @@ private fun EnglishOmegaApp() {
     }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startVoiceInput()
-        else status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
+        if (granted) {
+            if (pendingContinuousPermission) {
+                pendingContinuousPermission = false
+                continuousConversation = true
+            } else {
+                startVoiceInput()
+            }
+        } else {
+            pendingContinuousPermission = false
+            continuousConversation = false
+            status = "يجب السماح باستخدام الميكروفون لتفعيل الإملاء الصوتي."
+        }
     }
     DisposableEffect(Unit) { onDispose { speech.destroy(); speaker.shutdown(); kokoroSpeaker.release(); offlineEngines.releaseAll() } }
 
@@ -370,6 +397,58 @@ private fun EnglishOmegaApp() {
         }
     }
 
+    LaunchedEffect(continuousConversation) {
+        if (!continuousConversation) return@LaunchedEffect
+        if (!offlineEngines.isWhisperLoaded || !offlineEngines.isLlamaLoaded) {
+            status = "المحادثة المستمرة تتطلب تحميل Whisper وQwen المحليين."
+            continuousConversation = false
+            return@LaunchedEffect
+        }
+        try {
+            while (continuousConversation) {
+                tutorState = TutorState.LISTENING
+                status = "تحدث الآن؛ ستتوقف Emma تلقائياً عند انتهاء كلامك…"
+                val audio = offlineRecorder.recordUntilSilence()
+                if (!continuousConversation) break
+                if (audio.isEmpty()) continue
+
+                val transcription = offlineEngines.transcribe(audio)
+                if (transcription.isFailure) {
+                    status = "تعذر تفريغ الصوت: ${transcription.exceptionOrNull()?.message}"
+                    continue
+                }
+                val recognizedText = transcription.getOrNull()?.trim().orEmpty()
+                if (recognizedText.isBlank()) continue
+
+                input = recognizedText
+                sendMessage()
+                while (busy && continuousConversation) kotlinx.coroutines.delay(100)
+                if (!continuousConversation) break
+
+                val answer = messages.lastOrNull { it.fromTutor }?.text.orEmpty()
+                if (answer.isNotBlank()) {
+                    tutorState = TutorState.SPEAKING
+                    status = "Emma تجيب صوتياً…"
+                    val played = kokoroSpeaker.speak(answer, speakerId = 7) { level ->
+                        scope.launch(Dispatchers.Main.immediate) { speechLevel = level }
+                    }
+                    speechLevel = 0f
+                    if (!played) status = "تعذر تشغيل صوت Emma؛ ستعود للاستماع بعد لحظة."
+                }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            status = "توقفت المحادثة الصوتية: ${error.message}"
+            continuousConversation = false
+        } finally {
+            speechLevel = 0f
+            if (!continuousConversation) {
+                tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
+            }
+        }
+    }
+
     if (showModelManager) OfflineModelManagerDialog(
         onDismiss = { showModelManager = false },
         onInstalled = { kind, installed ->
@@ -434,6 +513,25 @@ private fun EnglishOmegaApp() {
                     TextButton(onClick = { showPlacement = true }, modifier = Modifier.weight(1f)) { Text("اختبار CEFR", maxLines = 1) }
                     TextButton(onClick = { showPractice = true }, modifier = Modifier.weight(1f)) { Text("تدريب تكيفي", maxLines = 1) }
                     TextButton(onClick = { showSettings = !showSettings }, modifier = Modifier.weight(1f)) { Text(if (showSettings) "إغلاق" else "الإعدادات", maxLines = 1) }
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (continuousConversation) {
+                            continuousConversation = false
+                            status = "تم إيقاف المحادثة الصوتية المستمرة."
+                        } else {
+                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                            if (granted) continuousConversation = true
+                            else {
+                                pendingContinuousPermission = true
+                                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = continuousConversation || (offlineEngines.isWhisperLoaded && offlineEngines.isLlamaLoaded && !busy)
+                ) {
+                    Text(if (continuousConversation) "إيقاف المحادثة الصوتية المستمرة" else "بدء محادثة صوتية دون لمس الميكروفون")
                 }
             }
             if (showSettings) {
