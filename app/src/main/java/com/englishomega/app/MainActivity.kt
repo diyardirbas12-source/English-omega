@@ -114,10 +114,11 @@ private fun EnglishOmegaApp() {
                     input = text
                     status = if (text.isBlank()) "لم يتم التعرف على كلام واضح." else "تم التعرف على الكلام محلياً باستخدام Whisper."
                 }.onFailure { status = "تعذر التسجيل أو التفريغ: ${it.message}" }
-                tutorState = TutorState.IDLE
+                tutorState = if (offlineEngines.isLlamaLoaded) TutorState.IDLE else TutorState.OFFLINE
             }
         } else {
             tutorState = TutorState.LISTENING
+            status = "Whisper غير محمّل؛ يستخدم التطبيق التعرف الصوتي المدمج مؤقتاً. حمّل Whisper للتعرف المحلي."
             speech.start()
         }
     }
