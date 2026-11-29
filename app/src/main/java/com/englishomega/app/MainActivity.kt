@@ -403,7 +403,7 @@ private fun EnglishOmegaApp() {
             }
         }
     )
-    if (showPwa) PwaExperienceDialog(onDismiss = { showPwa = false })
+    if (showPwa) PwaExperienceDialog(dao = dao, onDismiss = { showPwa = false })
     if (showPractice) AdaptivePracticeDialog(dao = dao, level = level, onDismiss = { showPractice = false })
     if (showPlacement) CefrPlacementDialog(
         onDismiss = { showPlacement = false },
