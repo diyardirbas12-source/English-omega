@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.englishomega.app.audio.AndroidSpeechRecognizer
 import com.englishomega.app.audio.AndroidTextSpeaker
@@ -202,6 +203,7 @@ private fun EnglishOmegaApp() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("لم يتم تحميل نموذج ذكاء اصطناعي بعد. افتح «النماذج» لإضافة نموذج محلي.") }
     var showSettings by remember { mutableStateOf(false) }
+    var showPwa by remember { mutableStateOf(false) }
     var showModelManager by remember { mutableStateOf(false) }
     var showPlacement by remember { mutableStateOf(false) }
     var showPractice by remember { mutableStateOf(false) }
@@ -401,6 +403,7 @@ private fun EnglishOmegaApp() {
             }
         }
     )
+    if (showPwa) PwaExperienceDialog(onDismiss = { showPwa = false })
     if (showPractice) AdaptivePracticeDialog(dao = dao, level = level, onDismiss = { showPractice = false })
     if (showPlacement) CefrPlacementDialog(
         onDismiss = { showPlacement = false },
@@ -434,6 +437,9 @@ private fun EnglishOmegaApp() {
                     TextButton(onClick = { showPlacement = true }, modifier = Modifier.weight(1f)) { Text("اختبار CEFR", maxLines = 1) }
                     TextButton(onClick = { showPractice = true }, modifier = Modifier.weight(1f)) { Text("تدريب تكيفي", maxLines = 1) }
                     TextButton(onClick = { showSettings = !showSettings }, modifier = Modifier.weight(1f)) { Text(if (showSettings) "إغلاق" else "الإعدادات", maxLines = 1) }
+                }
+                Button(onClick = { showPwa = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("فتح واجهة ENGLISH Ω الكاملة")
                 }
             }
             if (showSettings) {
