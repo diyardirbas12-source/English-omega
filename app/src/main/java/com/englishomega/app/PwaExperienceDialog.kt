@@ -75,18 +75,20 @@ private class NativeLearningBridge(
                     val history = recent.dropLast(1).joinToString("\n") { row ->
                         (if (row.role == "assistant") "Emma" else "Student") + ": " + row.content
                     }
-                    val prompt = """<|system|>
+                    val prompt = """<|im_start|>system
 You are Emma, a precise and supportive English tutor. Student CEFR level: ${level.take(2)}.
 Maintain the conversation context. Answer primarily in clear English and explain corrections in concise Arabic.
 If the student's English contains an error, include a line beginning exactly with "Correction: " followed by the corrected sentence, then explain the reason in Arabic.
 Do not invent facts. Keep the answer focused and useful.
-<|user|>
+<|im_end|>
+<|im_start|>user
 Conversation history:
 $history
 
 New student message:
 $userText
-<|assistant|>
+<|im_end|>
+<|im_start|>assistant
 """
                     val generated = engines.generate(prompt, 320).getOrThrow().trim()
                     check(generated.isNotBlank()) { "أعاد نموذج Qwen إجابة فارغة." }
