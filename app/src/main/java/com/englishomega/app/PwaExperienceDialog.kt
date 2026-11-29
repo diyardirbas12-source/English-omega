@@ -21,6 +21,7 @@ import com.englishomega.app.audio.OfflineAudioRecorder
 import com.englishomega.app.audio.SherpaKokoroSpeaker
 import com.englishomega.app.data.room.*
 import com.englishomega.app.nativeai.OfflineNativeEngines
+import com.englishomega.app.models.BundledModelInstaller
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -225,7 +226,7 @@ fun PwaExperienceScreen() {
                 (webViewRef?.tag as? NativeLearningBridge)?.transcribe(id)
             } else {
                 webViewRef?.evaluateJavascript(
-                    "window.NativeLearningBridge?.onTranscriptionResult(${JSONObject.quote(id)},\"تم رفض إذن الميكروفون\",true)", null
+                    "window.EmmaNativeCallbacks?.onTranscriptionResult(${JSONObject.quote(id)},\"تم رفض إذن الميكروفون\",true)", null
                 )
             }
             pendingTranscription = null
