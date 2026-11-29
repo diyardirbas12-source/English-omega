@@ -209,8 +209,11 @@ $userText
         scope.launch {
             writeMutex.withLock {
                 val current = dao.getAllVocabulary()
+                val uniqueEntries = entries.distinctBy { it.word.lowercase() }
+                val incomingWords = uniqueEntries.map { it.word.lowercase() }.toSet()
+                current.filter { it.word.lowercase() !in incomingWords }.forEach { dao.deleteVocabulary(it.id) }
                 val byWord = current.associateBy { it.word.lowercase() }
-                entries.distinctBy { it.word.lowercase() }.forEach { item ->
+                uniqueEntries.forEach { item ->
                     val existing = byWord[item.word.lowercase()]
                     if (existing == null) dao.insertVocabulary(item)
                     else dao.updateVocabularyDetails(
