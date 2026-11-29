@@ -68,7 +68,8 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
     fun saveVocabulary(payload: String): Boolean {
         if (payload.length > 1_000_000) return false
         val parsed = runCatching { JSONArray(payload) }.getOrNull() ?: return false
-        val entries = (0 until parsed.length()).mapNotNull { index ->
+        if (parsed.length() > 5000) return false
+        val parsedEntries = (0 until parsed.length()).mapNotNull { index ->
             val item = parsed.optJSONObject(index) ?: return@mapNotNull null
             val word = item.optString("en").trim().take(120)
             val meaning = item.optString("ar").trim().take(300)
@@ -84,6 +85,9 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
                 nextReviewAt = item.optLong("due", System.currentTimeMillis()).coerceAtLeast(0L)
             )
         }
+        // Reject malformed entries instead of interpreting them as deletions.
+        if (parsedEntries.size != parsed.length()) return false
+        val entries = parsedEntries.distinctBy { it.word.lowercase() }
         // The PWA sends the complete list. Serialize writes to prevent duplicate inserts
         // when several UI events trigger synchronization close together.
         scope.launch {
@@ -92,9 +96,12 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
                 val incomingKeys = entries.map { it.word.lowercase() }.toSet()
                 current.filter { it.word.lowercase() !in incomingKeys }
                     .forEach { dao.deleteVocabulary(it.id) }
-                val existingByWord = current.associateBy { it.word.lowercase() }
+                val existingByWord = current.groupBy { it.word.lowercase() }
+                existingByWord.values.forEach { duplicates ->
+                    duplicates.drop(1).forEach { dao.deleteVocabulary(it.id) }
+                }
                 entries.forEach { item ->
-                    val existing = existingByWord[item.word.lowercase()]
+                    val existing = existingByWord[item.word.lowercase()]?.firstOrNull()
                     if (existing == null) {
                         dao.insertVocabulary(item)
                     } else {
