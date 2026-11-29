@@ -163,10 +163,13 @@ $userText
 
     @JavascriptInterface
     fun loadProgress(): String = runCatching {
-        val row = runBlocking(Dispatchers.IO) { dao.observeProgress().first() } ?: LearningProgressEntity()
-        JSONObject().put("level", row.cefrLevel).put("messages", row.totalMessages)
-            .put("vocabulary", dao.vocabularyCount()).put("mistakes", dao.mistakeCount())
-            .put("updatedAt", row.updatedAt).toString()
+        val stats = runBlocking(Dispatchers.IO) {
+            val row = dao.observeProgress().first() ?: LearningProgressEntity()
+            Triple(row, dao.vocabularyCount(), dao.mistakeCount())
+        }
+        JSONObject().put("level", stats.first.cefrLevel).put("messages", stats.first.totalMessages)
+            .put("vocabulary", stats.second).put("mistakes", stats.third)
+            .put("updatedAt", stats.first.updatedAt).toString()
     }.getOrElse { "{}" }
 
     @JavascriptInterface
