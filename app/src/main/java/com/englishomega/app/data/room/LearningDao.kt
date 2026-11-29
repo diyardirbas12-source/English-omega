@@ -38,6 +38,12 @@ interface LearningDao {
     @Query("SELECT * FROM vocabulary WHERE id = :id LIMIT 1")
     suspend fun getVocabulary(id: Long): VocabularyEntity?
 
+    @Query("SELECT * FROM vocabulary WHERE lower(word) = lower(:word) LIMIT 1")
+    suspend fun findVocabularyByWord(word: String): VocabularyEntity?
+
+    @Query("UPDATE vocabulary SET meaningArabic = :meaningArabic, example = :example, level = :level, repetitions = :repetitions, intervalDays = :intervalDays, easeFactor = :easeFactor, nextReviewAt = :nextReviewAt WHERE id = :id")
+    suspend fun updateVocabularyDetails(id: Long, meaningArabic: String, example: String, level: String, repetitions: Int, intervalDays: Int, easeFactor: Double, nextReviewAt: Long)
+
     @Query("UPDATE vocabulary SET repetitions = :repetitions, intervalDays = :intervalDays, easeFactor = :easeFactor, nextReviewAt = :nextReviewAt WHERE id = :id")
     suspend fun updateReviewSchedule(id: Long, repetitions: Int, intervalDays: Int, easeFactor: Double, nextReviewAt: Long)
 
