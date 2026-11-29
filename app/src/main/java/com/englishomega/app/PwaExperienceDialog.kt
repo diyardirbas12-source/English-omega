@@ -146,9 +146,16 @@ $userText
             speechMutex.withLock {
                 try {
                     callback("onStatus", "tts", "Emma تتحدث الآن…")
-                    val played = speaker.speak(text.take(5000), speakerId = 0) { level ->
-                        callback("onAudioLevel", "tts", level.coerceIn(0f, 1f).toString())
-                    }
+                    val played = speaker.speak(
+                        text = text.take(5000),
+                        speakerId = 0,
+                        onAudioLevel = { level ->
+                            callback("onAudioLevel", "tts", level.coerceIn(0f, 1f).toString())
+                        },
+                        onViseme = { shape ->
+                            callback("onViseme", "tts", shape)
+                        }
+                    )
                     check(played) { "تعذر توليد أو تشغيل صوت Emma." }
                     callback("onAudioLevel", "tts", "0")
                     callback("onStatus", "tts", "انتهى صوت Emma.")
