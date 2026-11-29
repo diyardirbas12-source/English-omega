@@ -22,6 +22,8 @@ import kotlin.math.sqrt
 class SherpaKokoroSpeaker(context: Context) {
     private val modelDir = File(context.filesDir, "tts/kokoro-en-v0_19")
     private var tts: OfflineTts? = null
+    @Volatile private var activeTrack: AudioTrack? = null
+    @Volatile private var stopRequested: Boolean = false
 
     fun isModelInstalled(): Boolean =
         File(modelDir, "model.onnx").isFile &&
@@ -60,6 +62,7 @@ class SherpaKokoroSpeaker(context: Context) {
             require(text.isNotBlank()) { "Text must not be blank" }
             require(speed in 0.6f..1.5f) { "Speed must be between 0.6 and 1.5" }
             val engine = synchronized(this@SherpaKokoroSpeaker) { tts } ?: return@withContext false
+            stopRequested = false
             val audio = engine.generateWithConfig(
                 text,
                 GenerationConfig(sid = speakerId, speed = speed)
@@ -92,13 +95,15 @@ class SherpaKokoroSpeaker(context: Context) {
                 .build()
 
             try {
+                activeTrack = track
                 track.play()
                 var offset = 0
-                while (offset < audio.samples.size) {
+                while (offset < audio.samples.size && !stopRequested) {
                     val requested = minOf(2048, audio.samples.size - offset)
                     val written = track.write(
                         audio.samples, offset, requested, AudioTrack.WRITE_BLOCKING
                     )
+                    if (stopRequested && written < 0) break
                     check(written > 0) { "AudioTrack failed while writing Kokoro audio: $written" }
                     var energy = 0.0
                     for (index in offset until offset + written) {
@@ -109,19 +114,31 @@ class SherpaKokoroSpeaker(context: Context) {
                     onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
                     offset += written
                 }
-                while (track.playbackHeadPosition < audio.samples.size) {
+                while (!stopRequested && track.playbackHeadPosition < audio.samples.size) {
                     kotlinx.coroutines.delay(20)
                 }
                 true
             } finally {
                 onAudioLevel?.invoke(0f)
-                track.stop()
+                if (activeTrack === track) activeTrack = null
+                runCatching { track.stop() }
                 track.release()
             }
         }
 
+    /** Stops the currently playing utterance without waiting for its full duration. */
+    fun stopPlayback() {
+        stopRequested = true
+        activeTrack?.let { track ->
+            runCatching { track.pause() }
+            runCatching { track.flush() }
+            runCatching { track.stop() }
+        }
+    }
+
     @Synchronized
     fun release() {
+        stopPlayback()
         tts?.release()
         tts = null
     }
