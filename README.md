@@ -1,5 +1,10 @@
 # ENGLISH Ω
 
+## Web edition (phone-first)
+
+A progressive web app is available in [`docs/`](docs/). It is designed for Chrome on Android and can be installed from the browser after GitHub Pages is enabled. See [Arabic setup instructions](docs/README_AR.md). The web edition includes an early Emma conversation UI, CEFR level selector, vocabulary review, local persistence, optional Ollama-compatible LLM connection, and optional Supabase sync. It is an MVP, not yet a full real-time voice AI tutor.
+
+
 Native Android English-learning application built with Kotlin, Jetpack Compose and Material 3.
 
 ## Implemented in the repository
