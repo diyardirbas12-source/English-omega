@@ -578,9 +578,15 @@ private fun EnglishOmegaApp() {
                                         try {
                                             val kokoroReady = withContext(Dispatchers.IO) { kokoroSpeaker.initialize() }
                                             if (kokoroReady) {
-                                                val played = kokoroSpeaker.speak(message.text, speakerId = 7) { level ->
-                                                    scope.launch(Dispatchers.Main.immediate) { speechLevel = level }
-                                                }
+                                                val played = kokoroSpeaker.speak(
+                                                    text = message.text,
+                                                    speakerId = 7,
+                                                    onAudioLevel = { level ->
+                                                        scope.launch(Dispatchers.Main.immediate) {
+                                                            speechLevel = level.coerceIn(0f, 1f)
+                                                        }
+                                                    }
+                                                )
                                                 if (!played) status = "تعذر تشغيل صوت Emma."
                                             } else {
                                                 status = "Kokoro غير مثبت؛ ثبّت نموذج النطق من «النماذج»."
