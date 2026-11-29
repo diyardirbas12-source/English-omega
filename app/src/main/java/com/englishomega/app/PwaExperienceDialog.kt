@@ -1,43 +1,152 @@
 package com.englishomega.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
-import com.englishomega.app.data.room.LearningDatabaseProvider
-import com.englishomega.app.data.room.LearningDao
-import com.englishomega.app.data.room.VocabularyEntity
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import com.englishomega.app.audio.OfflineAudioRecorder
+import com.englishomega.app.audio.SherpaKokoroSpeaker
+import com.englishomega.app.data.room.*
+import com.englishomega.app.nativeai.OfflineNativeEngines
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
- * The PWA is the single application UI. Android contributes native storage and
- * platform capabilities behind the same screen; it is not opened as a dialog
- * or a secondary destination.
+ * Native capabilities behind the one PWA surface: Qwen inference, Whisper,
+ * Kokoro, and the shared Room learning store.
  */
-private class NativeVocabularyBridge(private val dao: LearningDao) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private class NativeLearningBridge(
+    private val dao: LearningDao,
+    private val engines: OfflineNativeEngines,
+    private val recorder: OfflineAudioRecorder,
+    private val speaker: SherpaKokoroSpeaker,
+    private val requestMicPermission: (String) -> Unit
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val writeMutex = Mutex()
+    @Volatile private var webView: WebView? = null
+
+    fun attach(view: WebView) { webView = view }
+
+    private fun callback(function: String, id: String, value: String, failed: Boolean = false) {
+        val safeId = JSONObject.quote(id)
+        val safeValue = JSONObject.quote(value)
+        webView?.post {
+            webView?.evaluateJavascript(
+                "window.NativeLearningBridge && window.NativeLearningBridge.$function($safeId,$safeValue,${failed});",
+                null
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun sendMessage(requestId: String, userText: String, level: String) {
+        if (requestId.length > 80 || userText.isBlank() || userText.length > 4000) {
+            callback("onChatResult", requestId.take(80), "الرسالة فارغة أو طويلة جداً.", true)
+            return
+        }
+        scope.launch {
+            writeMutex.withLock {
+                try {
+                    check(engines.isLlamaLoaded) { "نموذج Qwen المحلي غير جاهز. تحقق من تنزيل النموذج وتشغيله." }
+                    dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = userText))
+                    dao.incrementMessages()
+                    val recent = withContext(Dispatchers.IO) {
+                        dao.getRecentConversationMessages(20).reversed()
+                    }
+                    val history = recent.dropLast(1).joinToString("\n") { row ->
+                        (if (row.role == "assistant") "Emma" else "Student") + ": " + row.content
+                    }
+                    val prompt = """<|system|>
+You are Emma, a precise and supportive English tutor. Student CEFR level: ${level.take(2)}.
+Maintain the conversation context. Answer primarily in clear English and explain corrections in concise Arabic.
+If the student's English contains an error, include a line beginning exactly with "Correction: " followed by the corrected sentence, then explain the reason in Arabic.
+Do not invent facts. Keep the answer focused and useful.
+<|user|>
+Conversation history:
+$history
+
+New student message:
+$userText
+<|assistant|>
+"""
+                    val generated = engines.generate(prompt, 320).getOrThrow().trim()
+                    check(generated.isNotBlank()) { "أعاد نموذج Qwen إجابة فارغة." }
+                    dao.insertConversationMessage(ConversationMessageEntity(role = "assistant", content = generated))
+                    val correction = Regex("(?im)^Correction:\\s*(.+)$").find(generated)?.groupValues?.get(1)?.trim()
+                    if (correction != null) {
+                        val explanation = generated.substringAfter(correction, "").trim().take(1200)
+                        dao.insertMistake(MistakeEntity(
+                            originalText = userText.take(1200),
+                            correction = correction.take(1200),
+                            explanationArabic = explanation.ifBlank { "راجع الجملة المصححة ولاحظ ترتيب الكلمات والقواعد." }
+                        ))
+                    }
+                    val progress = dao.observeProgress().first() ?: LearningProgressEntity()
+                    dao.saveProgress(progress.copy(
+                        cefrLevel = level.take(2),
+                        totalMessages = progress.totalMessages + 1,
+                        totalMistakes = if (correction != null) progress.totalMistakes + 1 else progress.totalMistakes,
+                        updatedAt = System.currentTimeMillis()
+                    ))
+                    callback("onChatResult", requestId, generated)
+                } catch (e: Exception) {
+                    callback("onChatResult", requestId, e.message ?: "تعذر تشغيل المحرك المحلي.", true)
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun requestTranscription(requestId: String) {
+        if (requestId.length > 80) return
+        requestMicPermission(requestId)
+    }
+
+    fun transcribe(requestId: String) {
+        scope.launch {
+            try {
+                check(engines.isWhisperLoaded) { "نموذج Whisper المحلي غير محمّل." }
+                val pcm = recorder.record(6)
+                val text = engines.transcribe(pcm).getOrThrow()
+                callback("onTranscriptionResult", requestId, text)
+            } catch (e: Exception) {
+                callback("onTranscriptionResult", requestId, e.message ?: "تعذر التعرف على الصوت.", true)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun speak(text: String) {
+        if (text.isBlank() || text.length > 5000) return
+        scope.launch {
+            runCatching { speaker.speak(text.take(5000), speakerId = 0) }
+                .onFailure { callback("onStatus", "tts", it.message ?: "تعذر تشغيل صوت Emma.", true) }
+        }
+    }
+
+    @JavascriptInterface
+    fun stopSpeaking() {
+        // AudioTrack playback currently completes per utterance; next release is lifecycle-bound.
+    }
 
     @JavascriptInterface
     fun loadVocabulary(): String = runCatching {
@@ -45,15 +154,9 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
         JSONArray().apply {
             words.forEach { word ->
                 put(JSONObject().apply {
-                    put("id", word.id)
-                    put("en", word.word)
-                    put("ar", word.meaningArabic)
-                    put("example", word.example)
-                    put("level", word.level)
-                    put("reps", word.repetitions)
-                    put("interval", word.intervalDays)
-                    put("ease", word.easeFactor)
-                    put("due", word.nextReviewAt)
+                    put("id", word.id); put("en", word.word); put("ar", word.meaningArabic)
+                    put("example", word.example); put("level", word.level); put("reps", word.repetitions)
+                    put("interval", word.intervalDays); put("ease", word.easeFactor); put("due", word.nextReviewAt)
                 })
             }
         }.toString()
@@ -64,15 +167,13 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
         if (payload.length > 1_000_000) return false
         val parsed = runCatching { JSONArray(payload) }.getOrNull() ?: return false
         if (parsed.length() > 5000) return false
-        val parsedEntries = (0 until parsed.length()).mapNotNull { index ->
+        val entries = (0 until parsed.length()).mapNotNull { index ->
             val item = parsed.optJSONObject(index) ?: return@mapNotNull null
             val word = item.optString("en").trim().take(120)
             val meaning = item.optString("ar").trim().take(300)
             if (word.isBlank() || meaning.isBlank()) return@mapNotNull null
             VocabularyEntity(
-                word = word,
-                meaningArabic = meaning,
-                example = item.optString("example", "").take(600),
+                word = word, meaningArabic = meaning, example = item.optString("example", "").take(600),
                 level = item.optString("level", "A2").take(2),
                 repetitions = item.optInt("reps", 0).coerceIn(0, 10000),
                 intervalDays = item.optInt("interval", 0).coerceIn(0, 36500),
@@ -80,41 +181,30 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
                 nextReviewAt = item.optLong("due", System.currentTimeMillis()).coerceAtLeast(0L)
             )
         }
-        if (parsedEntries.size != parsed.length()) return false
-        val entries = parsedEntries.distinctBy { it.word.lowercase() }
+        if (entries.size != parsed.length()) return false
         scope.launch {
             writeMutex.withLock {
                 val current = dao.getAllVocabulary()
-                val incomingKeys = entries.map { it.word.lowercase() }.toSet()
-                current.filter { it.word.lowercase() !in incomingKeys }
-                    .forEach { dao.deleteVocabulary(it.id) }
-                val existingByWord = current.groupBy { it.word.lowercase() }
-                existingByWord.values.forEach { duplicates ->
-                    duplicates.drop(1).forEach { dao.deleteVocabulary(it.id) }
+                val byWord = current.associateBy { it.word.lowercase() }
+                entries.distinctBy { it.word.lowercase() }.forEach { item ->
+                    val existing = byWord[item.word.lowercase()]
+                    if (existing == null) dao.insertVocabulary(item)
+                    else dao.updateVocabularyDetails(
+                        existing.id, item.meaningArabic, item.example, item.level,
+                        item.repetitions, item.intervalDays, item.easeFactor, item.nextReviewAt
+                    )
                 }
-                entries.forEach { item ->
-                    val existing = existingByWord[item.word.lowercase()]?.firstOrNull()
-                    if (existing == null) {
-                        dao.insertVocabulary(item)
-                    } else {
-                        dao.updateVocabularyDetails(
-                            id = existing.id,
-                            meaningArabic = item.meaningArabic,
-                            example = item.example,
-                            level = item.level,
-                            repetitions = item.repetitions,
-                            intervalDays = item.intervalDays,
-                            easeFactor = item.easeFactor,
-                            nextReviewAt = item.nextReviewAt
-                        )
-                    }
-                }
+                val progress = dao.observeProgress().first() ?: LearningProgressEntity()
+                dao.saveProgress(progress.copy(totalVocabulary = dao.vocabularyCount(), updatedAt = System.currentTimeMillis()))
             }
         }
         return true
     }
 
-    fun close() = scope.cancel()
+    fun close() {
+        webView = null
+        scope.cancel()
+    }
 }
 
 @Composable
@@ -122,11 +212,37 @@ fun PwaExperienceScreen() {
     val context = LocalContext.current
     val database = remember(context) { LearningDatabaseProvider.get(context) }
     val dao = remember(database) { database.learningDao() }
-    val bridge = remember(dao) { NativeVocabularyBridge(dao) }
+    val engines = remember { OfflineNativeEngines() }
+    val recorder = remember { OfflineAudioRecorder() }
+    val speaker = remember(context) { SherpaKokoroSpeaker(context) }
+    var pendingTranscription by remember { mutableStateOf<String?>(null) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val id = pendingTranscription
+        if (id != null) {
+            if (granted) {
+                // The bridge is installed before the user can request microphone access.
+                (webViewRef?.tag as? NativeLearningBridge)?.transcribe(id)
+            } else {
+                webViewRef?.evaluateJavascript(
+                    "window.NativeLearningBridge?.onTranscriptionResult(${JSONObject.quote(id)},\"تم رفض إذن الميكروفون\",true)", null
+                )
+            }
+            pendingTranscription = null
+        }
+    }
+    val bridge = remember(dao, engines, recorder, speaker) {
+        NativeLearningBridge(dao, engines, recorder, speaker) { id ->
+            pendingTranscription = id
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                // Permission already granted: start immediately through the next composition callback.
+                webViewRef?.post { (webViewRef?.tag as? NativeLearningBridge)?.transcribe(id) }
+                pendingTranscription = null
+            } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     val assetLoader = remember(context) {
-        WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .build()
+        WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context)).build()
     }
     val webView = remember(context, assetLoader, bridge) {
         WebView(context).apply {
@@ -136,29 +252,45 @@ fun PwaExperienceScreen() {
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.mediaPlaybackRequiresUserGesture = true
-            addJavascriptInterface(bridge, "NativeVocabularyBridge")
+            tag = bridge
+            bridge.attach(this)
+            addJavascriptInterface(bridge, "NativeLearningBridge")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClientCompat() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest
-                ) = assetLoader.shouldInterceptRequest(request.url)
-
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    return request.url.scheme != "https" ||
-                        request.url.host != "appassets.androidplatform.net"
-                }
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                    assetLoader.shouldInterceptRequest(request.url)
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                    request.url.scheme != "https" || request.url.host != "appassets.androidplatform.net"
             }
             loadUrl("https://appassets.androidplatform.net/assets/english_omega_pwa/index.html")
         }
     }
+    webViewRef = webView
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            BundledModelInstaller.install(context)
+        }
+        val modelRoot = File(context.filesDir, "models")
+        val gguf = modelRoot.resolve("llama").listFiles()?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
+        val whisper = modelRoot.resolve("whisper").listFiles()?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
+        if (gguf != null) engines.loadLlama(gguf)
+        if (whisper != null) engines.loadWhisper(whisper)
+        withContext(Dispatchers.IO) { speaker.initialize() }
+        if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
+        webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('native-engines-ready',{detail:{qwen:${engines.isLlamaLoaded},whisper:${engines.isWhisperLoaded},kokoro:${speaker.isModelInstalled()}}}))",
+            null
+        )
+    }
     BackHandler(enabled = webView.canGoBack()) { webView.goBack() }
-    DisposableEffect(webView, bridge) {
+    DisposableEffect(webView, bridge, engines, speaker) {
         onDispose {
             webView.stopLoading()
-            webView.removeJavascriptInterface("NativeVocabularyBridge")
+            webView.removeJavascriptInterface("NativeLearningBridge")
             webView.destroy()
             bridge.close()
+            speaker.release()
+            engines.releaseAll()
         }
     }
     AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize(), update = {})
