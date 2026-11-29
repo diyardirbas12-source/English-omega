@@ -4,10 +4,12 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "app/src/main/assets/english_omega_pwa/**"
       - ".github/workflows/validate-pwa.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "app/src/main/assets/english_omega_pwa/**"
       - ".github/workflows/validate-pwa.yml"
   workflow_dispatch:
 permissions:
