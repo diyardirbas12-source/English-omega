@@ -29,6 +29,9 @@ interface LearningDao {
     @Query("SELECT * FROM vocabulary ORDER BY nextReviewAt ASC")
     fun observeVocabulary(): Flow<List<VocabularyEntity>>
 
+    @Query("SELECT * FROM vocabulary ORDER BY id ASC")
+    suspend fun getAllVocabulary(): List<VocabularyEntity>
+
     @Query("SELECT * FROM vocabulary WHERE nextReviewAt <= :now ORDER BY nextReviewAt ASC")
     fun observeDueVocabulary(now: Long = System.currentTimeMillis()): Flow<List<VocabularyEntity>>
 
