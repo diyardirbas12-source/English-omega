@@ -5,27 +5,17 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import com.englishomega.app.data.room.LearningDatabaseProvider
 import com.englishomega.app.data.room.LearningDao
 import com.englishomega.app.data.room.VocabularyEntity
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +30,11 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * The PWA is the single application UI. Android contributes native storage and
+ * platform capabilities behind the same screen; it is not opened as a dialog
+ * or a secondary destination.
+ */
 private class NativeVocabularyBridge(private val dao: LearningDao) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
@@ -85,11 +80,8 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
                 nextReviewAt = item.optLong("due", System.currentTimeMillis()).coerceAtLeast(0L)
             )
         }
-        // Reject malformed entries instead of interpreting them as deletions.
         if (parsedEntries.size != parsed.length()) return false
         val entries = parsedEntries.distinctBy { it.word.lowercase() }
-        // The PWA sends the complete list. Serialize writes to prevent duplicate inserts
-        // when several UI events trigger synchronization close together.
         scope.launch {
             writeMutex.withLock {
                 val current = dao.getAllVocabulary()
@@ -122,12 +114,14 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
         return true
     }
 
-    fun close() { scope.cancel() }
+    fun close() = scope.cancel()
 }
 
 @Composable
-fun PwaExperienceDialog(dao: LearningDao, onDismiss: () -> Unit) {
+fun PwaExperienceScreen() {
     val context = LocalContext.current
+    val database = remember(context) { LearningDatabaseProvider.get(context) }
+    val dao = remember(database) { database.learningDao() }
     val bridge = remember(dao) { NativeVocabularyBridge(dao) }
     val assetLoader = remember(context) {
         WebViewAssetLoader.Builder()
@@ -158,7 +152,7 @@ fun PwaExperienceDialog(dao: LearningDao, onDismiss: () -> Unit) {
             loadUrl("https://appassets.androidplatform.net/assets/english_omega_pwa/index.html")
         }
     }
-    BackHandler { onDismiss() }
+    BackHandler(enabled = webView.canGoBack()) { webView.goBack() }
     DisposableEffect(webView, bridge) {
         onDispose {
             webView.stopLoading()
@@ -167,29 +161,5 @@ fun PwaExperienceDialog(dao: LearningDao, onDismiss: () -> Unit) {
             bridge.close()
         }
     }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(5.dp),
-            color = MaterialTheme.colorScheme.background,
-            shape = MaterialTheme.shapes.large
-        ) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("ENGLISH Ω • الواجهة المدمجة", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onDismiss) { Text("رجوع") }
-                }
-                AndroidView(
-                    factory = { webView },
-                    modifier = Modifier.fillMaxSize().weight(1f),
-                    update = { }
-                )
-            }
-        }
-    }
+    AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize(), update = {})
 }
