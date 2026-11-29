@@ -21,3 +21,9 @@ jobs:
         with:
           node-version: 22
       - run: node docs/tests/smoke.mjs
+      - name: Package static PWA files
+        uses: actions/upload-artifact@v4
+        with:
+          name: english-omega-pwa-site
+          path: docs/
+          if-no-files-found: error
