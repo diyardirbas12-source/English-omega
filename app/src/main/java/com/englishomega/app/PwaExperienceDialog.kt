@@ -52,7 +52,7 @@ private class NativeLearningBridge(
         val safeValue = JSONObject.quote(value)
         webView?.post {
             webView?.evaluateJavascript(
-                "window.NativeLearningBridge && window.NativeLearningBridge.$function($safeId,$safeValue,${failed});",
+                "window.NativeLearningBridge && window.EmmaNativeCallbacks?.$function($safeId,$safeValue,${failed});",
                 null
             )
         }
@@ -69,7 +69,6 @@ private class NativeLearningBridge(
                 try {
                     check(engines.isLlamaLoaded) { "نموذج Qwen المحلي غير جاهز. تحقق من تنزيل النموذج وتشغيله." }
                     dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = userText))
-                    dao.incrementMessages()
                     val recent = withContext(Dispatchers.IO) {
                         dao.getRecentConversationMessages(20).reversed()
                     }
@@ -148,6 +147,27 @@ $userText
     fun stopSpeaking() {
         // AudioTrack playback currently completes per utterance; next release is lifecycle-bound.
     }
+
+
+    @JavascriptInterface
+    fun loadConversation(): String = runCatching {
+        val rows = runBlocking(Dispatchers.IO) { dao.getRecentConversationMessages(200).reversed() }
+        JSONArray().apply { rows.forEach { put(JSONObject().put("role", it.role).put("content", it.content).put("createdAt", it.createdAt)) } }.toString()
+    }.getOrElse { "[]" }
+
+    @JavascriptInterface
+    fun loadMistakes(): String = runCatching {
+        val rows = runBlocking(Dispatchers.IO) { dao.observeMistakes().first() }
+        JSONArray().apply { rows.forEach { put(JSONObject().put("original", it.originalText).put("correction", it.correction).put("explanation", it.explanationArabic).put("createdAt", it.createdAt)) } }.toString()
+    }.getOrElse { "[]" }
+
+    @JavascriptInterface
+    fun loadProgress(): String = runCatching {
+        val row = runBlocking(Dispatchers.IO) { dao.observeProgress().first() } ?: LearningProgressEntity()
+        JSONObject().put("level", row.cefrLevel).put("messages", row.totalMessages)
+            .put("vocabulary", dao.vocabularyCount()).put("mistakes", dao.mistakeCount())
+            .put("updatedAt", row.updatedAt).toString()
+    }.getOrElse { "{}" }
 
     @JavascriptInterface
     fun loadVocabulary(): String = runCatching {
