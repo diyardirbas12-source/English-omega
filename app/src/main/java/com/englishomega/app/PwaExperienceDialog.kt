@@ -2,6 +2,8 @@ package com.englishomega.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -120,7 +122,7 @@ $userText
     @JavascriptInterface
     fun requestTranscription(requestId: String) {
         if (requestId.length > 80) return
-        requestMicPermission(requestId)
+        Handler(Looper.getMainLooper()).post { requestMicPermission(requestId) }
     }
 
     fun transcribe(requestId: String) {
