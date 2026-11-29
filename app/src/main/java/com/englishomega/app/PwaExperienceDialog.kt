@@ -45,6 +45,7 @@ private class NativeLearningBridge(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val writeMutex = Mutex()
+    private val speechMutex = Mutex()
     @Volatile private var webView: WebView? = null
 
     fun attach(view: WebView) { webView = view }
@@ -142,14 +143,26 @@ $userText
     fun speak(text: String) {
         if (text.isBlank() || text.length > 5000) return
         scope.launch {
-            runCatching { speaker.speak(text.take(5000), speakerId = 0) }
-                .onFailure { callback("onStatus", "tts", it.message ?: "تعذر تشغيل صوت Emma.", true) }
+            speechMutex.withLock {
+                try {
+                    callback("onStatus", "tts", "Emma تتحدث الآن…")
+                    val played = speaker.speak(text.take(5000), speakerId = 0) { level ->
+                        callback("onAudioLevel", "tts", level.coerceIn(0f, 1f).toString())
+                    }
+                    check(played) { "تعذر توليد أو تشغيل صوت Emma." }
+                    callback("onAudioLevel", "tts", "0")
+                    callback("onStatus", "tts", "انتهى صوت Emma.")
+                } catch (e: Exception) {
+                    callback("onAudioLevel", "tts", "0")
+                    callback("onStatus", "tts", e.message ?: "تعذر تشغيل صوت Emma.", true)
+                }
+            }
         }
     }
 
     @JavascriptInterface
     fun stopSpeaking() {
-        // AudioTrack playback currently completes per utterance; next release is lifecycle-bound.
+        // Playback is serialized; the current AudioTrack utterance ends naturally.
     }
 
 
