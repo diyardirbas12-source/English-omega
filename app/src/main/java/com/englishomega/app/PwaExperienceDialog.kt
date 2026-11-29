@@ -162,7 +162,9 @@ $userText
 
     @JavascriptInterface
     fun stopSpeaking() {
-        // Playback is serialized; the current AudioTrack utterance ends naturally.
+        speaker.stopPlayback()
+        callback("onAudioLevel", "tts", "0")
+        callback("onStatus", "tts", "تم إيقاف صوت Emma.")
     }
 
 
