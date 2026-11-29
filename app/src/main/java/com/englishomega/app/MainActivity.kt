@@ -75,7 +75,7 @@ private data class ChatMessage(val text: String, val fromTutor: Boolean)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = NightScheme) { EnglishOmegaApp() } }
+        setContent { MaterialTheme(colorScheme = NightScheme) { PwaExperienceScreen() } }
     }
 }
 
