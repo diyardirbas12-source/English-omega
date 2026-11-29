@@ -1,54 +1,77 @@
 # ENGLISH Ω
 
-## Web edition (phone-first)
+ENGLISH Ω has two separate clients:
 
-A progressive web app is available in [`docs/`](docs/). It is designed for Chrome on Android and can be installed from the browser after GitHub Pages is enabled. See [Arabic setup instructions](docs/README_AR.md). The web edition includes an early Emma conversation UI, CEFR level selector, vocabulary review, local persistence, optional Ollama-compatible LLM connection, and optional Supabase sync. It is an MVP, not yet a full real-time voice AI tutor.
+1. **Native Android app** in the repository root — Kotlin, Jetpack Compose and local AI engines.
+2. **Phone-first PWA** in the docs/ folder — installable from Chrome on Android and deployable through GitHub Pages.
 
+## Native Android implementation
 
-Native Android English-learning application built with Kotlin, Jetpack Compose and Material 3.
+- Kotlin + Jetpack Compose + Material 3 dark interface.
+- Emma portrait asset with animated idle/listening/thinking/speaking states.
+- **llama.cpp** linked through Android NDK/CMake/JNI for local GGUF inference.
+- **whisper.cpp** linked through Android NDK/CMake/JNI for local English speech transcription.
+- sherpa-onnx + Kokoro offline English TTS, with audio-energy callbacks driving the speaking visualizer.
+- Room persistence for conversation history, vocabulary, mistakes, exercise attempts and learning progress.
+- Vocabulary review scheduling with Again / Good / Easy grades.
+- CEFR A1–C2 level selection and placement assessment, plus adaptive practice planning.
+- Optional OpenAI-compatible chat-completions endpoint; no paid API is required when local models are used.
 
-## Implemented in the repository
+### Android build pipeline
 
-- Android application module and Gradle configuration
-- Kotlin + Jetpack Compose + Material 3 dark interface
-- Initial conversation screen for the Emma tutor concept
-- Local demonstration replies, clearly marked as demo behaviour
-- Minimum Android SDK 26; Java 17 toolchain target
+The GitHub Actions workflow at .github/workflows/android-build.yml downloads and verifies:
+- Qwen2.5 0.5B Instruct GGUF (Q4_K_M)
+- Whisper tiny.en model
+- Kokoro English model assets and sherpa-onnx Android AAR
 
-## Not implemented yet
+It then builds a debug APK, runs unit tests, checks that model assets and JNI entry points for both ABIs are packaged, and uploads the APK as an Actions artifact.
 
-This is an early scaffold, not a finished AI tutor. The following still need implementation and verification:
+**Build verification status:** check the latest [Android debug build](https://github.com/diyardirbas12-source/English-omega/actions/workflows/android-build.yml). A successful CI build verifies packaging and compilation, but does not replace installation and runtime testing on a physical Android device. The debug APK is not a signed production release.
 
-- Real LLM provider (local GGUF/llama.cpp or a secure remote provider)
-- Speech recognition (STT) and speech synthesis (TTS)
-- Emma portrait asset, expression states and lip synchronization
-- Room persistence, vocabulary notebook, spaced repetition and CEFR assessment
-- Automated tests, CI build verification and a signed release APK
+### Native limitations
 
-No API keys, passwords or private credentials belong in this repository.
+- The local Qwen model is deliberately small; response speed and quality depend on the phone's RAM, CPU and thermal limits.
+- Whisper model included by CI is English-only (tiny.en).
+- Kokoro speech playback is offline; the animated audio-level visualizer is not phoneme-accurate human lip synchronization.
+- The model files are downloaded by CI and bundled into the APK; they are not stored in Git history.
+- Verify upstream model and runtime licenses and notices before redistribution.
 
-## Build
+## PWA implementation
 
-Open the project in Android Studio with JDK 17 and Android SDK 36 installed, sync Gradle, then run the `:app` configuration. The project has not yet been verified by a successful Android build.
+The separate web edition in docs/ includes:
+- Arabic RTL responsive interface and Emma coach screen.
+- CEFR level and topic selection.
+- Context-aware conversation requests through an optional OpenAI-compatible endpoint.
+- Limited local fallback corrections when no LLM is configured.
+- Browser speech recognition and speech synthesis where supported.
+- Vocabulary notebook with SM-2-style scheduling.
+- Local persistence, JSON export, optional Supabase sync, PWA manifest and service worker.
+- Automated smoke tests for the manifest, required UI elements and JavaScript syntax.
 
-## Licensing
+The PWA is not equivalent to the native offline AI client: browser speech support varies by device, and a generative LLM endpoint must be provided separately.
 
-The project source is intended to use MIT or Apache-2.0 compatible components. Verify each dependency's license before distribution.
+### Publish the PWA
 
-## Native engine integration status (0.3.1)
+1. Open repository **Settings → Pages**.
+2. Set **Build and deployment → Source** to **GitHub Actions**.
+3. Wait for the Deploy ENGLISH Omega PWA workflow to complete.
+4. Open the Pages URL shown in Settings → Pages.
 
-- A JNI boundary and Android CMake shared-library target have been added.
-- The JNI functions currently return explicit unavailable/empty results. They are **not** llama.cpp or whisper.cpp inference implementations yet.
-- The Android app still uses the configurable OpenAI-compatible HTTP endpoint for LLM requests.
-- Speech input still uses Android SpeechRecognizer. Offline Kokoro TTS is being integrated through the Apache-2.0 sherpa-onnx Android runtime; the voice model is downloaded separately into app-private storage.
-- GGUF model files and Whisper model files are not bundled. They must be selected/downloaded into app-private storage after a compatible native backend is integrated.
-- Room schema v2 adds SM-2-style review metadata (repetitions, interval and ease factor), a migration from schema v1, and DAO operations for due words and review scheduling.
-- The vocabulary notebook UI allows adding words and grading due reviews (Again / Good / Easy).
+The deployment workflow runs the smoke tests before attempting deployment. The GitHub Actions integration cannot enable Pages for this repository on the user's behalf; the Pages setting must be enabled once in repository settings.
 
-### Offline TTS licensing
+## Build native Android locally
 
-Piper is not used. The selected alternative is sherpa-onnx (Apache-2.0) with the Kokoro-82M model weights (Apache-2.0). The integration uses a supplied pronunciation lexicon and does not add the separate piper-phonemize package. The model is not bundled in the APK; users/build automation must place the model files in app-private storage. Review upstream notices and the exact model package contents before redistribution.
+Use Android Studio with JDK 17, Android SDK 36, NDK 27.0.12077973 and CMake 3.22.1, then run:
 
-### Native build
+```bash
+gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+```
 
-The JNI bridge is built with Android NDK/CMake for arm64-v8a and x86_64. This bridge is only scaffolding until the upstream llama.cpp and whisper.cpp source libraries and their model-loading/inference calls are linked and tested on-device.
+The CI workflow fetches the sherpa-onnx AAR and the model assets before building. If building locally, provide those dependencies and model files in the same paths used by the workflow.
+
+## Privacy and licensing
+
+- No API keys or passwords are committed to the repository.
+- Local model inference can run without a paid API or cloud account.
+- If an external endpoint or Supabase project is configured, the relevant conversation or progress data is sent to that service.
+- Source code is MIT-licensed. Model weights and third-party runtime assets have their own licenses; check the exact upstream terms before commercial distribution.
