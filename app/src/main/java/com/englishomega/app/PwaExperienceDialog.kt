@@ -284,6 +284,7 @@ fun PwaExperienceScreen() {
             tag = bridge
             bridge.attach(this)
             addJavascriptInterface(bridge, "NativeLearningBridge")
+            addJavascriptInterface(bridge, "NativeVocabularyBridge")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClientCompat() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
@@ -297,14 +298,16 @@ fun PwaExperienceScreen() {
     webViewRef = webView
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            BundledModelInstaller.install(context)
+            BundledModelInstaller.install(context).getOrThrow()
         }
         val modelRoot = File(context.filesDir, "models")
         val gguf = modelRoot.resolve("llama").listFiles()?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
         val whisper = modelRoot.resolve("whisper").listFiles()?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
-        if (gguf != null) engines.loadLlama(gguf)
-        if (whisper != null) engines.loadWhisper(whisper)
-        withContext(Dispatchers.IO) { speaker.initialize() }
+        if (gguf != null) engines.loadLlama(gguf).getOrThrow()
+        if (whisper != null) engines.loadWhisper(whisper).getOrThrow()
+        check(withContext(Dispatchers.IO) { speaker.initialize() }) {
+            "تعذر تهيئة نموذج Kokoro المحلي."
+        }
         if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
         webView.evaluateJavascript(
             "window.dispatchEvent(new CustomEvent('native-engines-ready',{detail:{qwen:${engines.isLlamaLoaded},whisper:${engines.isWhisperLoaded},kokoro:${speaker.isModelInstalled()}}}))",
