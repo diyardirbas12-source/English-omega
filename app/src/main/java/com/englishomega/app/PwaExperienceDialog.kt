@@ -35,11 +35,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
 private class NativeVocabularyBridge(private val dao: LearningDao) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val writeMutex = Mutex()
 
     @JavascriptInterface
     fun loadVocabulary(): String = runCatching {
@@ -63,39 +66,49 @@ private class NativeVocabularyBridge(private val dao: LearningDao) {
 
     @JavascriptInterface
     fun saveVocabulary(payload: String): Boolean {
+        if (payload.length > 1_000_000) return false
         val parsed = runCatching { JSONArray(payload) }.getOrNull() ?: return false
         val entries = (0 until parsed.length()).mapNotNull { index ->
             val item = parsed.optJSONObject(index) ?: return@mapNotNull null
-            val word = item.optString("en").trim()
-            val meaning = item.optString("ar").trim()
+            val word = item.optString("en").trim().take(120)
+            val meaning = item.optString("ar").trim().take(300)
             if (word.isBlank() || meaning.isBlank()) return@mapNotNull null
             VocabularyEntity(
                 word = word,
                 meaningArabic = meaning,
-                example = item.optString("example", ""),
-                level = item.optString("level", "A2"),
-                repetitions = item.optInt("reps", 0).coerceAtLeast(0),
-                intervalDays = item.optInt("interval", 0).coerceAtLeast(0),
+                example = item.optString("example", "").take(600),
+                level = item.optString("level", "A2").take(2),
+                repetitions = item.optInt("reps", 0).coerceIn(0, 10000),
+                intervalDays = item.optInt("interval", 0).coerceIn(0, 36500),
                 easeFactor = item.optDouble("ease", 2.5).coerceIn(1.3, 3.0),
-                nextReviewAt = item.optLong("due", System.currentTimeMillis())
+                nextReviewAt = item.optLong("due", System.currentTimeMillis()).coerceAtLeast(0L)
             )
         }
+        // The PWA sends the complete list. Serialize writes to prevent duplicate inserts
+        // when several UI events trigger synchronization close together.
         scope.launch {
-            entries.forEach { item ->
-                val existing = dao.findVocabularyByWord(item.word)
-                if (existing == null) {
-                    dao.insertVocabulary(item)
-                } else {
-                    dao.updateVocabularyDetails(
-                        id = existing.id,
-                        meaningArabic = item.meaningArabic,
-                        example = item.example,
-                        level = item.level,
-                        repetitions = item.repetitions,
-                        intervalDays = item.intervalDays,
-                        easeFactor = item.easeFactor,
-                        nextReviewAt = item.nextReviewAt
-                    )
+            writeMutex.withLock {
+                val current = dao.getAllVocabulary()
+                val incomingKeys = entries.map { it.word.lowercase() }.toSet()
+                current.filter { it.word.lowercase() !in incomingKeys }
+                    .forEach { dao.deleteVocabulary(it.id) }
+                val existingByWord = current.associateBy { it.word.lowercase() }
+                entries.forEach { item ->
+                    val existing = existingByWord[item.word.lowercase()]
+                    if (existing == null) {
+                        dao.insertVocabulary(item)
+                    } else {
+                        dao.updateVocabularyDetails(
+                            id = existing.id,
+                            meaningArabic = item.meaningArabic,
+                            example = item.example,
+                            level = item.level,
+                            repetitions = item.repetitions,
+                            intervalDays = item.intervalDays,
+                            easeFactor = item.easeFactor,
+                            nextReviewAt = item.nextReviewAt
+                        )
+                    }
                 }
             }
         }
@@ -118,9 +131,8 @@ fun PwaExperienceDialog(dao: LearningDao, onDismiss: () -> Unit) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.databaseEnabled = true
             settings.allowFileAccess = false
-            settings.allowContentAccess = true
+            settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.mediaPlaybackRequiresUserGesture = true
             addJavascriptInterface(bridge, "NativeVocabularyBridge")
@@ -132,7 +144,8 @@ fun PwaExperienceDialog(dao: LearningDao, onDismiss: () -> Unit) {
                 ) = assetLoader.shouldInterceptRequest(request.url)
 
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    return request.url.host != "appassets.androidplatform.net"
+                    return request.url.scheme != "https" ||
+                        request.url.host != "appassets.androidplatform.net"
                 }
             }
             loadUrl("https://appassets.androidplatform.net/assets/english_omega_pwa/index.html")
