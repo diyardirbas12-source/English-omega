@@ -56,7 +56,8 @@ class SherpaKokoroSpeaker(context: Context) {
         text: String,
         speakerId: Int = 0,
         speed: Float = 1.0f,
-        onAudioLevel: ((Float) -> Unit)? = null
+        onAudioLevel: ((Float) -> Unit)? = null,
+        onViseme: ((String) -> Unit)? = null
     ): Boolean =
         withContext(Dispatchers.IO) {
             require(text.isNotBlank()) { "Text must not be blank" }
@@ -90,7 +91,7 @@ class SherpaKokoroSpeaker(context: Context) {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(maxOf(minBytes, 64 * 1024))
+                .setBufferSizeInBytes(maxOf(minBytes * 2, 8 * 1024))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
 
@@ -112,6 +113,12 @@ class SherpaKokoroSpeaker(context: Context) {
                     }
                     val rms = sqrt(energy / written).toFloat()
                     onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
+                    // Approximate viseme timing from text and playback position.
+                    // This is grapheme-based timing, not a phoneme alignment from Kokoro.
+                    val played = track.playbackHeadPosition.coerceAtLeast(0)
+                    val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
+                    val spokenIndex = (progress * text.length).toInt().coerceIn(0, text.lastIndex)
+                    onViseme?.invoke(visemeFor(text[spokenIndex]))
                     offset += written
                 }
                 while (!stopRequested && track.playbackHeadPosition < audio.samples.size) {
@@ -125,6 +132,16 @@ class SherpaKokoroSpeaker(context: Context) {
                 track.release()
             }
         }
+
+    private fun visemeFor(character: Char): String = when (character.lowercaseChar()) {
+        'a' -> "open"
+        'e', 'i', 'y' -> "wide"
+        'o', 'u', 'w' -> "round"
+        'm', 'b', 'p' -> "closed"
+        'f', 'v' -> "teeth"
+        ',', '.', '!', '?', ';', ':' -> "rest"
+        else -> "neutral"
+    }
 
     /** Stops the currently playing utterance without waiting for its full duration. */
     fun stopPlayback() {
