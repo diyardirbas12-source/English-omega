@@ -75,4 +75,4 @@ Validation:
 - sherpa-onnx Android forced-alignment app and English MFA model variants: https://k2-fsa.github.io/sherpa/onnx/forced-alignment/android.html
 - Kokoro timestamp example: https://github.com/thewh1teagle/kokoro-onnx/blob/main/examples/with_timestamps.py
 
-Kokoro models expose phone durations only when the ONNX export has a duration output. The currently installed sherpa-onnx Kokoro package must not be assumed to expose those timings through its OfflineTts API. The forced-aligner route above is therefore kept separate until the exact Android API/model compatibility is verified.
+Kokoro models expose phone durations only when the ONNX export has a duration output. The currently installed sherpa-onnx Kokoro package must not be assumed to expose those timings through its OfflineTts API. The forced-aligner route is wired into the Android Kotlin playback path using the v2.0.3 AAR. API availability is confirmed by the upstream v2.0.2 release notes; the app's own compile and on-device execution still require CI/device verification.
