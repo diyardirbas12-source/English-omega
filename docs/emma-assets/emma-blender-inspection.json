@@ -5,6 +5,19 @@
       "name": "char1",
       "vertices": 163993,
       "polygons": 300000,
+      "world_bounds": {
+        "min": [
+          -0.3070434331893921,
+          -0.4708155691623688,
+          0.08248008787631989
+        ],
+        "max": [
+          0.33614569902420044,
+          0.5616533160209656,
+          1.6498582363128662
+        ]
+      },
+      "unrigged_unweighted_object": false,
       "materials": [
         "Material_0"
       ],
@@ -189,6 +202,19 @@
       "name": "Icosphere",
       "vertices": 42,
       "polygons": 80,
+      "world_bounds": {
+        "min": [
+          -0.9510578513145447,
+          -0.9999999403953552,
+          -1.0
+        ],
+        "max": [
+          0.9510578513145447,
+          0.9999999403953552,
+          1.0
+        ]
+      },
+      "unrigged_unweighted_object": true,
       "materials": [],
       "uv_layers": 1,
       "shape_keys": [],

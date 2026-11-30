@@ -1,5 +1,7 @@
 # Blender GLB inspection
 
-GitHub Actions imported the vendored GLB in Blender, enumerated mesh objects, armatures, bones, actions, materials, UV layers, vertex groups and existing shape keys, calculated bounds, and rendered four orthographic body views and four head-focused views in the neutral rest pose.
+The CI job preserves generated inspection reports and four-view renders even when production acceptance fails. A failed acceptance gate is an intentional quality block, not permission to publish the candidate.
 
-This is a technical inspection, not proof of facial similarity to Emma's reference. The report lists any existing shape keys; an empty list means facial expressions must still be authored. The previews are base-model inspection images, not a finished Emma character.
+Current source limitation: the Grab3D base has one skinned mesh, one material, and all 163,993 vertices assigned to skeleton groups. The legacy hair cannot be safely isolated by deleting disconnected or unweighted islands. The pipeline therefore records zero legacy-hair vertices removed and refuses production promotion until a validated segmentation or replacement head asset is available.
+
+Separate facial feature meshes are prototype geometry only. No watertight skin integration, calibrated reference comparison, or on-device visual approval is implied.
