@@ -70,6 +70,7 @@ class SherpaKokoroSpeaker(context: Context) {
             )
             if (audio.samples.isEmpty() || audio.sampleRate <= 0) return@withContext false
 
+            val visemeTimeline = buildVisemeTimeline(text)
             val minBytes = AudioTrack.getMinBufferSize(
                 audio.sampleRate,
                 AudioFormat.CHANNEL_OUT_MONO,
@@ -117,8 +118,7 @@ class SherpaKokoroSpeaker(context: Context) {
                     // This is grapheme-based timing, not a phoneme alignment from Kokoro.
                     val played = track.playbackHeadPosition.coerceAtLeast(0)
                     val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
-                    val spokenIndex = (progress * text.length).toInt().coerceIn(0, text.lastIndex)
-                    onViseme?.invoke(visemeAt(text, spokenIndex))
+                    onViseme?.invoke(visemeAtProgress(visemeTimeline, progress))
                     offset += written
                 }
                 while (!stopRequested && track.playbackHeadPosition < audio.samples.size) {
@@ -134,33 +134,51 @@ class SherpaKokoroSpeaker(context: Context) {
         }
 
     /**
-     * Grapheme-aware viseme estimate. Kokoro's Android API does not expose
-     * per-phoneme timestamps, so this remains an approximation, not forced alignment.
+     * Duration-weighted grapheme timeline. Sherpa/Kokoro currently exposes generated
+     * audio but no phoneme timestamps, so this is a better heuristic, not forced alignment.
      */
-    private fun visemeAt(text: String, index: Int): String {
-        if (text.isEmpty()) return "rest"
-        val i = index.coerceIn(0, text.lastIndex)
-        val current = text[i].lowercaseChar()
-        val next = text.getOrNull(i + 1)?.lowercaseChar()
-        val pair = if (next != null) "$current$next" else ""
-        if (pair in setOf("th", "sh", "ch", "ph", "wh", "ng")) {
-            return when (pair) {
-                "ph", "th" -> "teeth"
-                "sh", "ch", "wh" -> "round"
-                else -> "neutral"
+    private data class VisemeSegment(val endProgress: Float, val shape: String)
+
+    private fun buildVisemeTimeline(text: String): List<VisemeSegment> {
+        val raw = mutableListOf<Pair<String, Float>>()
+        var i = 0
+        while (i < text.length) {
+            val current = text[i].lowercaseChar()
+            val next = text.getOrNull(i + 1)?.lowercaseChar()
+            val pair = if (next != null) "$current$next" else ""
+            val shape: String
+            val weight: Float
+            when {
+                pair == "th" -> { shape = "teeth"; weight = 1.05f; i += 2 }
+                pair in setOf("sh", "ch", "wh") -> { shape = "round"; weight = 1.15f; i += 2 }
+                pair == "ng" -> { shape = "neutral"; weight = .9f; i += 2 }
+                pair in setOf("oo", "ou", "ow", "oa") -> { shape = "round"; weight = 1.35f; i += 2 }
+                pair in setOf("ee", "ea", "ie", "ai", "ay") -> { shape = "wide"; weight = 1.25f; i += 2 }
+                current.isWhitespace() -> { shape = "rest"; weight = .32f; i++ }
+                current in charArrayOf(',', '.', '!', '?', ';', ':') -> { shape = "rest"; weight = 1.55f; i++ }
+                current in charArrayOf('a', 'e', 'i', 'o', 'u', 'y') -> {
+                    shape = when (current) { 'a' -> "open"; 'o', 'u' -> "round"; else -> "wide" }
+                    weight = 1.25f
+                    i++
+                }
+                current in charArrayOf('m', 'b', 'p') -> { shape = "closed"; weight = .95f; i++ }
+                current in charArrayOf('f', 'v') -> { shape = "teeth"; weight = .95f; i++ }
+                else -> { shape = "neutral"; weight = .82f; i++ }
             }
+            raw += shape to weight
         }
-        if (pair in setOf("oo", "ou", "ow", "oa")) return "round"
-        if (pair in setOf("ee", "ea", "ie", "ai", "ay")) return "wide"
-        return when (current) {
-            'a' -> "open"
-            'e', 'i', 'y' -> "wide"
-            'o', 'u', 'w' -> "round"
-            'm', 'b', 'p' -> "closed"
-            'f', 'v' -> "teeth"
-            ',', '.', '!', '?', ';', ':', '\n' -> "rest"
-            else -> "neutral"
+        val total = raw.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(.001f)
+        var elapsed = 0f
+        return raw.map { (shape, weight) ->
+            elapsed += weight / total
+            VisemeSegment(elapsed.coerceAtMost(1f), shape)
         }
+    }
+
+    private fun visemeAtProgress(timeline: List<VisemeSegment>, progress: Float): String {
+        if (timeline.isEmpty()) return "rest"
+        val p = progress.coerceIn(0f, 1f)
+        return timeline.firstOrNull { p <= it.endProgress }?.shape ?: "rest"
     }
 
     /** Stops the currently playing utterance without waiting for its full duration. */
