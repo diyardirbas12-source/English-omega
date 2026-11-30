@@ -40,16 +40,27 @@ The selected local route is sherpa-onnx ForcedAligner with an English MFA acoust
 - Runtime: local on-device alignment; no audio upload is required.
 - The model bundle and pronunciation lexicon must be installed and their exact file layout/hash/size validated before enabling the feature.
 
-The app currently bundles sherpa-onnx AAR 2.0.3. Before wiring the aligner, confirm that this exact AAR exposes the ForcedAligner API and that the selected MFA model bundle is compatible with the 2.0.3 runtime. If the Kotlin API is absent, use a supported JNI/C API integration with matching sherpa native libraries; do not silently substitute word timestamps for phone timestamps.
+The app bundles sherpa-onnx AAR 2.0.3. Its tagged Kotlin API contains `ForcedAligner`, `ForcedAlignerConfig`, `ForcedAlignmentResult`, `AlignmentTier` and `AlignmentInterval`; the app now uses these APIs directly. The selected `english-mfa-v3.1.0` package is distributed for sherpa-onnx forced alignment. The runtime validates `meta.json`, `final.alimdl`, `tree` and `lexicon.txt` before use. The MFA model emits IPA phone labels, so the viseme mapper handles IPA rather than assuming ARPABET.
+
+Implementation now present:
+- `OfflineForcedAligner` downloads the English MFA model on first Kokoro speech, checks HTTPS, download/expanded-size limits and archive paths, extracts into app-private storage and validates required files.
+- Kokoro's generated waveform and exact transcript are passed to Sherpa's phone-tier forced aligner. The waveform is resampled to 16 kHz for the English MFA acoustic model.
+- Phone intervals are converted to `AlignedPhone` and scheduled against `AudioTrack.playbackHeadPosition`.
+- Grapheme timing remains a fallback only if model download or alignment fails. In that case the app continues speaking, but does not claim that the utterance was phoneme-aligned.
+- Audio-level callbacks now measure samples that have passed the playback head, not merely queued samples.
+
+The model package's English MFA sources are licensed CC BY 4.0; include attribution and retain the upstream license when redistributing the downloaded model.
 
 ## 3. Playback synchronization
 
 The playback loop now accepts optional `AlignedPhone(phone, startSeconds, endSeconds)` records and maps ARPABET phones to Emma's viseme groups. It uses `AudioTrack.playbackHeadPosition / sampleRate` as the playback clock. This is the intended integration point for forced-aligner output.
 
-Current limitation:
-- The app does not yet run the ForcedAligner or populate `alignedPhones`.
-- Until that integration is complete, the old grapheme-duration timeline remains as a compatibility fallback.
-- The current optional interval hook is infrastructure, not proof of accurate phoneme alignment.
+Current limitations:
+- The ForcedAligner is integrated in the Android Kotlin path, but no successful device run has yet been recorded in this repository.
+- Model downloads require network access once; subsequent alignment runs locally.
+- Forced alignment depends on the transcript matching the generated speech. A transcript mismatch or out-of-vocabulary words can reduce or prevent valid phone intervals.
+- The viseme rig still has only broad mouth shapes, not a full set of anatomically precise blendshapes; phone timestamps can be accurate while the visual mouth shapes remain an approximation.
+- The browser-only PWA path does not currently have this Android native forced-aligner runtime.
 
 Validation:
 1. Save generated PCM and alignment result for a test sentence.
