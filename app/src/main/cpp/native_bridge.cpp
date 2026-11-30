@@ -125,24 +125,41 @@ Java_com_englishomega_app_nativeai_NativeEngines_llamaGenerate(
     if (!sampler) { llama_batch_free(batch); return toJava(env, "ERROR: could not initialize sampler."); }
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
     std::string output;
+    std::string generationError;
     const int limit = std::clamp(static_cast<int>(maxTokens), 1, 1024);
     for (int i = 0; i < limit && static_cast<uint32_t>(tokenCount + i) < handle->contextSize; ++i) {
         const llama_token token = llama_sampler_sample(sampler, handle->context, -1);
+        if (token < 0) {
+            generationError = "ERROR: llama sampler returned an invalid token.";
+            break;
+        }
         if (llama_vocab_is_eog(handle->vocab, token)) break;
+
         char piece[256];
-        const int n = llama_token_to_piece(handle->vocab, token, piece, sizeof(piece), 0, true);
-        if (n > 0) output.append(piece, n);
+        int n = llama_token_to_piece(handle->vocab, token, piece, sizeof(piece), 0, true);
+        if (n < 0) {
+            std::vector<char> largerPiece(static_cast<size_t>(-n));
+            n = llama_token_to_piece(handle->vocab, token, largerPiece.data(),
+                static_cast<int32_t>(largerPiece.size()), 0, true);
+            if (n > 0) output.append(largerPiece.data(), static_cast<size_t>(n));
+        } else if (n > 0) {
+            output.append(piece, static_cast<size_t>(n));
+        }
+
         batch.token[0] = token;
         batch.pos[0] = tokenCount + i;
         batch.n_seq_id[0] = 1;
         batch.seq_id[0][0] = 0;
         batch.logits[0] = true;
         batch.n_tokens = 1;
-        if (llama_decode(handle->context, batch) != 0) break;
+        if (llama_decode(handle->context, batch) != 0) {
+            generationError = "ERROR: llama decode failed while generating the response.";
+            break;
+        }
     }
     llama_sampler_free(sampler);
     llama_batch_free(batch);
-    return toJava(env, output);
+    return toJava(env, generationError.empty() ? output : generationError);
 }
 
 extern "C" JNIEXPORT void JNICALL
