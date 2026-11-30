@@ -40,6 +40,15 @@ if not meshes:
     raise RuntimeError("GLB import produced no mesh objects")
 if not armatures:
     raise RuntimeError("GLB import produced no armature")
+
+# Render the neutral bind/rest pose rather than the first frame of a run cycle.
+for rig in armatures:
+    rig.data.pose_position = "REST"
+    if rig.animation_data:
+        rig.animation_data.action = None
+        for track in rig.animation_data.nla_tracks:
+            track.mute = True
+
 report["bounds"] = {}
 coords = []
 for obj in meshes:
@@ -94,6 +103,45 @@ for view_name, direction_vector in preview_views.items():
     camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     camera.data.type = "ORTHO"
     camera.data.ortho_scale = ortho_scale
+    scene.camera = camera
+    scene.render.filepath = os.path.join(out_dir, f"emma-base-{view_name}-preview.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(camera, do_unlink=True)
+
+# Derive a head crop from the actual Head vertex group, not a guessed portrait plane.
+head_points = []
+for obj in meshes:
+    head_group = obj.vertex_groups.get("Head")
+    if head_group:
+        for vertex in obj.data.vertices:
+            if any(g.group == head_group.index and g.weight >= 0.05 for g in vertex.groups):
+                head_points.append(obj.matrix_world @ vertex.co)
+if head_points:
+    head_min = Vector([min(v[i] for v in head_points) for i in range(3)])
+    head_max = Vector([max(v[i] for v in head_points) for i in range(3)])
+else:
+    # Conservative fallback: upper 22% of the measured mesh bounds.
+    head_min = Vector((mins[0], mins[1], maxs[2] - (maxs[2]-mins[2])*0.22))
+    head_max = Vector((maxs[0], maxs[1], maxs[2]))
+head_center = (head_min + head_max) * 0.5
+head_size = max(head_max[i] - head_min[i] for i in range(3))
+report["head_bounds"] = {"min": list(head_min), "max": list(head_max), "dimensions": list(head_max-head_min), "source": "Head vertex group" if head_points else "upper-mesh fallback"}
+head_distance = max(head_size * 3.2, 0.8)
+head_ortho = max(head_size * 1.65, 0.6)
+head_views = {
+    "head-front": (0.0, -1.0, 0.05),
+    "head-rear": (0.0, 1.0, 0.05),
+    "head-left": (-1.0, 0.0, 0.05),
+    "head-right": (1.0, 0.0, 0.05),
+}
+report["head_preview_views"] = list(head_views.keys())
+for view_name, direction_vector in head_views.items():
+    camera_offset = Vector(direction_vector) * head_distance
+    bpy.ops.object.camera_add(location=head_center + camera_offset)
+    camera = bpy.context.object
+    camera.rotation_euler = (head_center - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = head_ortho
     scene.camera = camera
     scene.render.filepath = os.path.join(out_dir, f"emma-base-{view_name}-preview.png")
     bpy.ops.render.render(write_still=True)
