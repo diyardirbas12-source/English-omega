@@ -133,7 +133,7 @@ class SherpaKokoroSpeaker(context: Context) {
                 }
             } catch (error: Exception) {
                 alignmentFailure = error.message ?: error.javaClass.simpleName
-                onAlignmentStatus?.invoke("fallback")
+                onAlignmentStatus?.invoke("fallback:${alignmentFailure.take(100)}")
                 emptyList()
             }
             val visemeTimeline = if (measuredPhones.isEmpty()) buildVisemeTimeline(text) else emptyList()
