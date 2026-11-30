@@ -31,10 +31,12 @@ class OfflineModelInstaller(context: Context) {
             require(spec.fileName.matches(Regex("[A-Za-z0-9._-]{1,120}"))) { "Invalid model filename." }
             require(spec.maxBytes in 1..(20L * 1024 * 1024 * 1024)) { "Invalid model size limit." }
 
+            // The Kokoro runtime resolves its model directory under filesDir/tts.
+            // Keep downloaded Kokoro assets at the same location as bundled assets.
             val destination = when (spec.kind) {
                 OfflineModelKind.LLAMA_GGUF -> File(root, "llama").apply { mkdirs() }
                 OfflineModelKind.WHISPER -> File(root, "whisper").apply { mkdirs() }
-                OfflineModelKind.KOKORO_ZIP -> File(root, "tts").apply { mkdirs() }
+                OfflineModelKind.KOKORO_ZIP -> File(context.filesDir, "tts").apply { mkdirs() }
             }
             val output = if (spec.kind == OfflineModelKind.KOKORO_ZIP)
                 File(destination, spec.fileName) else File(destination, spec.fileName)
