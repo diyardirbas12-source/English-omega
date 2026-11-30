@@ -19,11 +19,11 @@ assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), '
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
 assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
-assert.ok(emma3d.includes('new THREE.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
+assert.ok(emma3d.includes('new T.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
 assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D rig accepts conversation and mouth states');
 assert.ok(emma3d.includes('headGeo') && emma3d.includes('SphereGeometry'), 'Emma has independent 3D head geometry');
-assert.ok(emma3d.includes('const eyes=[]') && emma3d.includes('const jaw=new T.Group()'), 'Emma has independently rigged eyes and jaw');
-assert.ok(emma3d.includes('setViseme') && emma3d.includes('state.blink'), 'Emma supports visemes and eyelid animation');
+assert.ok(emma3d.includes('const eyes=[]') && emma3d.includes('const jaw=new T.Group()') && emma3d.includes('eyes.push({eye,lid,brow,side})'), 'Emma has independently rigged eyes, brows and jaw');
+assert.ok(emma3d.includes('setViseme') && emma3d.includes('state.blink') && html.includes('window.Emma3D?.setViseme(shape)'), 'Emma supports visemes and eyelid animation connected to PWA');
 assert.ok(!emma3d.includes('new T.PlaneGeometry'), 'Emma face is not a flat portrait texture');
 assert.ok(emma3d.includes('visibilitychange') && emma3d.includes('webglcontextlost'), 'Emma renderer pauses in background and handles WebGL loss');
 assert.ok(emma3d.includes('IntersectionObserver') && emma3d.includes('prefers-reduced-motion'), 'Emma renderer respects visibility and reduced-motion preferences');
