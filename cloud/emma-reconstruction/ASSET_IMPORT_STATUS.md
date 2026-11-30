@@ -13,10 +13,13 @@ The selected Grab3D rigged GLB base has been downloaded by GitHub Actions and st
 
 ## Not yet validated
 
-- The Blender inspection workflow has been added, but its generated preview and detailed report have not yet been confirmed in the repository.
+- Blender 5.0.1 successfully imported the GLB and generated `docs/emma-assets/emma-base-front-preview.png` plus `docs/emma-assets/emma-blender-inspection.json`.
+- The report confirms a main mesh with 163,993 vertices and 300,000 polygons, one 24-bone armature, and `walk`/`run` actions.
+- The report confirms **zero shape keys** on both mesh objects. Therefore this GLB cannot currently produce real facial blendshape lip-sync or expression changes.
+- A second unweighted mesh named `Icosphere` (42 vertices, 80 polygons) is present and requires visual/structural inspection before deciding whether to remove it.
 - The generic base has not been sculpted to match Emma's four-view reference. Its default hairstyle and clothing are not the approved Emma design.
-- Facial shape keys, expressions, and actual GLB lip deformation are not yet confirmed.
+- Facial shape keys are confirmed absent; facial expressions and actual GLB lip deformation are not implemented in the imported asset.
 - The Android WebView has not yet been tested with the loaded GLB on the target Infinix device.
 - No successful Android CI build or on-device frame-rate/memory measurement is recorded here.
 
-Next: verify Blender inspection output, inspect the face/hair/clothing and rig, then customize and export a reference-matched optimized GLB with tested facial shape keys before claiming final Emma completion.
+Next: inspect the rendered preview and four-view silhouette; identify and remove or retain the unweighted auxiliary mesh; optimize the 300k-polygon base for Android; author and validate facial controls; then customize and export a reference-matched GLB. The current report and preview are technical evidence only, not a finished Emma character.
