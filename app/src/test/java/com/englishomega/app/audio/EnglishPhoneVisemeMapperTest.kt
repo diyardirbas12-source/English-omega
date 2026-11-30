@@ -36,6 +36,16 @@ class EnglishPhoneVisemeMapperTest {
     }
 
     @Test
+    fun mapsActualMfaIpaLikePhoneLabels() {
+        assertEquals("ʋ", "teeth", EnglishPhoneVisemeMapper.map("ʋ"))
+        assertEquals("ɒ", "round", EnglishPhoneVisemeMapper.map("ɒ"))
+        assertEquals("əw", "round", EnglishPhoneVisemeMapper.map("əw"))
+        assertEquals("ɹ", "wide", EnglishPhoneVisemeMapper.map("ɹ"))
+        assertEquals("cʰ", "neutral", EnglishPhoneVisemeMapper.map("cʰ"))
+        assertEquals("ʈ", "neutral", EnglishPhoneVisemeMapper.map("ʈ"))
+    }
+
+    @Test
     fun doesNotTreatEveryNasalAsClosedLips() {
         listOf("N", "NG", "L").forEach {
             assertEquals(it, "neutral", EnglishPhoneVisemeMapper.map(it))
