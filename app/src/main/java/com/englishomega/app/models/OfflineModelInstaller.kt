@@ -156,12 +156,13 @@ class OfflineModelInstaller(context: Context) {
             connection.connect()
             check(connection.responseCode in 200..299) { "Kokoro lexicon download failed: HTTP " + connection.responseCode }
             val declared = connection.contentLengthLong
-            require(declared in 1..(16L * 1024 * 1024)) { "Kokoro lexicon has an invalid size." }
+            require(declared <= 16L * 1024 * 1024) { "Kokoro lexicon has an invalid size." }
             connection.inputStream.use { input -> lexicon.outputStream().buffered().use { output ->
                 val buffer = ByteArray(16 * 1024); var total = 0L
                 while (true) { val count = input.read(buffer); if (count < 0) break; total += count
                     require(total <= 16L * 1024 * 1024) { "Kokoro lexicon is too large." }; output.write(buffer, 0, count) }
                 check(total > 0) { "Kokoro lexicon is empty." }
+                if (declared > 0) check(total == declared) { "Kokoro lexicon download was truncated." }
             } }
         } catch (error: Throwable) { lexicon.delete(); target.deleteRecursively(); throw error }
         finally { connection.disconnect() }
