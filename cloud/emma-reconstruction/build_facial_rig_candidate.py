@@ -149,6 +149,24 @@ names=[k.name for k in mesh.data.shape_keys.key_blocks[1:]]
 if len(names) < 35 or "jawOpen" not in names:
     raise RuntimeError(f"Expected at least 35 facial keys, got {len(names)}")
 
+# Measure each morph target: a named key must actually deform the mesh.
+def morph_metrics(key):
+    moved=0
+    max_delta=0.0
+    sum_delta=0.0
+    for i, point in enumerate(key.data):
+        d=(point.co-mesh.data.vertices[i].co).length
+        if d > 1e-8:
+            moved += 1
+            max_delta=max(max_delta,d)
+            sum_delta += d
+    return {"moved_vertices":moved,"max_delta":max_delta,"mean_delta_all_vertices":sum_delta/len(mesh.data.vertices)}
+
+morph_report={k.name:morph_metrics(k) for k in mesh.data.shape_keys.key_blocks[1:]}
+zero_morphs=[name for name,m in morph_report.items() if m["moved_vertices"] == 0]
+if zero_morphs:
+    raise RuntimeError("Zero-displacement facial morphs: "+", ".join(zero_morphs))
+
 # Export a separate candidate; never overwrite the generic production fallback.
 candidate=os.path.join(out_dir,"emma-facial-rig-candidate.glb")
 bpy.ops.object.select_all(action="SELECT")
@@ -201,6 +219,22 @@ mesh.data.shape_keys.key_blocks["eyeBlinkLeft"].value = 1.0
 mesh.data.shape_keys.key_blocks["eyeBlinkRight"].value = 1.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-blink-preview.png")
 bpy.ops.render.render(write_still=True)
+
+# Render neutral orthographic views for silhouette and hair QA.
+for key in mesh.data.shape_keys.key_blocks:
+    key.value = 0.0
+view_specs=[
+ ("front",(0,-1,0.02)),
+ ("three-quarter",(-0.72,-0.72,0.02)),
+ ("profile",(-1,0,0.02)),
+ ("rear",(0,1,0.02))
+]
+for view_name, direction in view_specs:
+    direction=Vector(direction).normalized()
+    cam.location=hcenter+direction*max(hsize*3.4,1.0)
+    cam.rotation_euler=(hcenter-cam.location).to_track_quat("-Z","Y").to_euler()
+    scene.render.filepath=os.path.join(out_dir,"emma-facial-view-"+view_name+".png")
+    bpy.ops.render.render(write_still=True)
 bpy.data.objects.remove(cam, do_unlink=True)
 
 # Re-import the exported GLB and verify that morph targets survived glTF export.
@@ -225,6 +259,14 @@ report={
  "jaw_open_present":"jawOpen" in names,
  "candidate_bytes":os.path.getsize(candidate),
  "shape_keys":names,
+ "morph_metrics":morph_report,
+ "zero_displacement_morphs":zero_morphs,
+ "four_view_previews":[
+  "emma-facial-view-front.png",
+  "emma-facial-view-three-quarter.png",
+  "emma-facial-view-profile.png",
+  "emma-facial-view-rear.png"
+ ],
  "exported_shape_key_count":len(exported_keys),
  "export_validation":"passed",
  "missing_exported_shape_keys":missing,
