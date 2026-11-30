@@ -25,10 +25,9 @@ class SherpaKokoroSpeaker(context: Context) {
     @Volatile private var stopRequested: Boolean = false
 
     fun isModelInstalled(): Boolean =
-        File(modelDir, "model.onnx").isFile &&
-        File(modelDir, "voices.bin").isFile &&
-        File(modelDir, "tokens.txt").isFile &&
-        File(modelDir, "lexicon-en-us.txt").isFile
+        listOf("model.onnx", "voices.bin", "tokens.txt", "lexicon-en-us.txt")
+            .all { name -> File(modelDir, name).let { it.isFile && it.length() > 0L } } &&
+        File(modelDir, "espeak-ng-data").isDirectory
 
     fun isInitialized(): Boolean = tts != null
 
