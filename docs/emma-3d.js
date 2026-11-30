@@ -96,7 +96,7 @@
       upper.scale.set(.18*width,.018+o*.012,.045);
       lower.scale.set(.155*width,.018+o*.026,.04); lower.position.y=-.035-o*.018;
       jaw.rotation.x=-o*.16;
-      const blink=state.blink;
+      const blink=Math.max(state.blink,state.t%4.7<.14?Math.sin((state.t%4.7)/.14*Math.PI):0);
       for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking?.025:0)+(listening?.012:0);}
       renderer.render(scene,camera);
     }
