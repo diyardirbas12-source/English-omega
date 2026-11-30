@@ -1,0 +1,51 @@
+{
+  "status": "permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
+  "source": "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb",
+  "candidate": "docs/emma-assets/emma-head-detail-candidate.glb",
+  "candidate_bytes": 13680776,
+  "head_vertices_permanently_sculpted": 15005,
+  "max_vertex_delta": 0.9583971744320254,
+  "facial_detail_objects": 18,
+  "head_bone_parented_objects": 18,
+  "features": [
+    "eye socket refinement",
+    "separate eyeballs and irises",
+    "upper/lower eyelid curves",
+    "nasal bridge and tip",
+    "nostril wings",
+    "upper/lower lip curves",
+    "paired ears",
+    "jaw and chin permanent vertex sculpt"
+  ],
+  "four_view_renders": [
+    "emma-head-detail-front.png",
+    "emma-head-detail-three-quarter.png",
+    "emma-head-detail-profile.png",
+    "emma-head-detail-rear.png"
+  ],
+  "glb_roundtrip_validation": {
+    "passed": true,
+    "required_feature_objects": 12,
+    "mesh_feature_objects": 12,
+    "missing_objects": [],
+    "reimported_mesh_vertex_counts": {
+      "Emma_Eyeball_L": 1023,
+      "Emma_Eyeball_R": 1023,
+      "Emma_Iris_L": 691,
+      "Emma_Iris_R": 691,
+      "Emma_Pupil_L": 491,
+      "Emma_Pupil_R": 491,
+      "Emma_Nasal_Bridge": 1023,
+      "Emma_Nasal_Tip": 1023,
+      "Emma_Nostril_Wing_L": 1023,
+      "Emma_Nostril_Wing_R": 1023,
+      "Emma_Ear_L": 1023,
+      "Emma_Ear_R": 1023
+    }
+  },
+  "limitations": [
+    "Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
+    "The base mesh hair is not yet replaced with a custom long wavy hairstyle.",
+    "Visual review is required; do not promote to production without checking intersections, shading and likeness."
+  ]
+}
