@@ -1,6 +1,7 @@
 package com.englishomega.app.models
 
 import android.content.Context
+import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -25,6 +26,14 @@ data class OfflineModelSpec(
 class OfflineModelInstaller(context: Context) {
     private val appFilesDir = context.applicationContext.filesDir
     private val root = File(appFilesDir, "models").apply { mkdirs() }
+
+    private fun ensureFreeSpace(requiredBytes: Long) {
+        val reserveBytes = 64L * 1024 * 1024
+        val availableBytes = StatFs(appFilesDir.absolutePath).availableBytes
+        check(requiredBytes >= 0L && availableBytes >= requiredBytes + reserveBytes) {
+            "مساحة التخزين غير كافية. اترك 64 ميغابايت إضافية على الأقل ثم أعد المحاولة."
+        }
+    }
 
     suspend fun install(spec: OfflineModelSpec, onProgress: (Int) -> Unit = {}): File =
         withContext(Dispatchers.IO) {
@@ -53,8 +62,10 @@ class OfflineModelInstaller(context: Context) {
                 check(connection.responseCode in 200..299) { "Download failed: HTTP ${connection.responseCode}" }
                 val declared = connection.contentLengthLong
                 require(declared <= 0 || declared <= spec.maxBytes) { "Model exceeds the configured size limit." }
+                ensureFreeSpace(declared.coerceAtLeast(0L))
                 val digest = MessageDigest.getInstance("SHA-256")
                 var total = 0L
+                var lastSpaceCheck = 0L
                 BufferedInputStream(connection.inputStream).use { input ->
                     temp.outputStream().buffered().use { out ->
                         val buffer = ByteArray(128 * 1024)
@@ -63,6 +74,10 @@ class OfflineModelInstaller(context: Context) {
                             if (count < 0) break
                             total += count
                             require(total <= spec.maxBytes) { "Model exceeds the configured size limit." }
+                            if (total - lastSpaceCheck >= 8L * 1024 * 1024) {
+                                ensureFreeSpace(8L * 1024 * 1024)
+                                lastSpaceCheck = total
+                            }
                             digest.update(buffer, 0, count)
                             out.write(buffer, 0, count)
                             if (declared > 0) onProgress(((total * 100) / declared).toInt().coerceIn(0, 100))
@@ -133,6 +148,7 @@ class OfflineModelInstaller(context: Context) {
         val staging = File(target.parentFile, target.name + ".staging").apply { deleteRecursively(); mkdirs() }
         try {
             var expandedBytes = 0L
+            var lastSpaceCheck = 0L
             var entries = 0
             TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered())).use { tar ->
                 while (true) {
@@ -152,6 +168,10 @@ class OfflineModelInstaller(context: Context) {
                                 if (count < 0) break
                                 expandedBytes += count
                                 require(expandedBytes <= 2L * 1024 * 1024 * 1024) { "Expanded Kokoro archive exceeds the 2 GB safety limit." }
+                                if (expandedBytes - lastSpaceCheck >= 8L * 1024 * 1024) {
+                                    ensureFreeSpace(8L * 1024 * 1024)
+                                    lastSpaceCheck = expandedBytes
+                                }
                                 output.write(buffer, 0, count)
                             }
                         }
