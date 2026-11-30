@@ -40,10 +40,10 @@ The selected local route is sherpa-onnx ForcedAligner with an English MFA acoust
 - Runtime: local on-device alignment; no audio upload is required.
 - The model bundle and pronunciation lexicon must be installed and their exact file layout/hash/size validated before enabling the feature.
 
-The app bundles sherpa-onnx AAR 2.0.3. Its tagged Kotlin API contains `ForcedAligner`, `ForcedAlignerConfig`, `ForcedAlignmentResult`, `AlignmentTier` and `AlignmentInterval`; the app now uses these APIs directly. The selected `english-mfa-v3.1.0` package is distributed for sherpa-onnx forced alignment. The runtime validates `meta.json`, `final.alimdl`, `tree` and `lexicon.txt` before use. The MFA model emits IPA phone labels, so the viseme mapper handles IPA rather than assuming ARPABET.
+The app bundles sherpa-onnx AAR 2.0.3. The forced-alignment Kotlin API was introduced in sherpa-onnx v2.0.2 and is present in v2.0.3; the app uses `ForcedAligner` and `ForcedAlignerConfig` directly. The `english-mfa-v3.1.0` package is an upstream model for sherpa-onnx forced alignment. The runtime validates `meta.json`, `final.alimdl`, `tree` and `lexicon.txt` before use. The English MFA phone tier emits IPA-like labels (as shown in the official example), and the viseme mapper supports those labels plus ARPABET aliases.
 
 Implementation now present:
-- `OfflineForcedAligner` downloads the English MFA model on first Kokoro speech, checks HTTPS, download/expanded-size limits and archive paths, extracts into app-private storage and validates required files.
+- `OfflineForcedAligner` downloads the English MFA model on first Kokoro speech, checks HTTPS, Content-Length, the pinned SHA-256 digest, download/expanded-size limits and archive paths, extracts into app-private storage and validates required files.
 - Kokoro's generated waveform and exact transcript are passed to Sherpa's phone-tier forced aligner. The original Kokoro waveform and its actual sample rate are passed to Sherpa; Sherpa performs the acoustic model's required internal resampling.
 - Phone intervals are converted to `AlignedPhone` and scheduled against `AudioTrack.playbackHeadPosition`.
 - Grapheme timing remains a fallback only if model download or alignment fails. In that case the app continues speaking, but does not claim that the utterance was phoneme-aligned.
