@@ -38,6 +38,8 @@ assert.ok(nativeCmake.includes('set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)')
 assert.ok(modelInstaller.includes('OfflineModelKind.KOKORO_ZIP -> File(appFilesDir, "tts")'), 'Kokoro installs into the directory used by its runtime');
 assert.ok(kokoroSpeaker.includes('it.isFile && it.length() > 0L') && kokoroSpeaker.includes('File(modelDir, "espeak-ng-data").isDirectory'), 'Kokoro readiness requires non-empty model assets and eSpeak data');
 assert.ok(kokoroSpeaker.includes('data class AlignedPhone') && kokoroSpeaker.includes('object EnglishPhoneVisemeMapper'), 'Kokoro playback accepts explicit aligned phone intervals and maps MFA phone labels to visemes');
+assert.ok(kokoroSpeaker.includes('"aa", "ae", "ah", "ao"') && kokoroSpeaker.includes('"th", "dh"'), 'English MFA ARPABET vowels and dental phones map to explicit viseme groups');
+assert.ok(forcedAligner.includes('archiveSha256 = "cf6757c34ed027490399d0a08959143afcd6b58041fd38b48907493c344ea1d0"') && forcedAligner.includes('digest.update(buffer, 0, count)'), 'English MFA model archive is pinned and verified with SHA-256');
 assert.ok(forcedAligner.includes('ForcedAlignerConfig') && forcedAligner.includes('aligner.compute(stream, transcript)'), 'Sherpa-ONNX ForcedAligner computes phone timings from the actual Kokoro waveform and transcript');
 assert.ok(forcedAligner.includes('result.tiers.firstOrNull { it.name == "phones" }') && forcedAligner.includes('interval.start, interval.end'), 'ForcedAligner phone tier is converted to audio-relative AlignedPhone intervals');
 assert.ok(forcedAligner.includes('english-mfa-v3.1.0.tar.bz2') && forcedAligner.includes('final.alimdl') && forcedAligner.includes('lexicon.txt'), 'English MFA model is installed and required model files are validated');
