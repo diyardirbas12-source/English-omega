@@ -90,6 +90,18 @@ if hair_remove_verts:
 bm_hair.free()
 hair_removed_vertex_count=len(hair_remove_verts)
 hair_removed_component_count=len(hair_remove_components)
+# BMesh deletion compacts/reorders mesh vertex indices. Rebuild the Head vertex
+# index list and all bounds before any subsequent sculpting or camera framing.
+head_ids=[v.index for v in head_mesh.data.vertices
+          if any(g.group==vg.index and g.weight>=.35 for g in v.groups)]
+if len(head_ids)<1000:
+    raise RuntimeError("Head vertex group lost after hair-island deletion")
+co=[head_mesh.data.vertices[i].co.copy() for i in head_ids]
+lo=Vector([min(p[k] for p in co) for k in range(3)])
+hi=Vector([max(p[k] for p in co) for k in range(3)])
+W=hi.x-lo.x; H=hi.z-lo.z; D=hi.y-lo.y; cx=(lo.x+hi.x)/2
+if min(W,H,D)<=1e-5:
+    raise RuntimeError("Recomputed head bounds are degenerate after hair removal")
 front=lo.y
 def gauss(x,z,px,pz,sx,sz):
     return math.exp(-.5*(((x-px)/sx)**2+((z-pz)/sz)**2))
