@@ -39,7 +39,7 @@ assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Lo
 assert.ok(gltfLoader.includes('THREE.GLTFLoader = GLTFLoader') && gltfLoader.includes('material.map.colorSpace = THREE.SRGBColorSpace'), 'Offline GLTFLoader is present and patched for the local Three.js color-space API');
 assert.ok(html.indexOf('./vendor/gltf-loader.js') < html.indexOf('./emma-3d.js'), 'GLTFLoader is loaded before Emma avatar initialization');
 assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the local GLTFLoader');
-assert.ok(emma3d.includes('loader.load("./emma-assets/emma-base-rigged.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma avatar loads the imported GLB and hides the procedural placeholder on success');
+assert.ok(emma3d.includes('loader.load("./emma-assets/emma-base-rigged.glb"') && emma3d.includes('modelRoot.visible=hasUsableFacialRig') && emma3d.includes('root.visible=!hasUsableFacialRig'), 'Emma loads the imported GLB only when a usable facial viseme rig exists and otherwise retains the animated procedural face');
 assert.ok(emma3d.includes('headBone') && emma3d.includes('const scale=4.4/size.y'), 'Emma GLB is framed around the head and upper body rather than the full-body A-pose');
 assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDictionary'), 'Emma sends viseme weights to matching GLB morph targets when present');
 assert.ok(emma3d.includes('hasUsableFacialRig') && emma3d.includes('loaded-no-facial-morphs') && emma3d.includes('root.visible=!hasUsableFacialRig'), 'Emma preserves the animated procedural face when the imported GLB lacks a complete facial viseme rig');
