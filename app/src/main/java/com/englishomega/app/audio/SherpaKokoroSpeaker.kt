@@ -115,7 +115,7 @@ class SherpaKokoroSpeaker(context: Context) {
                     val rms = sqrt(energy / written).toFloat()
                     onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
                     // Approximate viseme timing from text and playback position.
-                    // This is grapheme-based timing, not a phoneme alignment from Kokoro.
+                    // This is duration-weighted grapheme timing, not phoneme alignment from Kokoro.
                     val played = track.playbackHeadPosition.coerceAtLeast(0)
                     val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
                     onViseme?.invoke(visemeAtProgress(visemeTimeline, progress))
@@ -165,7 +165,7 @@ class SherpaKokoroSpeaker(context: Context) {
                 current in charArrayOf('f', 'v') -> { shape = "teeth"; weight = .95f; i++ }
                 else -> { shape = "neutral"; weight = .82f; i++ }
             }
-            raw += shape to weight
+            raw.add(shape to weight)
         }
         val total = raw.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(.001f)
         var elapsed = 0f
