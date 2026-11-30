@@ -26,6 +26,8 @@ assert.ok(emma3d.includes('const eyes=[]') && emma3d.includes('const jaw=new T.G
 assert.ok(emma3d.includes('setViseme') && emma3d.includes('state.blink') && html.includes('window.Emma3D?.setViseme(shape)'), 'Emma supports visemes and eyelid animation connected to PWA');
 assert.ok(!emma3d.includes('new T.PlaneGeometry'), 'Emma face is not a flat portrait texture');
 assert.ok(emma3d.includes('visibilitychange') && emma3d.includes('webglcontextlost'), 'Emma renderer pauses in background and handles WebGL loss');
+assert.ok(emma3d.includes('face.classList.add("emma-3d-ready")') && emma3d.includes('webglcontextrestored'), 'Emma restores the 3D canvas after WebGL context recovery');
+assert.ok(emma3d.includes('typeof ResizeObserver!=="undefined"') && emma3d.includes('window.removeEventListener("resize",resize)'), 'Emma handles WebView resize and cleans up listeners');
 assert.ok(emma3d.includes('IntersectionObserver') && emma3d.includes('prefers-reduced-motion'), 'Emma renderer respects visibility and reduced-motion preferences');
 assert.ok(emma3d.includes('renderer.dispose()') && emma3d.includes('destroy()'), 'Emma renderer has explicit resource cleanup');
 
