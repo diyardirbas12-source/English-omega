@@ -55,11 +55,11 @@ function stopEmma(){if(window.NativeLearningBridge?.stopSpeaking)NativeLearningB
 function localReply(t){const fixes=[[/\bi am agree\b/i,"I agree.","لا نستخدم am قبل agree."],[/\bhe go to work yesterday\b/i,"He went to work yesterday.","مع yesterday نستخدم الماضي went."],[/\bi have (\d+) years\b/i,"I am $1 years old.","العمر بالإنجليزية يُعبّر عنه بالفعل be."],[/\bshe don't\b/i,"She doesn't.","مع she نستخدم doesn't."],[/\bhe don't\b/i,"He doesn't.","مع he نستخدم doesn't."],[/\bi didn't went\b/i,"I didn't go.","بعد didn't نستخدم المصدر go."],[/\bi didn't saw\b/i,"I didn't see.","بعد didn't نستخدم المصدر see لا الماضي saw."],[/\bshe have\b/i,"She has.","مع she نستخدم has."],[/\bthey was\b/i,"They were.","مع they نستخدم were."],[/\bpeople is\b/i,"People are.","كلمة people جمع، لذلك نستخدم are."],[/\bi have went\b/i,"I have gone.","بعد have نستخدم التصريف الثالث gone."],[/\bmore better\b/i,"better.","better هي صيغة المقارنة بالفعل ولا نضيف more عادةً."]];for(const [re,c,a] of fixes)if(re.test(t))return ["Correction: "+t.replace(re,c)+". "+a+" Try writing a new sentence.","شرح القاعدة بالعربية: "+a];return ["Good effort! I understood your idea. Add one more detail or an example. What happened next?","هذا رد تدريبي محدود؛ اربط نموذجاً لغوياً للحصول على تصحيح أوسع."]}
 let nativeChatPending=new Map();
 window.EmmaNativeCallbacks={
- onChatResult:(id,value,failed)=>{const p=nativeChatPending.get(id);if(!p)return;nativeChatPending.delete(id);failed?p.reject(Error(value)):p.resolve([value,""])},
- onTranscriptionResult:(id,value,failed)=>{setEmmaState("idle");$("#voiceInfo").textContent=failed?value:"تم التعرف على الكلام محلياً باستخدام Whisper.";if(!failed)$("#entry").value=value},
+ onChatResult:(id,value,failed)=>{const p=nativeChatPending.get(id);if(p){nativeChatPending.delete(id);failed?p.reject(Error(value)):p.resolve([value,""])}refreshModelStatus()},
+ onTranscriptionResult:(id,value,failed)=>{setEmmaState("idle");$("#voiceInfo").textContent=failed?value:"تم التعرف على الكلام محلياً باستخدام Whisper.";if(!failed)$("#entry").value=value;refreshModelStatus()},
  onAudioLevel:(id,value,failed)=>{setEmmaMouth(failed?0:Number(value))},
  onViseme:(id,shape)=>{setEmmaViseme(shape)},
- onStatus:(id,value,failed)=>{if(failed||/انتهى صوت Emma|تم إيقاف صوت Emma/.test(value)){setEmmaMouth(0);setEmmaViseme("rest");setEmmaState("idle")}else if(/Emma تتحدث الآن/.test(value)){setEmmaState("speaking")}$("#voiceInfo").textContent=value},
+ onStatus:(id,value,failed)=>{if(failed||/انتهى صوت Emma|تم إيقاف صوت Emma/.test(value)){setEmmaMouth(0);setEmmaViseme("rest");setEmmaState("idle")}else if(/Emma تتحدث الآن/.test(value)){setEmmaState("speaking")}$("#voiceInfo").textContent=value;refreshModelStatus()},
  onModelProgress:(id,value)=>{try{const p=JSON.parse(value);$("#modelProgress").value=p.progress||0;$("#modelMessage").textContent="جارٍ تنزيل "+p.kind+" — "+(p.progress||0)+"%"}catch(e){console.warn("Invalid model progress",e)}},
  onModelResult:(id,value,failed)=>{let r={};try{r=JSON.parse(value)}catch(e){}$("#modelProgress").value=failed?0:100;$("#modelMessage").textContent=r.message||(failed?"فشل تثبيت النموذج.":"اكتمل تثبيت النموذج.");all(["#installQwen","#installWhisper","#installKokoro"].join(",")).forEach(b=>b.disabled=false);refreshModelStatus()}
 };
@@ -74,9 +74,9 @@ function refreshModelStatus(){
   const s=JSON.parse(NativeLearningBridge.getModelStatus()||"{}");
   const line=(name,installed,ready)=>name+": "+(ready?"مثبّت ويعمل":installed?"الملف موجود — يحتاج تشغيل":"غير مثبّت");
   status.textContent=[line("Qwen",s.qwenInstalled,s.qwenReady),line("Whisper",s.whisperInstalled,s.whisperReady),line("Kokoro",s.kokoroInstalled,s.kokoroReady)].join(" • ");
-  $("#installQwen").disabled=!!s.qwenReady;
-  $("#installWhisper").disabled=!!s.whisperReady;
-  $("#installKokoro").disabled=!!s.kokoroReady;
+  $("#installQwen").disabled=!!s.qwenReady;$("#installQwen").textContent=s.qwenReady?"Qwen جاهز ✓":s.qwenInstalled?"إعادة تنزيل Qwen":"تنزيل Qwen";
+  $("#installWhisper").disabled=!!s.whisperReady;$("#installWhisper").textContent=s.whisperReady?"Whisper جاهز ✓":s.whisperInstalled?"إعادة تنزيل Whisper":"تنزيل Whisper";
+  $("#installKokoro").disabled=!!s.kokoroReady;$("#installKokoro").textContent=s.kokoroReady?"Kokoro جاهز ✓":s.kokoroInstalled?"إعادة تنزيل Kokoro":"تنزيل Kokoro";
  }catch(e){status.textContent="تعذر قراءة حالة النماذج: "+e.message}
 }
 function installNativeModel(kind){
