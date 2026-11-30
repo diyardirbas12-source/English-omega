@@ -72,7 +72,7 @@ function refreshModelStatus(){
  }
  try{
   const s=JSON.parse(NativeLearningBridge.getModelStatus()||"{}");
-  const line=(name,installed,ready)=>name+": "+(ready?"مثبّت ويعمل":installed?"الملف موجود — يحتاج تشغيل":"غير مثبّت");
+  const line=(name,installed,ready)=>name+": "+(ready?"مثبّت ويعمل":installed?"مثبّت؛ سيُحمّل عند أول استخدام":"غير مثبّت");
   status.textContent=[line("Qwen",s.qwenInstalled,s.qwenReady),line("Whisper",s.whisperInstalled,s.whisperReady),line("Kokoro",s.kokoroInstalled,s.kokoroReady)].join(" • ");
   $("#installQwen").disabled=!!s.qwenReady;$("#installQwen").textContent=s.qwenReady?"Qwen جاهز ✓":s.qwenInstalled?"إعادة تنزيل Qwen":"تنزيل Qwen";
   $("#installWhisper").disabled=!!s.whisperReady;$("#installWhisper").textContent=s.whisperReady?"Whisper جاهز ✓":s.whisperInstalled?"إعادة تنزيل Whisper":"تنزيل Whisper";
