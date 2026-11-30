@@ -11,6 +11,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 /**
  * Local English MFA forced aligner for Kokoro's generated waveform.
@@ -21,6 +22,8 @@ class OfflineForcedAligner(context: Context) {
     private val modelDir = File(appContext.filesDir, "models/forced-aligner/english-mfa-v3.1.0")
     private val archiveUrl =
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/fa-models/english-mfa-v3.1.0.tar.bz2"
+    // SHA-256 published for the upstream english-mfa-v3.1.0 release archive.
+    private val archiveSha256 = "cf6757c34ed027490399d0a08959143afcd6b58041fd38b48907493c344ea1d0"
 
     fun isInstalled(): Boolean =
         listOf("meta.json", "final.alimdl", "tree", "lexicon.txt")
@@ -47,6 +50,7 @@ class OfflineForcedAligner(context: Context) {
             val available = android.os.StatFs(appContext.filesDir.absolutePath).availableBytes
             check(available >= declared + 64L * 1024 * 1024) { "Not enough free storage for the English alignment model." }
             var total = 0L
+            val digest = MessageDigest.getInstance("SHA-256")
             connection.inputStream.use { input ->
                 BufferedInputStream(input).use { buffered ->
                     archive.outputStream().buffered().use { output ->
@@ -56,6 +60,7 @@ class OfflineForcedAligner(context: Context) {
                             if (count < 0) break
                             total += count
                             require(total <= 256L * 1024 * 1024) { "Forced-aligner archive exceeds its size limit." }
+                            digest.update(buffer, 0, count)
                             output.write(buffer, 0, count)
                             onProgress(if (declared > 0) ((total * 100) / declared).toInt().coerceIn(0, 99) else 0)
                         }
@@ -63,6 +68,10 @@ class OfflineForcedAligner(context: Context) {
                 }
             }
             check(total == declared) { "Forced-aligner archive download was incomplete." }
+            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actualSha256.equals(archiveSha256, ignoreCase = true)) {
+                "English MFA archive SHA-256 verification failed."
+            }
             staging.deleteRecursively()
             staging.mkdirs()
             var expanded = 0L
