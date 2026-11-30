@@ -18,6 +18,37 @@ import kotlin.math.sqrt
  * Model files are downloaded on demand by OfflineModelInstaller into app-private storage:
  * filesDir/tts/kokoro-en-v0_19/{model.onnx,voices.bin,tokens.txt,lexicon-en-us.txt}
  */
+/** A phone interval returned by a forced aligner, in audio-relative seconds. */
+data class AlignedPhone(
+    val phone: String,
+    val startSeconds: Float,
+    val endSeconds: Float
+) {
+    init {
+        require(phone.isNotBlank())
+        require(startSeconds >= 0f && endSeconds >= startSeconds)
+    }
+}
+
+/** Maps English ARPABET phones to the facial viseme groups supported by Emma's rig. */
+object EnglishPhoneVisemeMapper {
+    fun map(phone: String): String {
+        val p = phone.uppercase().replace(Regex("[0-9]"), "")
+        return when (p) {
+            "M", "B", "P" -> "closed"
+            "F", "V" -> "teeth"
+            "TH", "DH" -> "teeth"
+            "W", "UW", "UH", "OW", "AO", "OY" -> "round"
+            "IY", "IH", "EY", "EH", "AE", "AY" -> "wide"
+            "AA", "AH", "ER", "AW" -> "open"
+            "S", "Z", "SH", "ZH", "CH", "JH" -> "wide"
+            "L", "R", "Y" -> "wide"
+            "NG", "N", "D", "T", "K", "G", "HH", "F", "V" -> "neutral"
+            else -> "neutral"
+        }
+    }
+}
+
 class SherpaKokoroSpeaker(context: Context) {
     private val modelDir = File(context.filesDir, "tts/kokoro-en-v0_19")
     @Volatile private var tts: OfflineTts? = null
@@ -57,7 +88,8 @@ class SherpaKokoroSpeaker(context: Context) {
         speakerId: Int = 0,
         speed: Float = 1.0f,
         onAudioLevel: ((Float) -> Unit)? = null,
-        onViseme: ((String) -> Unit)? = null
+        onViseme: ((String) -> Unit)? = null,
+        alignedPhones: List<AlignedPhone> = emptyList()
     ): Boolean =
         withContext(Dispatchers.IO) {
             require(text.isNotBlank()) { "Text must not be blank" }
@@ -70,7 +102,11 @@ class SherpaKokoroSpeaker(context: Context) {
             )
             if (audio.samples.isEmpty() || audio.sampleRate <= 0) return@withContext false
 
-            val visemeTimeline = buildVisemeTimeline(text)
+            // Prefer measured phone intervals when a forced-aligner result is supplied.
+            // The grapheme timeline remains only a compatibility fallback until the
+            // on-device forced-aligner model is installed and wired into this call.
+            val visemeTimeline = if (alignedPhones.isEmpty()) buildVisemeTimeline(text) else emptyList()
+            val sortedPhones = alignedPhones.sortedBy { it.startSeconds }
             val minBytes = AudioTrack.getMinBufferSize(
                 audio.sampleRate,
                 AudioFormat.CHANNEL_OUT_MONO,
@@ -114,11 +150,19 @@ class SherpaKokoroSpeaker(context: Context) {
                     }
                     val rms = sqrt(energy / written).toFloat()
                     onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
-                    // Approximate viseme timing from text and playback position.
-                    // This is duration-weighted grapheme timing, not phoneme alignment from Kokoro.
+                    // Drive visemes from the audio playback clock, never from write position.
                     val played = track.playbackHeadPosition.coerceAtLeast(0)
-                    val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
-                    onViseme?.invoke(visemeAtProgress(visemeTimeline, progress))
+                    val playbackSeconds = played.toFloat() / audio.sampleRate
+                    val aligned = sortedPhones.lastOrNull {
+                        playbackSeconds >= it.startSeconds && playbackSeconds < it.endSeconds
+                    }
+                    val shape = if (sortedPhones.isNotEmpty()) {
+                        aligned?.let { EnglishPhoneVisemeMapper.map(it.phone) } ?: "rest"
+                    } else {
+                        val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
+                        visemeAtProgress(visemeTimeline, progress)
+                    }
+                    onViseme?.invoke(shape)
                     offset += written
                 }
                 while (!stopRequested && track.playbackHeadPosition < audio.samples.size) {
