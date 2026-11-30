@@ -132,7 +132,8 @@ if arm and arm.data.bones.get("Head"):
 
 # Export isolated detailed-head candidate, keeping original untouched.
 scene=bpy.context.scene
-scene.render.engine="BLENDER_EEVEE_NEXT"
+scene.render.engine="CYCLES"
+scene.cycles.samples=16
 scene.render.resolution_x=768; scene.render.resolution_y=768; scene.render.resolution_percentage=100
 scene.render.image_settings.file_format="PNG"
 # Use a head-focused camera and neutral studio lights.
