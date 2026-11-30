@@ -21,6 +21,9 @@ assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is de
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
 assert.ok(emma3d.includes('new THREE.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
 assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D rig accepts conversation and mouth states');
+assert.ok(emma3d.includes('visibilitychange') && emma3d.includes('webglcontextlost'), 'Emma renderer pauses in background and handles WebGL loss');
+assert.ok(emma3d.includes('IntersectionObserver') && emma3d.includes('prefers-reduced-motion'), 'Emma renderer respects visibility and reduced-motion preferences');
+assert.ok(emma3d.includes('renderer.dispose()') && emma3d.includes('destroy()'), 'Emma renderer has explicit resource cleanup');
 
 function validateInlineScript(source, label) {
   const start = source.indexOf('<script>');
