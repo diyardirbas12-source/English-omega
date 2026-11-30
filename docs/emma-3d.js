@@ -103,7 +103,7 @@
     function resume(){if(canRun()&&!frame)animate();}
     const onVisibility=()=>document.hidden?stop():resume();
     const onLost=e=>{e.preventDefault();contextLost=true;stop();face.classList.add("emma-3d-fallback");face.classList.remove("emma-3d-ready");};
-    const onRestored=()=>{contextLost=false;face.classList.remove("emma-3d-fallback");resize();resume();};
+    const onRestored=()=>{contextLost=false;face.classList.remove("emma-3d-fallback");face.classList.add("emma-3d-ready");resize();renderer.render(scene,camera);resume();};
     renderer.domElement.addEventListener("webglcontextlost",onLost,false);
     renderer.domElement.addEventListener("webglcontextrestored",onRestored,false);
     document.addEventListener("visibilitychange",onVisibility);
