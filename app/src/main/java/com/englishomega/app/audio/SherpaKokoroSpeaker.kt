@@ -21,7 +21,7 @@ import kotlin.math.sqrt
  */
 class SherpaKokoroSpeaker(context: Context) {
     private val modelDir = File(context.filesDir, "tts/kokoro-en-v0_19")
-    private var tts: OfflineTts? = null
+    @Volatile private var tts: OfflineTts? = null
     @Volatile private var activeTrack: AudioTrack? = null
     @Volatile private var stopRequested: Boolean = false
 
@@ -31,7 +31,7 @@ class SherpaKokoroSpeaker(context: Context) {
         File(modelDir, "tokens.txt").isFile &&
         File(modelDir, "lexicon-en-us.txt").isFile
 
-    fun isInitialized(): Boolean = synchronized(this) { tts != null }
+    fun isInitialized(): Boolean = tts != null
 
     @Synchronized
     fun initialize(): Boolean {
