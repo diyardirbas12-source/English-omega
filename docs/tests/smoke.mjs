@@ -14,7 +14,7 @@ const manifest = JSON.parse(manifestText);
 const sw = read(resolve(docsDir, 'sw.js'));
 const emma3d = read(resolve(docsDir, 'emma-3d.js'));
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
-assert.ok(html.includes('three@0.160.0/build/three.min.js'), 'Pinned Three.js runtime is declared');
+assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
 assert.ok(emma3d.includes('new THREE.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
 assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D rig accepts conversation and mouth states');
