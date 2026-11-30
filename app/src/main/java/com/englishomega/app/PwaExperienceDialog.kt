@@ -84,6 +84,7 @@ private class NativeLearningBridge(
             .put("whisperBytes", whisper?.length() ?: 0L)
             .put("kokoroInstalled", speaker.isModelInstalled())
             .put("kokoroReady", speaker.isInitialized())
+            .put("forcedAlignerInstalled", speaker.isForcedAlignerInstalled())
             .put("kokoroBytes", listOf("model.onnx", "voices.bin", "tokens.txt", "lexicon-en-us.txt").sumOf { File(kokoroDir, it).takeIf { file -> file.isFile }?.length() ?: 0L })
             .toString()
     }.getOrElse { "{}" }
