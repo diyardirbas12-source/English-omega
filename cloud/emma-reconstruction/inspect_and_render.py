@@ -19,6 +19,22 @@ report = {
     "actions": [{"name": a.name, "frame_range": [float(a.frame_range[0]), float(a.frame_range[1])]} for a in actions],
 }
 for obj in meshes:
+    group_stats = []
+    for group in obj.vertex_groups:
+        weights = []
+        for vertex in obj.data.vertices:
+            for assignment in vertex.groups:
+                if assignment.group == group.index and assignment.weight > 0.0:
+                    weights.append(float(assignment.weight))
+                    break
+        group_stats.append({
+            "name": group.name,
+            "weighted_vertices": len(weights),
+            "weight_min": min(weights) if weights else 0.0,
+            "weight_max": max(weights) if weights else 0.0,
+            "weight_mean": sum(weights) / len(weights) if weights else 0.0,
+        })
+    assigned_vertices = sum(1 for vertex in obj.data.vertices if len(vertex.groups) > 0)
     report["mesh_objects"].append({
         "name": obj.name,
         "vertices": len(obj.data.vertices),
@@ -27,6 +43,9 @@ for obj in meshes:
         "uv_layers": len(obj.data.uv_layers),
         "shape_keys": [k.name for k in obj.data.shape_keys.key_blocks] if obj.data.shape_keys else [],
         "vertex_groups": len(obj.vertex_groups),
+        "weighted_vertices": assigned_vertices,
+        "unweighted_vertices": len(obj.data.vertices) - assigned_vertices,
+        "vertex_group_weight_stats": group_stats,
         "parent": obj.parent.name if obj.parent else None,
     })
 for rig in armatures:
