@@ -99,6 +99,10 @@ jobs:
           assert len(d["four_view_renders"]) == 4
           print("Permanent head sculpt and facial geometry checks passed")
           PY
+          # Publish the accepted prototype to the Android/PWA asset directory while
+          # preserving emma-base-rigged.glb as the untouched source/fallback asset.
+          install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
+          test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
 
       - name: Record visual inspection outputs
         run: |
@@ -111,5 +115,5 @@ jobs:
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json docs/emma-assets/emma-facial-rig-candidate.glb docs/emma-assets/emma-facial-rig-candidate.json docs/emma-assets/emma-facial-neutral-preview.png docs/emma-assets/emma-facial-jaw-open-preview.png docs/emma-assets/emma-facial-blink-preview.png docs/emma-assets/emma-facial-view-*.png docs/emma-assets/emma-sculpt-candidate.glb docs/emma-assets/emma-sculpt-candidate.json docs/emma-assets/emma-sculpt-candidate-*.png docs/emma-assets/emma-head-detail-candidate.glb docs/emma-assets/emma-head-detail-report.json docs/emma-assets/emma-head-detail-*.png cloud/emma-reconstruction/emma-reference-landmarks.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          git add app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json docs/emma-assets/emma-facial-rig-candidate.glb docs/emma-assets/emma-facial-rig-candidate.json docs/emma-assets/emma-facial-neutral-preview.png docs/emma-assets/emma-facial-jaw-open-preview.png docs/emma-assets/emma-facial-blink-preview.png docs/emma-assets/emma-facial-view-*.png docs/emma-assets/emma-sculpt-candidate.glb docs/emma-assets/emma-sculpt-candidate.json docs/emma-assets/emma-sculpt-candidate-*.png docs/emma-assets/emma-head-detail-candidate.glb docs/emma-assets/emma-head-detail-report.json docs/emma-assets/emma-head-detail-*.png cloud/emma-reconstruction/emma-reference-landmarks.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
           if git diff --cached --quiet; then echo "Inspection outputs already current."; else git commit -m "Add Blender inspection and facial rig candidate outputs for Emma base"; git push origin "HEAD:${{ github.ref_name }}"; fi
