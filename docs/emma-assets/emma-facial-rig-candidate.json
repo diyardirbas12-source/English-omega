@@ -14,8 +14,11 @@
     15.125432968139648,
     167.9999542236328
   ],
-  "shape_key_count": 41,
+  "shape_key_count": 42,
+  "jaw_open_present": true,
+  "candidate_bytes": 100717620,
   "shape_keys": [
+    "jawOpen",
     "jawForward",
     "jawLeft",
     "jawRight",
