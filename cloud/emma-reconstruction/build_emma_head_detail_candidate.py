@@ -49,6 +49,45 @@ lo=Vector([min(p[k] for p in co) for k in range(3)])
 hi=Vector([max(p[k] for p in co) for k in range(3)])
 W=hi.x-lo.x; H=hi.z-lo.z; D=hi.y-lo.y; cx=(lo.x+hi.x)/2
 if min(W,H,D)<=1e-5: raise RuntimeError("Degenerate head bounds")
+# Conservative removal of disconnected, unweighted source-hair islands around
+# the upper head. The source GLB is re-imported for every build, so this edit never
+# mutates the licensed fallback asset. We refuse ambiguous or skin-weighted islands.
+bm_hair=bmesh.new()
+bm_hair.from_mesh(head_mesh.data)
+remaining_h=set(bm_hair.verts)
+hair_remove_verts=[]
+hair_remove_components=[]
+head_center_y=(lo.y+hi.y)*.5
+while remaining_h:
+    seed=remaining_h.pop()
+    stack=[seed]; comp=[seed]
+    while stack:
+        cur=stack.pop()
+        for edge in cur.link_edges:
+            other=edge.other_vert(cur)
+            if other in remaining_h:
+                remaining_h.remove(other); stack.append(other); comp.append(other)
+    if len(comp)<80:
+        continue
+    coords=[v.co for v in comp]
+    cmn=[min(p[k] for p in coords) for k in range(3)]
+    cmx=[max(p[k] for p in coords) for k in range(3)]
+    head_weighted=sum(1 for v in comp if any(g.group==vg.index and g.weight>=.10 for g in head_mesh.data.vertices[v.index].groups))
+    overlaps_head_xy=(cmx[0]>=cx-W*.85 and cmn[0]<=cx+W*.85 and
+                      cmx[1]>=head_center_y-D*1.10 and cmn[1]<=head_center_y+D*1.10)
+    rises_above_skull=cmx[2]>=lo.z+H*.82
+    mostly_upper_head=(sum(p[2] for p in coords)/len(coords))>=lo.z+H*.60
+    if head_weighted==0 and overlaps_head_xy and rises_above_skull and mostly_upper_head:
+        hair_remove_verts.extend(comp)
+        hair_remove_components.append({"vertices":len(comp),"min":cmn,"max":cmx,"head_weighted_vertices":head_weighted})
+if hair_remove_verts:
+    bmesh.ops.delete(bm_hair,geom=hair_remove_verts,context="VERTS")
+    bmesh.ops.recalc_face_normals(bm_hair,faces=bm_hair.faces)
+    bm_hair.to_mesh(head_mesh.data)
+    head_mesh.data.update()
+bm_hair.free()
+hair_removed_vertex_count=len(hair_remove_verts)
+hair_removed_component_count=len(hair_remove_components)
 front=lo.y
 def gauss(x,z,px,pz,sx,sz):
     return math.exp(-.5*(((x-px)/sx)**2+((z-pz)/sz)**2))
@@ -269,14 +308,14 @@ roundtrip={
 report={
  "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"source_mesh_connected_components":components,
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"components":hair_remove_components,"method":"disconnected unweighted upper-head islands only; ambiguous or head-weighted geometry retained"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "Original base-mesh hair is part of the same mesh object and is being analyzed by connected components before safe deletion; see source_mesh_connected_components.",
- "Original base-mesh hair has not been removed; candidate must not be approved as Emma until that geometry is replaced and the four-view silhouette is visually matched.",
+ "Conservative removal pass deletes only disconnected upper-head islands with zero Head-bone weights; any connected or ambiguous source hair is retained and requires visual QA.",
+ "Hair removal is partial by design: connected or ambiguous source hair is retained to protect scalp geometry; four-view inspection must confirm whether any source hair remains.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
 }
