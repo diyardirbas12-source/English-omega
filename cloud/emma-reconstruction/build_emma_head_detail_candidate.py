@@ -59,6 +59,7 @@ bm_hair.verts.index_update()
 remaining_h=set(bm_hair.verts)
 hair_remove_verts=[]
 hair_remove_components=[]
+hair_component_diagnostics=[]
 head_center_y=(lo.y+hi.y)*.5
 while remaining_h:
     seed=remaining_h.pop()
@@ -77,8 +78,18 @@ while remaining_h:
     head_weighted=sum(1 for v in comp if any(g.group==vg.index and g.weight>=.10 for g in head_mesh.data.vertices[v.index].groups))
     overlaps_head_xy=(cmx[0]>=cx-W*.85 and cmn[0]<=cx+W*.85 and
                       cmx[1]>=head_center_y-D*1.10 and cmn[1]<=head_center_y+D*1.10)
+    zmean=sum(p[2] for p in coords)/len(coords)
     rises_above_skull=cmx[2]>=lo.z+H*.82
-    mostly_upper_head=(sum(p[2] for p in coords)/len(coords))>=lo.z+H*.60
+    mostly_upper_head=zmean>=lo.z+H*.60
+    # Keep a complete audit trail for every detached island near the skull.
+    # This reveals whether the original hair is split into islands or welded
+    # into the weighted head surface, without deleting ambiguous geometry.
+    near_skull=(cmx[0]>=cx-W*1.8 and cmn[0]<=cx+W*1.8 and
+                cmx[1]>=head_center_y-D*2.5 and cmn[1]<=head_center_y+D*2.5 and
+                cmx[2]>=lo.z+H*.15 and zmean>=lo.z+H*.10)
+    if near_skull:
+        hair_component_diagnostics.append({"vertices":len(comp),"head_weighted_vertices":head_weighted,
+          "min":cmn,"max":cmx,"mean_z":zmean,"existing_strict_candidate":bool(head_weighted==0 and overlaps_head_xy and rises_above_skull and mostly_upper_head)})
     if head_weighted==0 and overlaps_head_xy and rises_above_skull and mostly_upper_head:
         hair_remove_verts.extend(comp)
         hair_remove_components.append({"vertices":len(comp),"min":cmn,"max":cmx,"head_weighted_vertices":head_weighted})
@@ -337,7 +348,7 @@ roundtrip={
 report={
  "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"components":hair_remove_components,"method":"disconnected unweighted upper-head islands only; ambiguous or head-weighted geometry retained"},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"components":hair_remove_components,"method":"disconnected unweighted upper-head islands only; ambiguous or head-weighted geometry retained"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
