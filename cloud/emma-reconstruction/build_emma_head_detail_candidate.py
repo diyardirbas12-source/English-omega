@@ -222,6 +222,7 @@ created.append(haircap)
 # model. Keep every strand behind the facial plane and frame the cheeks instead.
 hair_lock_count=0
 hair_lock_names=[]
+hair_y_min=float("inf")
 mid_y=(lo.y+hi.y)*.5
 for i in range(44):
     a=-1.52+(3.04*i/43)
@@ -237,7 +238,7 @@ for i in range(44):
         x=x0+wave+side*W*.055*t
         # The strand stays on the lateral/rear hemisphere, never on the face plane.
         y=y0+D*.025*math.sin(t*math.pi*2+phase)+back*D*.025*t
-        pts.append((x,y,z))
+        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Wavy_Hair_Lock_%02d"%i
     created.append(curve(name,pts,W*(.019 if i%3 else .023),hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
@@ -252,11 +253,14 @@ for i in range(17):
         z=lo.z+H*(.94-t*1.08)
         x=cx+u*W+math.sin(t*math.pi*3+i*.37)*W*.018
         y=hi.y+D*.10+math.sin(t*math.pi*2+i*.42)*D*.018
-        pts.append((x,y,z))
+        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Rear_Hair_Lock_%02d"%i
     created.append(curve(name,pts,W*.020,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
+hair_front_clearance=hair_y_min-front
+if hair_front_clearance <= D*.35:
+    raise RuntimeError(f"Generated hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}")
 
 # Parent facial detail pieces to armature Head bone if present.
 arm=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
@@ -325,7 +329,7 @@ for n in required:
         raise RuntimeError(f"Feature mesh {n} has insufficient geometry after re-import")
 roundtrip={
  "passed":True,
- "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,
+ "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
