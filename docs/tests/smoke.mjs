@@ -14,6 +14,17 @@ const manifest = JSON.parse(manifestText);
 const sw = read(resolve(docsDir, 'sw.js'));
 const emma3d = read(resolve(docsDir, 'emma-3d.js'));
 const threeRuntime = read(resolve(docsDir, 'vendor/three.min.js'));
+const emmaGlbDocs = readFileSync(resolve(docsDir, 'emma-assets/emma-base-rigged.glb'));
+const emmaGlbAndroid = readFileSync(resolve(androidPwaDir, 'emma-assets/emma-base-rigged.glb'));
+assert.deepEqual(emmaGlbAndroid, emmaGlbDocs, 'Android embedded PWA and GitHub Pages must ship the same Emma GLB');
+assert.equal(emmaGlbDocs.toString('ascii', 0, 4), 'glTF', 'Emma base asset has a GLB container header');
+assert.equal(emmaGlbDocs.readUInt32LE(4), 2, 'Emma base asset uses glTF 2.0');
+assert.equal(emmaGlbDocs.readUInt32LE(8), emmaGlbDocs.length, 'Emma GLB declared byte length matches its actual size');
+let emmaJsonLength = emmaGlbDocs.readUInt32LE(12);
+let emmaJson = JSON.parse(emmaGlbDocs.toString('utf8', 20, 20 + emmaJsonLength));
+assert.ok(emmaJson.skins?.length, 'Emma base GLB includes a skin');
+assert.deepEqual((emmaJson.animations || []).map(a => a.name).sort(), ['run', 'walk'], 'Emma base GLB includes run and walk animation clips');
+
 const modelInstaller = read(resolve(root, 'app/src/main/java/com/englishomega/app/models/OfflineModelInstaller.kt'));
 const kokoroSpeaker = read(resolve(root, 'app/src/main/java/com/englishomega/app/audio/SherpaKokoroSpeaker.kt'));
 const forcedAligner = read(resolve(root, 'app/src/main/java/com/englishomega/app/audio/OfflineForcedAligner.kt'));
