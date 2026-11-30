@@ -125,18 +125,6 @@ class OfflineForcedAligner(context: Context) {
         }
     }
 
-    private fun resampleMono(input: FloatArray, sourceRate: Int, targetRate: Int): FloatArray {
-        if (sourceRate == targetRate) return input
-        val outputSize = ((input.size.toLong() * targetRate) / sourceRate).toInt().coerceAtLeast(1)
-        return FloatArray(outputSize) { index ->
-            val sourcePosition = index.toDouble() * sourceRate / targetRate
-            val left = sourcePosition.toInt().coerceIn(0, input.lastIndex)
-            val right = (left + 1).coerceAtMost(input.lastIndex)
-            val fraction = (sourcePosition - left).toFloat().coerceIn(0f, 1f)
-            input[left] * (1f - fraction) + input[right] * fraction
-        }
-    }
-
     suspend fun align(samples: FloatArray, sampleRate: Int, transcript: String): List<AlignedPhone> =
         withContext(Dispatchers.Default) {
             require(samples.isNotEmpty()) { "Cannot align an empty waveform." }
@@ -152,11 +140,9 @@ class OfflineForcedAligner(context: Context) {
             try {
                 val stream = aligner.createStream()
                 try {
-                    // English MFA acoustic models use 16 kHz audio. Resample Kokoro's
-                    // waveform explicitly so the feature chain receives the expected rate.
-                    val modelRate = 16_000
-                    val modelSamples = resampleMono(samples, sampleRate, modelRate)
-                    stream.acceptWaveform(modelSamples, modelRate)
+                    // Pass the original Kokoro waveform and its true sample rate.
+                    // sherpa-onnx performs the model's required internal resampling.
+                    stream.acceptWaveform(samples, sampleRate)
                     val result = aligner.compute(stream, transcript)
                     val phones = result.tiers.firstOrNull { it.name == "phones" }?.intervals
                         ?: error("Forced aligner returned no phone tier.")
