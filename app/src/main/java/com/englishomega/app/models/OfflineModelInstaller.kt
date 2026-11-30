@@ -59,6 +59,7 @@ class OfflineModelInstaller(context: Context) {
             }
             try {
                 connection.connect()
+                check(connection.url.protocol.equals("https", ignoreCase = true)) { "Model download redirected to a non-HTTPS URL." }
                 check(connection.responseCode in 200..299) { "Download failed: HTTP ${connection.responseCode}" }
                 val declared = connection.contentLengthLong
                 require(declared <= 0 || declared <= spec.maxBytes) { "Model exceeds the configured size limit." }
@@ -84,6 +85,7 @@ class OfflineModelInstaller(context: Context) {
                         }
                     }
                 }
+                check(declared <= 0L || total == declared) { "Model download was truncated or its Content-Length did not match." }
                 val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!spec.sha256.isNullOrBlank()) {
                     require(actualHash.equals(spec.sha256, ignoreCase = true)) { "SHA-256 verification failed." }
@@ -198,6 +200,7 @@ class OfflineModelInstaller(context: Context) {
         }
         try {
             connection.connect()
+            check(connection.url.protocol.equals("https", ignoreCase = true)) { "Kokoro lexicon redirected to a non-HTTPS URL." }
             check(connection.responseCode in 200..299) { "Kokoro lexicon download failed: HTTP " + connection.responseCode }
             val declared = connection.contentLengthLong
             require(declared <= 16L * 1024 * 1024) { "Kokoro lexicon has an invalid size." }
