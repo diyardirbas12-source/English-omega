@@ -14,6 +14,7 @@ const manifest = JSON.parse(manifestText);
 const sw = read(resolve(docsDir, 'sw.js'));
 const emma3d = read(resolve(docsDir, 'emma-3d.js'));
 const threeRuntime = read(resolve(docsDir, 'vendor/three.min.js'));
+const gltfLoader = read(resolve(docsDir, 'vendor/gltf-loader.js'));
 const emmaGlbDocs = readFileSync(resolve(docsDir, 'emma-assets/emma-base-rigged.glb'));
 const emmaGlbAndroid = readFileSync(resolve(androidPwaDir, 'emma-assets/emma-base-rigged.glb'));
 assert.deepEqual(emmaGlbAndroid, emmaGlbDocs, 'Android embedded PWA and GitHub Pages must ship the same Emma GLB');
@@ -35,6 +36,12 @@ const androidManifest = read(resolve(root, 'app/src/main/AndroidManifest.xml'));
 const nativeCpp = read(resolve(root, 'app/src/main/cpp/native_bridge.cpp'));
 const nativeCmake = read(resolve(root, 'app/src/main/cpp/CMakeLists.txt'));
 assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Local Three.js runtime is present');
+assert.ok(gltfLoader.includes('THREE.GLTFLoader = GLTFLoader') && gltfLoader.includes('texture.colorSpace = THREE.SRGBColorSpace'), 'Offline GLTFLoader is present and patched for the local Three.js color-space API');
+assert.ok(html.indexOf('./vendor/gltf-loader.js') < html.indexOf('./emma-3d.js'), 'GLTFLoader is loaded before Emma avatar initialization');
+assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the local GLTFLoader');
+assert.ok(emma3d.includes('loader.load("./emma-assets/emma-base-rigged.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma avatar loads the imported GLB and hides the procedural placeholder on success');
+assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDictionary'), 'Emma sends viseme weights to matching GLB morph targets when present');
+assert.ok(emma3d.includes('load-failed') && emma3d.includes('keeping procedural fallback'), 'Emma retains the procedural fallback if GLB loading fails');
 assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
 assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
@@ -90,7 +97,8 @@ for (const [file, expected] of [
   ['manifest.webmanifest', manifestText],
   ['sw.js', sw],
   ['emma-3d.js', emma3d],
-  ['vendor/three.min.js', threeRuntime]
+  ['vendor/three.min.js', threeRuntime],
+  ['vendor/gltf-loader.js', gltfLoader]
 ]) {
   const embedded = read(resolve(androidPwaDir, file));
   assert.equal(embedded, expected, 'Android embedded PWA must match docs/' + file);
