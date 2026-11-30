@@ -63,6 +63,9 @@ def mat(name,color,rough=.45,metal=0):
     bs.inputs["Metallic"].default_value=metal
     return m
 skin=mat("Emma_Skin_Detail",(0.72,.43,.34),.48)
+white=mat("Emma_Eye_White",(.88,.91,.88),.24)
+hairmat=mat("Emma_Chestnut_Hair",(.105,.038,.020),.30)
+hairhi=mat("Emma_Hair_Highlights",(.19,.075,.035),.34)
 iris=mat("Emma_Blue_Green_Iris",(.12,.42,.43),.28)
 pupil=mat("Emma_Pupil",(0.012,.018,.02),.2)
 lipmat=mat("Emma_Rose_Lips",(.55,.16,.22),.34)
@@ -81,14 +84,14 @@ def curve(name,points,radius,material):
     o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
     return o
 # Facial feature placement in local mesh coordinates; negative Y is the face.
-eye_z=lo.z+H*.69; eye_dx=W*.18; eye_y=front-D*.015
+eye_z=lo.z+H*.69; eye_dx=W*.18; eye_y=front+D*.045
 created=[]
 for side,label in [(-1,"L"),(1,"R")]:
     ex=cx+side*eye_dx
     # Almond-like eyeball base and iris/pupil disks facing forward.
-    created.append(uv("Emma_Eyeball_"+label,(ex,eye_y-D*.035,eye_z),(W*.073,D*.036,H*.034),skin))
-    created.append(uv("Emma_Iris_"+label,(ex,eye_y-D*.070,eye_z),(W*.027,D*.009,H*.026),iris,32,20))
-    created.append(uv("Emma_Pupil_"+label,(ex,eye_y-D*.079,eye_z),(W*.012,D*.006,H*.016),pupil,28,16))
+    created.append(uv("Emma_Eyeball_"+label,(ex,eye_y,eye_z),(W*.073,D*.045,H*.034),white))
+    created.append(uv("Emma_Iris_"+label,(ex,eye_y-D*.040,eye_z),(W*.027,D*.009,H*.026),iris,32,20))
+    created.append(uv("Emma_Pupil_"+label,(ex,eye_y-D*.049,eye_z),(W*.012,D*.006,H*.016),pupil,28,16))
     # Curved upper/lower eyelid rims.
     for upper in (True,False):
         pts=[]
@@ -96,29 +99,61 @@ for side,label in [(-1,"L"),(1,"R")]:
             u=-1+2*t/6
             x=ex+u*W*.078
             z=eye_z+(1-u*u)*(H*(.022 if upper else -.017))
-            pts.append((x,eye_y-D*.078,z))
+            pts.append((x,eye_y-D*.047,z))
         created.append(curve("Emma_"+("Upper" if upper else "Lower")+"Lid_"+label,pts,W*.0045,dark if upper else skin))
 # Nose: bridge, tip and subtle alar wings as individual smooth sculpt masses.
-nz=lo.z+H*.55; ny=front-D*.10
+nz=lo.z+H*.55; ny=front+D*.025
 created += [
  uv("Emma_Nasal_Bridge",(cx,ny,nz),(W*.030,D*.085,H*.105),skin),
- uv("Emma_Nasal_Tip",(cx,ny-D*.045,lo.z+H*.485),(W*.050,D*.055,H*.038),skin),
- uv("Emma_Nostril_Wing_L",(cx-W*.043,ny-D*.025,lo.z+H*.474),(W*.026,D*.035,H*.023),skin),
- uv("Emma_Nostril_Wing_R",(cx+W*.043,ny-D*.025,lo.z+H*.474),(W*.026,D*.035,H*.023),skin)
+ uv("Emma_Nasal_Tip",(cx,front-D*.006,lo.z+H*.485),(W*.050,D*.040,H*.038),skin),
+ uv("Emma_Nostril_Wing_L",(cx-W*.043,front+D*.006,lo.z+H*.474),(W*.026,D*.028,H*.023),skin),
+ uv("Emma_Nostril_Wing_R",(cx+W*.043,front+D*.006,lo.z+H*.474),(W*.026,D*.028,H*.023),skin)
 ]
 # Lips as two shaped curves; center fuller lower lip.
-mz=lo.z+H*.39; my=front-D*.085
+mz=lo.z+H*.39; my=front-D*.004
 upper=[]; lower=[]
 for t in range(9):
     u=-1+2*t/8; x=cx+u*W*.105
-    upper.append((x,my-D*.006,mz+H*(.010+0.010*(1-abs(u)))*(1-0.18*abs(u))))
-    lower.append((x,my-D*.008,mz-H*.010-H*.012*(1-abs(u))))
+    upper.append((x,my-D*.004,mz+H*(.010+0.010*(1-abs(u)))*(1-0.18*abs(u))))
+    lower.append((x,my-D*.004,mz-H*.010-H*.012*(1-abs(u))))
 created.append(curve("Emma_Upper_Lip",upper,W*.012,lipmat))
 created.append(curve("Emma_Lower_Lip",lower,W*.014,lipmat))
 # Ears: subtle side ellipsoids, positioned within head width.
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
+# Custom long chestnut hairstyle: fitted scalp shell plus layered wavy locks.
+haircap=uv("Emma_Hair_ScalpCap",(cx,(lo.y+hi.y)*.5+D*.09,lo.z+H*.72),(W*.565,D*.57,H*.62),hairmat,64,40)
+created.append(haircap)
+hair_lock_count=0
+for i in range(44):
+    a=2*math.pi*i/44
+    side=math.sin(a); back=math.cos(a)
+    x0=cx+side*W*.43
+    y0=(lo.y+hi.y)*.5+back*D*.40
+    z0=lo.z+H*(.96-.08*abs(side))
+    pts=[]; phase=i*.73
+    for j in range(6):
+        t=j/5
+        z=z0-t*(H*1.02)
+        wave=math.sin(t*math.pi*3+phase)*W*.035
+        x=x0+wave+side*W*.045*t
+        y=y0+D*.035*math.sin(t*math.pi*2+phase)+back*D*.035*t
+        pts.append((x,y,z))
+    created.append(curve("Emma_Wavy_Hair_Lock_%02d"%i,pts,W*(.012 if i%3 else .015),hairhi if i%4==0 else hairmat))
+    hair_lock_count+=1
+for side,label in [(-1,"L"),(1,"R")]:
+    for j in range(5):
+        pts=[]
+        for k in range(6):
+            t=k/5
+            x=cx+side*(W*(.025+j*.055+t*.09))
+            z=lo.z+H*(1.02-t*1.12)
+            y=front+D*(.04+j*.018)+D*.025*math.sin(t*math.pi*3+j)
+            pts.append((x,y,z))
+        created.append(curve("Emma_Front_Hair_%s_%02d"%(label,j),pts,W*.010,hairhi if j==2 else hairmat))
+        hair_lock_count+=1
+
 # Parent facial detail pieces to armature Head bone if present.
 arm=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
 bone_parented=0
@@ -163,7 +198,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Hair_ScalpCap","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Nasal_Bridge","Emma_Nasal_Tip",
  "Emma_Nostril_Wing_L","Emma_Nostril_Wing_R","Emma_Ear_L","Emma_Ear_R"
 ]
@@ -171,7 +206,7 @@ missing=[n for n in required if n not in reimported]
 if missing:
     raise RuntimeError("GLB round-trip lost required feature objects: "+", ".join(missing))
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
-if len(mesh_features)<12:
+if len(mesh_features)<13:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
 for n in required:
     obj=reimported[n]
@@ -179,7 +214,7 @@ for n in required:
         raise RuntimeError(f"Feature mesh {n} has insufficient geometry after re-import")
 roundtrip={
  "passed":True,
- "required_feature_objects":len(required),
+ "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
@@ -188,12 +223,12 @@ report={
  "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
  "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,
- "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,
+ "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "The base mesh hair is not yet replaced with a custom long wavy hairstyle.",
+ "Procedural long wavy chestnut hair cap and 54 strand curves are included; exact strand grooming and scalp intersection still require visual QA.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
 }
 with open(os.path.join(OUT,"emma-head-detail-report.json"),"w") as f: json.dump(report,f,indent=2)
