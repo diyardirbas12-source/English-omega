@@ -98,9 +98,10 @@ jobs:
           assert d["facial_detail_objects"] >= 15
           assert len(d["four_view_renders"]) == 4
           assert d["hair_lock_count"] >= 55, d.get("hair_lock_count")
-          assert d["front_face_occlusion_strands"] == 0
-          assert d["hair_front_clearance_local"] > d["hair_front_exclusion_threshold"]
-          assert len(d["hair_lock_names"]) == d["hair_lock_count"]
+          g=d["glb_roundtrip_validation"]
+          assert g["front_face_occlusion_strands"] == 0
+          assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
+          assert len(g["hair_lock_names"]) == d["hair_lock_count"]
           print("Permanent head sculpt, face-clear hair geometry and four-view outputs passed")
           PY
           # Publish the accepted prototype to the Android/PWA asset directory while
