@@ -28,7 +28,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
 
       - name: Import, inspect and render GLB
         env:
@@ -36,6 +36,7 @@ jobs:
           EMMA_OUT: docs/emma-assets
         run: |
           set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
           blender --background --factory-startup --python cloud/emma-reconstruction/inspect_and_render.py
           test -s docs/emma-assets/emma-base-front-preview.png
           test -s docs/emma-assets/emma-blender-inspection.json
