@@ -15,8 +15,7 @@ import kotlin.math.sqrt
 /**
  * Fully offline English TTS using sherpa-onnx + Kokoro.
  *
- * Model files are bundled in APK assets and copied into app-private storage
- * on first launch by BundledModelInstaller:
+ * Model files are downloaded on demand by OfflineModelInstaller into app-private storage:
  * filesDir/tts/kokoro-en-v0_19/{model.onnx,voices.bin,tokens.txt,lexicon-en-us.txt}
  */
 class SherpaKokoroSpeaker(context: Context) {
