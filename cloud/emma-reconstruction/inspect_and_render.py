@@ -35,10 +35,15 @@ for obj in meshes:
             "weight_mean": sum(weights) / len(weights) if weights else 0.0,
         })
     assigned_vertices = sum(1 for vertex in obj.data.vertices if len(vertex.groups) > 0)
+    object_corners = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+    object_min = [min(v[i] for v in object_corners) for i in range(3)]
+    object_max = [max(v[i] for v in object_corners) for i in range(3)]
     report["mesh_objects"].append({
         "name": obj.name,
         "vertices": len(obj.data.vertices),
         "polygons": len(obj.data.polygons),
+        "world_bounds": {"min": object_min, "max": object_max},
+        "unrigged_unweighted_object": (len(obj.vertex_groups) == 0 and assigned_vertices == 0),
         "materials": [m.name if m else None for m in obj.data.materials],
         "uv_layers": len(obj.data.uv_layers),
         "shape_keys": [k.name for k in obj.data.shape_keys.key_blocks] if obj.data.shape_keys else [],
