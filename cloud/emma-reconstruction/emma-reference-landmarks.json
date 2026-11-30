@@ -1,0 +1,234 @@
+{
+  "reference_image": {
+    "width": 1536,
+    "height": 864,
+    "panels": [
+      {
+        "view": "front",
+        "x_range": [
+          0,
+          384
+        ]
+      },
+      {
+        "view": "three_quarter",
+        "x_range": [
+          384,
+          768
+        ]
+      },
+      {
+        "view": "profile",
+        "x_range": [
+          768,
+          1176
+        ]
+      },
+      {
+        "view": "rear",
+        "x_range": [
+          1176,
+          1536
+        ]
+      }
+    ]
+  },
+  "front": {
+    "face_outline": [
+      [
+        73,
+        145
+      ],
+      [
+        111,
+        104
+      ],
+      [
+        191,
+        92
+      ],
+      [
+        271,
+        110
+      ],
+      [
+        316,
+        159
+      ],
+      [
+        325,
+        240
+      ],
+      [
+        306,
+        315
+      ],
+      [
+        268,
+        367
+      ],
+      [
+        193,
+        390
+      ],
+      [
+        115,
+        365
+      ],
+      [
+        76,
+        310
+      ],
+      [
+        59,
+        229
+      ]
+    ],
+    "left_eye_center": [
+      148,
+      255
+    ],
+    "right_eye_center": [
+      257,
+      253
+    ],
+    "nose_tip": [
+      202,
+      292
+    ],
+    "mouth_center": [
+      202,
+      347
+    ],
+    "chin": [
+      202,
+      390
+    ],
+    "hair_part": [
+      202,
+      51
+    ],
+    "hair_bottom": [
+      190,
+      663
+    ]
+  },
+  "three_quarter": {
+    "eye_near": [
+      501,
+      250
+    ],
+    "eye_far": [
+      593,
+      245
+    ],
+    "nose_tip": [
+      550,
+      288
+    ],
+    "mouth_center": [
+      551,
+      340
+    ],
+    "chin": [
+      554,
+      383
+    ],
+    "hair_bottom": [
+      586,
+      700
+    ]
+  },
+  "profile": {
+    "eye": [
+      871,
+      229
+    ],
+    "nose_tip": [
+      833,
+      283
+    ],
+    "mouth_center": [
+      850,
+      321
+    ],
+    "chin": [
+      878,
+      382
+    ],
+    "forehead": [
+      861,
+      143
+    ],
+    "jaw_angle": [
+      905,
+      356
+    ],
+    "hair_silhouette": [
+      [
+        839,
+        92
+      ],
+      [
+        910,
+        35
+      ],
+      [
+        1030,
+        65
+      ],
+      [
+        1145,
+        185
+      ],
+      [
+        1156,
+        465
+      ],
+      [
+        1068,
+        662
+      ]
+    ]
+  },
+  "rear": {
+    "crown": [
+      1352,
+      40
+    ],
+    "hair_width": [
+      [
+        1212,
+        176
+      ],
+      [
+        1505,
+        180
+      ]
+    ],
+    "hair_bottom": [
+      1352,
+      760
+    ],
+    "hair_wave_mid": [
+      [
+        1250,
+        440
+      ],
+      [
+        1434,
+        450
+      ]
+    ]
+  },
+  "observations": [
+    "Warm fair skin with natural soft shading; face oval and moderately long.",
+    "Blue-green almond eyes, moderate eye spacing, gently defined upper lids.",
+    "Straight narrow nasal bridge with softly rounded tip; profile projection is restrained.",
+    "Medium-full pink lips; upper cupid bow visible, lower lip slightly fuller.",
+    "Chestnut brown long voluminous wavy hair, near-center part, layered curls reaching below shoulder blades.",
+    "Rear hair is full and continuous with broad S-shaped waves; no bun or ponytail.",
+    "Black short-sleeve crew/scoop-neck top."
+  ],
+  "note": "Landmarks are manually estimated from the supplied 4-view reference and are guidance for fitting, not machine-measured ground truth."
+}
