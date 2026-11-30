@@ -35,7 +35,7 @@ assert.ok(androidManifest.includes('android:hardwareAccelerated="true"') && andr
 assert.ok(nativeCpp.includes('llama sampler returned an invalid token') && nativeCpp.includes('llama decode failed while generating'), 'JNI reports native token and generation failures instead of silently returning partial output');
 assert.ok(nativeCmake.includes('set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)'), 'llama, whisper and GGML are statically linked into the single Android JNI library');
 assert.ok(modelInstaller.includes('OfflineModelKind.KOKORO_ZIP -> File(appFilesDir, "tts")'), 'Kokoro installs into the directory used by its runtime');
-assert.ok(kokoroSpeaker.includes('it.isFile && it.length() > 0L') && kokoroSpeaker.includes('espeak-ng-data').includes('espeak-ng-data'), 'Kokoro readiness requires non-empty model assets and eSpeak data');
+assert.ok(kokoroSpeaker.includes('it.isFile && it.length() > 0L') && kokoroSpeaker.includes('File(modelDir, "espeak-ng-data").isDirectory'), 'Kokoro readiness requires non-empty model assets and eSpeak data');
 assert.ok(modelInstaller.includes('kokoro-en-v0_19.previous') && modelInstaller.includes('if (!temp.renameTo(output))'), 'Model updates preserve the previous working model if replacement fails');
 assert.ok(modelInstaller.includes('StatFs(appFilesDir.absolutePath)') && modelInstaller.includes('ensureFreeSpace(8L * 1024 * 1024)'), 'Model downloads and archive extraction reserve free device storage');
 assert.ok(androidWorkflow.includes('install on demand in-app') && !androidWorkflow.includes('Download and bundle offline AI models'), 'Android build does not package large model weights');
