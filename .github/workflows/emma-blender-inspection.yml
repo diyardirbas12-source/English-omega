@@ -58,6 +58,26 @@ jobs:
           print("Facial morph deformation and four-view render checks passed")
           PY
 
+      - name: Build isolated Emma proportion-sculpt candidate
+        env:
+          EMMA_GLB: app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_emma_likeness_candidate.py
+          test -s docs/emma-assets/emma-sculpt-candidate.glb
+          python3 -m json.tool docs/emma-assets/emma-sculpt-candidate.json >/dev/null
+          for VIEW in front three-quarter profile rear; do test -s "docs/emma-assets/emma-sculpt-candidate-${VIEW}.png"; done
+          python3 - <<'PY'
+          import json
+          d=json.load(open("docs/emma-assets/emma-sculpt-candidate.json",encoding="utf-8"))
+          assert len(d["sculpt_keys"]) == 5
+          assert all(v["moved_vertices"] >= 20 for v in d["sculpt_keys"].values())
+          assert d["status"] == "isolated_proportional_sculpt_candidate_not_reference_verified"
+          print("Emma proportion sculpt candidate checks passed")
+          PY
+
       - name: Record visual inspection outputs
         run: |
           cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
