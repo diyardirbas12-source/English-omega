@@ -26,7 +26,7 @@ data class AlignedPhone(
 ) {
     init {
         require(phone.isNotBlank())
-        require(startSeconds >= 0f && endSeconds >= startSeconds)
+        require(startSeconds >= 0f && endSeconds > startSeconds)
     }
 }
 
@@ -103,6 +103,8 @@ class SherpaKokoroSpeaker(context: Context) {
         speed: Float = 1.0f,
         onAudioLevel: ((Float) -> Unit)? = null,
         onViseme: ((String) -> Unit)? = null,
+        onAlignmentProgress: ((Int) -> Unit)? = null,
+        onAlignmentStatus: ((String) -> Unit)? = null,
         alignedPhones: List<AlignedPhone> = emptyList()
     ): Boolean =
         withContext(Dispatchers.IO) {
@@ -119,10 +121,19 @@ class SherpaKokoroSpeaker(context: Context) {
             // Run local MFA forced alignment on the exact Kokoro waveform and transcript.
             // If installation/alignment fails, preserve speech playback and expose only
             // the clearly-labeled grapheme fallback rather than pretending it is aligned.
-            val measuredPhones = if (alignedPhones.isNotEmpty()) alignedPhones else try {
-                forcedAligner.installIfNeeded()
-                forcedAligner.align(audio.samples, audio.sampleRate, text)
-            } catch (_: Exception) {
+            var alignmentFailure: String? = null
+            val measuredPhones = if (alignedPhones.isNotEmpty()) {
+                onAlignmentStatus?.invoke("aligned")
+                alignedPhones
+            } else try {
+                forcedAligner.installIfNeeded { percent -> onAlignmentProgress?.invoke(percent) }
+                forcedAligner.align(audio.samples, audio.sampleRate, text).also {
+                    check(it.isNotEmpty()) { "Forced aligner returned no phone intervals." }
+                    onAlignmentStatus?.invoke("aligned")
+                }
+            } catch (error: Exception) {
+                alignmentFailure = error.message ?: error.javaClass.simpleName
+                onAlignmentStatus?.invoke("fallback")
                 emptyList()
             }
             val visemeTimeline = if (measuredPhones.isEmpty()) buildVisemeTimeline(text) else emptyList()
