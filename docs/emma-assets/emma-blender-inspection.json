@@ -1,0 +1,93 @@
+{
+  "source": "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb",
+  "mesh_objects": [
+    {
+      "name": "char1",
+      "vertices": 163993,
+      "polygons": 300000,
+      "materials": [
+        "Material_0"
+      ],
+      "uv_layers": 1,
+      "shape_keys": [],
+      "vertex_groups": 24,
+      "parent": "Armature"
+    },
+    {
+      "name": "Icosphere",
+      "vertices": 42,
+      "polygons": 80,
+      "materials": [],
+      "uv_layers": 1,
+      "shape_keys": [],
+      "vertex_groups": 0,
+      "parent": null
+    }
+  ],
+  "armatures": [
+    {
+      "name": "Armature",
+      "bones": 24,
+      "bone_names": [
+        "Hips",
+        "LeftUpLeg",
+        "LeftLeg",
+        "LeftFoot",
+        "LeftToeBase",
+        "RightUpLeg",
+        "RightLeg",
+        "RightFoot",
+        "RightToeBase",
+        "Spine02",
+        "Spine01",
+        "Spine",
+        "LeftShoulder",
+        "LeftArm",
+        "LeftForeArm",
+        "LeftHand",
+        "neck",
+        "Head",
+        "head_end",
+        "headfront",
+        "RightShoulder",
+        "RightArm",
+        "RightForeArm",
+        "RightHand"
+      ],
+      "parent": null
+    }
+  ],
+  "actions": [
+    {
+      "name": "run",
+      "frame_range": [
+        0.0,
+        15.0
+      ]
+    },
+    {
+      "name": "walk",
+      "frame_range": [
+        0.0,
+        24.0
+      ]
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.9510578513145447,
+      -0.9999999403953552,
+      -1.0
+    ],
+    "max": [
+      0.9510578513145447,
+      0.9999999403953552,
+      1.6498582363128662
+    ],
+    "dimensions": [
+      1.9021157026290894,
+      1.9999998807907104,
+      2.649858236312866
+    ]
+  }
+}
