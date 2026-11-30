@@ -97,7 +97,7 @@
       lower.scale.set(.155*width,.018+o*.026,.04); lower.position.y=-.035-o*.018;
       jaw.rotation.x=-o*.16;
       const blink=Math.max(state.blink,state.t%4.7<.14?Math.sin((state.t%4.7)/.14*Math.PI):0);
-      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking?.025:0)+(listening?.012:0);}
+      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking ? .025 : 0)+(listening ? .012 : 0);}
       renderer.render(scene,camera);
     }
     function resume(){if(canRun()&&!frame)animate();}
@@ -117,7 +117,7 @@
       blink(){state.blink=1;setTimeout(()=>{if(!disposed)state.blink=0;},130);},
       destroy(){if(disposed)return;disposed=true;stop();observer.disconnect();intersection?.disconnect();document.removeEventListener("visibilitychange",onVisibility);renderer.domElement.removeEventListener("webglcontextlost",onLost);renderer.domElement.removeEventListener("webglcontextrestored",onRestored);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});renderer.dispose();renderer.domElement.remove();instances.delete(face);}
     };
-    instances.set(face,instance);face.classList.add("emma-3d-ready");resume();
+    instances.set(face,instance);face.classList.add("emma-3d-ready");renderer.render(scene,camera);resume();
   }
   function init(){document.querySelectorAll(".emma-avatar").forEach(makeEmma3D);}
   window.Emma3D={
