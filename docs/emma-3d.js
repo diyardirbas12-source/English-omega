@@ -64,6 +64,17 @@
       image.onerror = () => face.classList.add("emma-3d-fallback");
       image.src = match[1];
     }
+    // Depth-based mouth geometry follows Kokoro viseme and playback-energy callbacks.
+    const mouthGroup = new THREE.Group();
+    mouthGroup.position.set(0, -.43, .91);
+    const mouthOuter = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x321720 }));
+    mouthOuter.scale.set(.145, .025, .025);
+    mouthGroup.add(mouthOuter);
+    const mouthInner = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x9b5960 }));
+    mouthInner.scale.set(.105, .012, .012);
+    mouthInner.position.z = .012;
+    mouthGroup.add(mouthInner);
+    root.add(mouthGroup);
     const state = { name: "idle", mouth: 0, width: 1, t: 0 };
     const resize = () => {
       if (disposed) return;
@@ -83,6 +94,9 @@
       root.rotation.y += ((Math.sin(state.t * .42) * .12 + (listening ? .035 : 0)) - root.rotation.y) * .035;
       root.rotation.x += (Math.sin(state.t * .7) * .025 - root.rotation.x) * .04;
       root.position.y = Math.sin(state.t * 1.25) * .025 + (talking ? Math.sin(state.t * 8) * .012 : 0);
+      const mouthOpen = Math.max(0, Math.min(1, state.mouth));
+      mouthGroup.scale.set(Math.max(.55, state.width), .35 + mouthOpen * 2.8, 1);
+      mouthGroup.visible = mouthOpen > .025;
       renderer.render(scene, camera);
     }
     function resume() { if (shouldRun() && !frame) animate(); }
