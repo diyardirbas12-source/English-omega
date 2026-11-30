@@ -103,6 +103,7 @@
     const reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     let frame=0,disposed=false,contextLost=false,inView=true;
     function loadBaseModel(){
+      face.dataset.emmaModelStatus="loading";
       if(!T.GLTFLoader){face.dataset.emmaModelStatus="loader-missing";return;}
       const loader=new T.GLTFLoader();
       loader.load("./emma-assets/emma-base-rigged.glb",gltf=>{
@@ -189,7 +190,7 @@
     setExpression(v){instances.forEach(x=>x.setExpression(v));},
     blink(){instances.forEach(x=>x.blink());},
     destroy(){[...instances.values()].forEach(x=>x.destroy());},
-    status(){return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:[...instances.keys()].some(face=>face.dataset.emmaModelStatus==="loaded"),facialRig:"GLB morph targets when supplied; procedural fallback otherwise"};}
+    status(){const faces=[...instances.keys()];return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:faces.some(face=>face.dataset.emmaModelStatus==="loaded"),modelStatus:faces.map(face=>face.dataset.emmaModelStatus||"unknown"),morphTargetCount:faces.reduce((n,face)=>n+Number(face.dataset.emmaMorphTargets||0),0),animationClips:faces.map(face=>face.dataset.emmaAnimationClips||"").filter(Boolean),facialRig:"GLB morph targets when supplied; procedural fallback otherwise"};}
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
   window.addEventListener("load",init,{once:true});
