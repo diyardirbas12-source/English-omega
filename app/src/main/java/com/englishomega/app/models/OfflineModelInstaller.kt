@@ -129,7 +129,9 @@ class OfflineModelInstaller(context: Context) {
                     val hadPrevious = output.exists()
                     if (hadPrevious) check(output.renameTo(backup)) { "Could not preserve the previous model." }
                     if (!temp.renameTo(output)) {
-                        if (hadPrevious) backup.renameTo(output)
+                        if (hadPrevious) check(backup.renameTo(output)) {
+                            "New model installation failed and the previous model could not be restored."
+                        }
                         error("Could not finalize model file.")
                     }
                     backup.delete()
