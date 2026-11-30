@@ -23,7 +23,8 @@ data class OfflineModelSpec(
 
 /** Downloads only user-selected model URLs into app-private storage; no model is bundled. */
 class OfflineModelInstaller(context: Context) {
-    private val root = File(context.filesDir, "models").apply { mkdirs() }
+    private val appFilesDir = context.applicationContext.filesDir
+    private val root = File(appFilesDir, "models").apply { mkdirs() }
 
     suspend fun install(spec: OfflineModelSpec, onProgress: (Int) -> Unit = {}): File =
         withContext(Dispatchers.IO) {
@@ -36,7 +37,7 @@ class OfflineModelInstaller(context: Context) {
             val destination = when (spec.kind) {
                 OfflineModelKind.LLAMA_GGUF -> File(root, "llama").apply { mkdirs() }
                 OfflineModelKind.WHISPER -> File(root, "whisper").apply { mkdirs() }
-                OfflineModelKind.KOKORO_ZIP -> File(context.filesDir, "tts").apply { mkdirs() }
+                OfflineModelKind.KOKORO_ZIP -> File(appFilesDir, "tts").apply { mkdirs() }
             }
             val output = if (spec.kind == OfflineModelKind.KOKORO_ZIP)
                 File(destination, spec.fileName) else File(destination, spec.fileName)
