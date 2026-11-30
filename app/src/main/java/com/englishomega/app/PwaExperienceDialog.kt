@@ -384,6 +384,10 @@ fun PwaExperienceScreen() {
                     assetLoader.shouldInterceptRequest(request.url)
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     request.url.scheme != "https" || request.url.host != "appassets.androidplatform.net"
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    view.evaluateJavascript("window.refreshModelStatus?.()", null)
+                }
             }
             loadUrl("https://appassets.androidplatform.net/assets/english_omega_pwa/index.html")
         }
