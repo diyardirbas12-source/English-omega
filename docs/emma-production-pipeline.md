@@ -27,7 +27,9 @@ Acceptance:
 - Test mouth deformation and head/eye motion.
 - Verify GLB loads in Android WebView and PWA; measure GPU memory and frame rate on the target device.
 
-The current repository does not yet contain a GLB/glTF character asset. The existing `emma-3d.js` procedural model remains a temporary fallback. Do not label it photorealistic or reference-identical.
+The repository now contains the selected generic Grab3D rigged GLB base (12,902,608 bytes; one mesh, one skin, 26 nodes, one material, three textures, and walk/run clips). It is copied into both Android's embedded PWA assets and the GitHub Pages PWA assets. A local Three.js GLTFLoader is vendored, loaded before `emma-3d.js`, and the avatar runtime now requests `./emma-assets/emma-base-rigged.glb`; on successful load it shows the GLB and hides the procedural placeholder. If loading fails, the procedural avatar remains as a fallback.
+
+This is a generic base character, not Emma's reference-matched appearance. It has not yet been visually inspected in Blender, remodeled, or checked for facial morph targets. The runtime applies viseme weights only when compatible named morph targets exist; it does not fabricate a claim of lip motion when they are absent. Do not label this base photorealistic or reference-identical.
 
 ## 2. Phone-level alignment
 
