@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/emma-blender-inspection.yml"
       - "cloud/emma-reconstruction/inspect_and_render.py"
+      - "cloud/emma-reconstruction/build_facial_rig_candidate.py"
       - "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb"
   workflow_dispatch:
 
@@ -41,6 +42,9 @@ jobs:
           for VIEW in front rear left right head-front head-rear head-left head-right; do test -s "docs/emma-assets/emma-base-${VIEW}-preview.png"; done
           test -s docs/emma-assets/emma-blender-inspection.json
           python3 -m json.tool docs/emma-assets/emma-blender-inspection.json >/dev/null
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_facial_rig_candidate.py
+          test -s docs/emma-assets/emma-facial-rig-candidate.glb
+          python3 -m json.tool docs/emma-assets/emma-facial-rig-candidate.json >/dev/null
 
       - name: Record visual inspection outputs
         run: |
@@ -53,5 +57,5 @@ jobs:
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
-          if git diff --cached --quiet; then echo "Inspection outputs already current."; else git commit -m "Add Blender inspection report and preview for Emma base"; git push origin "HEAD:${{ github.ref_name }}"; fi
+          git add docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json docs/emma-assets/emma-facial-rig-candidate.glb docs/emma-assets/emma-facial-rig-candidate.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          if git diff --cached --quiet; then echo "Inspection outputs already current."; else git commit -m "Add Blender inspection and facial rig candidate outputs for Emma base"; git push origin "HEAD:${{ github.ref_name }}"; fi
