@@ -11,7 +11,7 @@ ENGLISH Ω has two separate clients:
 - Emma portrait asset with animated idle/listening/thinking/speaking states.
 - **llama.cpp** linked through Android NDK/CMake/JNI for local GGUF inference.
 - **whisper.cpp** linked through Android NDK/CMake/JNI for local English speech transcription.
-- sherpa-onnx + Kokoro offline English TTS, with audio-energy callbacks driving the speaking visualizer.
+- sherpa-onnx + Kokoro offline English TTS, with local English MFA forced alignment feeding phone intervals into Emma's viseme scheduler on Android.
 - Room persistence for conversation history, vocabulary, mistakes, exercise attempts and learning progress.
 - Vocabulary review scheduling with Again / Good / Easy grades.
 - CEFR A1–C2 level selection and placement assessment, plus adaptive practice planning.
@@ -29,7 +29,7 @@ Large AI model weights are **not embedded in the base APK**. Open **Settings →
 
 - The local Qwen model is deliberately small; response speed and quality depend on the phone's RAM, CPU and thermal limits.
 - Whisper model included by CI is English-only (tiny.en).
-- Kokoro speech playback is offline; the animated audio-level visualizer is not phoneme-accurate human lip synchronization.
+- Android Kokoro attempts local English MFA phone alignment against the generated waveform and schedules visemes against the AudioTrack playback head. If alignment installation or computation fails, it reports a fallback and uses estimated grapheme timing. This path still requires physical-device timing validation; the procedural Emma face is not a photorealistic GLB model.
 - Model weights are downloaded on demand from the in-app model manager and stored in app-private storage; they are not bundled in the base APK or committed to Git history.
 - Verify upstream model and runtime licenses and notices before redistribution.
 
