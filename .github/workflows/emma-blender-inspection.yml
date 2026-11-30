@@ -1,0 +1,56 @@
+name: Inspect and render Emma GLB
+
+on:
+  push:
+    branches: [emma-cloud-pipeline]
+    paths:
+      - ".github/workflows/emma-blender-inspection.yml"
+      - "cloud/emma-reconstruction/inspect_and_render.py"
+      - "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: emma-blender-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect-render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Import, inspect and render GLB
+        env:
+          EMMA_GLB: app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          blender --background --factory-startup --python cloud/emma-reconstruction/inspect_and_render.py
+          test -s docs/emma-assets/emma-base-front-preview.png
+          test -s docs/emma-assets/emma-blender-inspection.json
+          python3 -m json.tool docs/emma-assets/emma-blender-inspection.json >/dev/null
+
+      - name: Record visual inspection outputs
+        run: |
+          cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
+          # Blender GLB inspection
+
+          GitHub Actions imported the vendored GLB in Blender, enumerated mesh objects, armatures, bones, actions, materials, UV layers, vertex groups and existing shape keys, calculated bounds, and rendered a neutral front preview.
+
+          This is a technical inspection, not proof of facial similarity to Emma's reference. The report lists any existing shape keys; an empty list means facial expressions must still be authored. The preview is a base-model inspection image, not a finished Emma character.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/emma-assets/emma-base-front-preview.png docs/emma-assets/emma-blender-inspection.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          if git diff --cached --quiet; then echo "Inspection outputs already current."; else git commit -m "Add Blender inspection report and preview for Emma base"; git push origin "HEAD:${{ github.ref_name }}"; fi
