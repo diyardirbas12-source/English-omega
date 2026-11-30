@@ -37,6 +37,6 @@ The procedural Three.js head is only a temporary runtime fallback. The productio
 ## Current implementation status
 
 - `emma-3d.js` remains a procedural placeholder, not a photorealistic scan or reference-matched production model.
-- The runtime now maps `rest`, `neutral`, `open`, `wide`, `round`, `closed` and `teeth` visemes to mouth geometry presets. This improves shape control but is not phoneme alignment.
-- The current Kokoro callback still uses an estimated text-weighted viseme timeline. Accurate lip sync remains blocked on genuine phoneme timing/alignment data.
+- The procedural runtime maps `rest`, `neutral`, `open`, `wide`, `round`, `closed` and `teeth` visemes to mouth geometry presets. The Android aligner now supplies phone intervals when available, but this rig is not yet a production blendshape model.
+- Android Kokoro now attempts local English MFA forced alignment on the generated waveform and transcript, and schedules phone intervals against the playback clock. Grapheme timing remains a fallback if alignment cannot be installed or computed; physical-device timing accuracy is not yet verified.
 - The reference sheet is documented here but is not yet embedded as a model texture or converted into a GLB. Do not claim that a production character model has been delivered until the GLB exists and passes the acceptance checks above.
