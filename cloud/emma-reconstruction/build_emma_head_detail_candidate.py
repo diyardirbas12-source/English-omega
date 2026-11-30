@@ -141,7 +141,8 @@ for p in haircap.data.polygons:p.use_smooth=True
 created.append(haircap)
 hair_lock_count=0
 for i in range(44):
-    a=2*math.pi*i/44
+    # Sweep the rear and side arc only; never lay a lock across the facial plane.
+    a=-2.18+(4.36*i/43)
     side=math.sin(a); back=math.cos(a)
     x0=cx+side*W*.43
     y0=(lo.y+hi.y)*.5+back*D*.40
@@ -163,7 +164,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             t=k/5
             x=cx+side*(W*(.025+j*.055+t*.09))
             z=lo.z+H*(1.02-t*1.12)
-            y=front+D*(.04+j*.018)+D*.025*math.sin(t*math.pi*3+j)
+            y=front-D*(.035+j*.006)-D*.018*math.sin(t*math.pi*3+j)
             pts.append((x,y,z))
         created.append(curve("Emma_Front_Hair_%s_%02d"%(label,j),pts,W*.010,hairhi if j==2 else hairmat))
         hair_lock_count+=1
@@ -189,6 +190,9 @@ scene.render.image_settings.file_format="PNG"
 points=[head_mesh.matrix_world @ head_mesh.data.vertices[i].co for i in head_ids]
 mn=Vector([min(p[k] for p in points) for k in range(3)]); mx=Vector([max(p[k] for p in points) for k in range(3)])
 center=(mn+mx)*.5; size=max(mx[k]-mn[k] for k in range(3))
+# Include the long hair lengths in all four render frames rather than cropping at skull bounds.
+center.z-=H*.28
+size=max(size,H*1.65)
 for o in [o for o in scene.objects if o.type in {"LIGHT","CAMERA"}]:
     bpy.data.objects.remove(o,do_unlink=True)
 for loc,power in [(center+Vector((-2,-3,2)),1000),(center+Vector((2,-2,1)),600),(center+Vector((0,2,1)),450)]:
@@ -242,7 +246,9 @@ report={
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "Procedural long wavy chestnut hair cap and 54 strand curves are included; exact strand grooming and scalp intersection still require visual QA.",
+ "Procedural rear/top hair shell and 54 wavy chestnut curves are included; the original base-mesh hair remains underneath and has not been removed, so silhouette match is not yet approved.",
+ "Original base-mesh hair has not been removed; candidate must not be approved as Emma until that geometry is replaced and the four-view silhouette is visually matched.",
+ "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
 }
 with open(os.path.join(OUT,"emma-head-detail-report.json"),"w") as f: json.dump(report,f,indent=2)
