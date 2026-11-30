@@ -48,7 +48,7 @@ assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the loc
 assert.ok(emma3d.includes('loader.load("./emma-assets/emma-head-detail-candidate.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma displays the integrated head-detail GLB candidate even when imported viseme morphs are unavailable');
 assert.ok(emma3d.includes('headBone') && emma3d.includes('const scale=4.4/size.y'), 'Emma GLB is framed around the head and upper body rather than the full-body A-pose');
 assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDictionary'), 'Emma sends viseme weights to matching GLB morph targets when present');
-assert.ok(emma3d.includes('loaded-static-no-visemes') && emma3d.includes('phoneme morphs are not available'), 'Emma reports static head-detail mode honestly when facial viseme morphs are unavailable');
+assert.ok(emma3d.includes('loaded-static-no-visemes') && emma3d.includes('phoneme-driven lip sync is not active'), 'Emma reports static head-detail mode honestly when facial viseme morphs are unavailable');
 assert.ok(emma3d.includes('morphTargetCount') && emma3d.includes('animationClips') && emma3d.includes('modelStatus'), 'Emma exposes model, morph-target and animation diagnostics');
 assert.ok(emma3d.includes('load-failed') && emma3d.includes('keeping procedural fallback'), 'Emma retains the procedural fallback if GLB loading fails');
 assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
