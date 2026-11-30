@@ -84,7 +84,7 @@
     const visemePresets={rest:[0,1],neutral:[0,1],open:[.62,.96],wide:[.12,1.32],round:[.42,.72],closed:[0,.82],teeth:[.2,1.02]};
     let modelLoaded=false,modelMixer=null,modelMorphTargets=[];
     const modelClock=new T.Clock();
-    const morphAliases={open:["jawopen","mouthopen","visemeaa","aa"],wide:["mouthwide","mouthsmile","visemei","viseme"],round:["mouthfunnel","mouthpucker","visemeo","viseme"],closed:["mouthclose","visemepp","pp"],teeth:["visemeff","visemeth","mouthteeth"]};
+    const morphAliases={open:["jawopen","mouthopen","visemeaa","aa"],wide:["mouthwide","mouthsmile","visemei"],round:["mouthfunnel","mouthpucker","visemeo"],closed:["mouthclose","visemepp","pp"],teeth:["visemeff","visemeth","mouthteeth"]};
     function applyModelViseme(shape){
       if(!modelLoaded)return;
       const aliases=morphAliases[shape]||[];
