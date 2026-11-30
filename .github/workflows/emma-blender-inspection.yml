@@ -7,6 +7,7 @@ on:
       - ".github/workflows/emma-blender-inspection.yml"
       - "cloud/emma-reconstruction/inspect_and_render.py"
       - "cloud/emma-reconstruction/build_facial_rig_candidate.py"
+      - "cloud/emma-reconstruction/build_emma_head_detail_candidate.py"
       - "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb"
   workflow_dispatch:
 
@@ -78,6 +79,27 @@ jobs:
           print("Emma proportion sculpt candidate checks passed")
           PY
 
+      - name: Build permanent Emma head sculpt and facial features
+        env:
+          EMMA_GLB: app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          python3 -m py_compile cloud/emma-reconstruction/build_emma_head_detail_candidate.py
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_emma_head_detail_candidate.py
+          test -s docs/emma-assets/emma-head-detail-candidate.glb
+          python3 -m json.tool docs/emma-assets/emma-head-detail-report.json >/dev/null
+          for VIEW in front three-quarter profile rear; do test -s "docs/emma-assets/emma-head-detail-${VIEW}.png"; done
+          python3 - <<'PY'
+          import json
+          d=json.load(open("docs/emma-assets/emma-head-detail-report.json",encoding="utf-8"))
+          assert d["head_vertices_permanently_sculpted"] > 100
+          assert d["facial_detail_objects"] >= 15
+          assert len(d["four_view_renders"]) == 4
+          print("Permanent head sculpt and facial geometry checks passed")
+          PY
+
       - name: Record visual inspection outputs
         run: |
           cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
@@ -89,5 +111,5 @@ jobs:
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json docs/emma-assets/emma-facial-rig-candidate.glb docs/emma-assets/emma-facial-rig-candidate.json docs/emma-assets/emma-facial-neutral-preview.png docs/emma-assets/emma-facial-jaw-open-preview.png docs/emma-assets/emma-facial-blink-preview.png docs/emma-assets/emma-facial-view-*.png docs/emma-assets/emma-sculpt-candidate.glb docs/emma-assets/emma-sculpt-candidate.json docs/emma-assets/emma-sculpt-candidate-*.png cloud/emma-reconstruction/emma-reference-landmarks.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          git add docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json docs/emma-assets/emma-facial-rig-candidate.glb docs/emma-assets/emma-facial-rig-candidate.json docs/emma-assets/emma-facial-neutral-preview.png docs/emma-assets/emma-facial-jaw-open-preview.png docs/emma-assets/emma-facial-blink-preview.png docs/emma-assets/emma-facial-view-*.png docs/emma-assets/emma-sculpt-candidate.glb docs/emma-assets/emma-sculpt-candidate.json docs/emma-assets/emma-sculpt-candidate-*.png docs/emma-assets/emma-head-detail-candidate.glb docs/emma-assets/emma-head-detail-report.json docs/emma-assets/emma-head-detail-*.png cloud/emma-reconstruction/emma-reference-landmarks.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
           if git diff --cached --quiet; then echo "Inspection outputs already current."; else git commit -m "Add Blender inspection and facial rig candidate outputs for Emma base"; git push origin "HEAD:${{ github.ref_name }}"; fi
