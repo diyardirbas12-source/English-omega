@@ -158,7 +158,7 @@ class SherpaKokoroSpeaker(context: Context) {
             'o', 'u', 'w' -> "round"
             'm', 'b', 'p' -> "closed"
             'f', 'v' -> "teeth"
-            ',', '.', '!', '?', ';', ':', '\\n' -> "rest"
+            ',', '.', '!', '?', ';', ':', '\n' -> "rest"
             else -> "neutral"
         }
     }
