@@ -30,7 +30,7 @@ data class AlignedPhone(
     }
 }
 
-/** Maps English ARPABET phones to the facial viseme groups supported by Emma's rig. */
+/** Maps English MFA IPA-like phone labels (and ARPABET aliases) to Emma's viseme groups. */
 object EnglishPhoneVisemeMapper {
     /**
      * English MFA's phone tier is IPA-like (for example: a, ʋ, ɒ, ɹ, cʰ).
