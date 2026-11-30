@@ -59,15 +59,15 @@ jobs:
           for ABI in arm64-v8a x86_64; do
             APK_LIB="/tmp/english-omega-apk/lib/$ABI/libenglishomega_native.so"
             BUILD_LIB="$(find app/build/intermediates/cxx app/.cxx -type f -path "*/$ABI/libenglishomega_native.so" -print -quit 2>/dev/null || true)"
+            test -s "$APK_LIB" || { echo "Missing packaged native library for $ABI"; exit 1; }
             LLVM_READELF="$ANDROID_SDK_ROOT/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
             test -x "$LLVM_READELF"
-            NEEDED="$("$LLVM_READELF" -d "$APK_LIB" | sed -n 's/.*Shared library: \\[(.*)\\].*/\\1/p')"
+            NEEDED="$("$LLVM_READELF" -d "$APK_LIB" | sed -E -n 's/.*Shared library: \\[(.*)\\].*/\\1/p')"
             if grep -Eq 'lib(llama|whisper|ggml)' <<< "$NEEDED"; then
               echo "Native APK has an unexpected dynamic llama/whisper/GGML dependency:"
               echo "$NEEDED"
               exit 1
             fi
-            test -s "$APK_LIB" || { echo "Missing packaged native library for $ABI"; exit 1; }
             test -n "$BUILD_LIB" && test -s "$BUILD_LIB" || { echo "Missing unstripped native build for $ABI under Gradle CMake intermediates"; find app -type f -name "libenglishomega_native.so" -print; exit 1; }
             SYMBOLS="$("$LLVM_NM" --defined-only "$BUILD_LIB")"
             grep -Fq "Java_com_englishomega_app_nativeai_NativeEngines_llamaLoadModel" <<< "$SYMBOLS" || { echo "Missing llama JNI entry point for $ABI"; exit 1; }
