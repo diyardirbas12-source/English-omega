@@ -345,8 +345,15 @@ roundtrip={
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
 }
+acceptance={
+ "legacy_hair_removal":{"passed":hair_removed_vertex_count>0,"removed_vertices":hair_removed_vertex_count,"four_view_visual_confirmation":False},
+ "facial_surface_integration":{"passed":False,"reason":"Eye lids, nose and lips are still separate feature objects; no watertight union or robust intersection/gap test has been completed."},
+ "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
+ "production_approved":False
+}
 report={
- "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
+ "acceptance":acceptance,
+ "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
  "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"components":hair_remove_components,"method":"disconnected unweighted upper-head islands only; ambiguous or head-weighted geometry retained"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
