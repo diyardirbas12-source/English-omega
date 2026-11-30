@@ -36,7 +36,7 @@ const androidManifest = read(resolve(root, 'app/src/main/AndroidManifest.xml'));
 const nativeCpp = read(resolve(root, 'app/src/main/cpp/native_bridge.cpp'));
 const nativeCmake = read(resolve(root, 'app/src/main/cpp/CMakeLists.txt'));
 assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Local Three.js runtime is present');
-assert.ok(gltfLoader.includes('THREE.GLTFLoader = GLTFLoader') && gltfLoader.includes('texture.colorSpace = THREE.SRGBColorSpace'), 'Offline GLTFLoader is present and patched for the local Three.js color-space API');
+assert.ok(gltfLoader.includes('THREE.GLTFLoader = GLTFLoader') && gltfLoader.includes('material.map.colorSpace = THREE.SRGBColorSpace'), 'Offline GLTFLoader is present and patched for the local Three.js color-space API');
 assert.ok(html.indexOf('./vendor/gltf-loader.js') < html.indexOf('./emma-3d.js'), 'GLTFLoader is loaded before Emma avatar initialization');
 assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the local GLTFLoader');
 assert.ok(emma3d.includes('loader.load("./emma-assets/emma-base-rigged.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma avatar loads the imported GLB and hides the procedural placeholder on success');
@@ -44,6 +44,7 @@ assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDic
 assert.ok(emma3d.includes('load-failed') && emma3d.includes('keeping procedural fallback'), 'Emma retains the procedural fallback if GLB loading fails');
 assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
+new Script(gltfLoader, { filename: 'docs/vendor/gltf-loader.js' });
 assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
 assert.ok(html.includes('id="nativeModels"') && html.includes('installRecommendedModel') && html.includes('onModelProgress') && html.includes('onModelResult'), 'Android PWA exposes model download, progress and result handling');
