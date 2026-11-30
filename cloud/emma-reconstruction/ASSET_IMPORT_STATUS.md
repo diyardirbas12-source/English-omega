@@ -6,9 +6,9 @@ The selected Grab3D rigged GLB base has been downloaded by GitHub Actions and st
 
 - A local Three.js GLTFLoader is vendored in both PWA trees.
 - The loader is included before `emma-3d.js` and cached by the service worker.
-- `emma-3d.js` now loads `./emma-assets/emma-base-rigged.glb`, normalizes its height for the avatar viewport, and displays the GLB after successful load.
-- The procedural avatar remains visible only as a fallback if the GLB loader or asset fails.
-- If the imported GLB exposes compatible named facial morph targets, viseme groups are mapped to them. The presence and names of those morph targets are not yet confirmed.
+- `emma-3d.js` loads `./emma-assets/emma-base-rigged.glb` and checks its morph-target names before selecting it for display.
+- The current inspected GLB has zero shape keys, so it is intentionally **not displayed as the live talking avatar**; the animated procedural face remains visible instead.
+- Imported-model viseme mappings are conditional and will only be used after a complete open/closed/round-or-wide facial morph set is found. The present GLB does not satisfy this requirement.
 - Runtime diagnostics expose model load status, morph-target count, and animation clip names.
 
 ## Confirmed Blender inspection
@@ -20,7 +20,7 @@ The selected Grab3D rigged GLB base has been downloaded by GitHub Actions and st
 - A second unweighted mesh named `Icosphere` (42 vertices, 80 polygons) is present and requires visual/structural inspection before deciding whether to remove it.
 - Visual inspection confirms a tied-back bun hairstyle, athletic top and shorts, and a generic neutral face. The generic base has not been sculpted to match Emma's four-view reference; its hairstyle and clothing are not the approved Emma design.
 - Facial shape keys are confirmed absent; facial expressions and actual GLB lip deformation are not implemented in the imported asset.
-- The PWA smoke test passed on commit `dc20900f`; this verifies static/runtime wiring assertions only, not a live browser or Android WebView rendering session.
+- The PWA smoke test passed on commit `dc20900f`; it checks that a GLB without a usable facial rig cannot replace the animated procedural face. This verifies test assertions only, not a live browser or Android WebView rendering session.
 - The Android WebView has not yet been tested with the loaded GLB on the target Infinix device.
 - A successful Android CI build and on-device frame-rate/memory measurement are still pending.
 
