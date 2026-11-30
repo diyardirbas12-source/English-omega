@@ -2,11 +2,12 @@
   "status": "permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
   "source": "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb",
   "candidate": "docs/emma-assets/emma-head-detail-candidate.glb",
-  "candidate_bytes": 13680776,
+  "candidate_bytes": 15625856,
   "head_vertices_permanently_sculpted": 15005,
   "max_vertex_delta": 0.9583971744320254,
-  "facial_detail_objects": 18,
-  "head_bone_parented_objects": 18,
+  "facial_detail_objects": 73,
+  "head_bone_parented_objects": 73,
+  "hair_lock_count": 54,
   "features": [
     "eye socket refinement",
     "separate eyeballs and irises",
@@ -25,10 +26,12 @@
   ],
   "glb_roundtrip_validation": {
     "passed": true,
-    "required_feature_objects": 12,
-    "mesh_feature_objects": 12,
+    "required_feature_objects": 13,
+    "hair_lock_count": 54,
+    "mesh_feature_objects": 13,
     "missing_objects": [],
     "reimported_mesh_vertex_counts": {
+      "Emma_Hair_ScalpCap": 1413,
       "Emma_Eyeball_L": 1023,
       "Emma_Eyeball_R": 1023,
       "Emma_Iris_L": 691,
@@ -45,7 +48,9 @@
   },
   "limitations": [
     "Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
-    "The base mesh hair is not yet replaced with a custom long wavy hairstyle.",
+    "Procedural rear/top hair shell and 54 wavy chestnut curves are included; the original base-mesh hair remains underneath and has not been removed, so silhouette match is not yet approved.",
+    "Original base-mesh hair has not been removed; candidate must not be approved as Emma until that geometry is replaced and the four-view silhouette is visually matched.",
+    "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
     "Visual review is required; do not promote to production without checking intersections, shading and likeness."
   ]
 }
