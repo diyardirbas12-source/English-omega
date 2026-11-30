@@ -65,7 +65,7 @@
       ellipsoid(new T.MeshBasicMaterial({color:0xffffff}),[side*-.026,.025,.096],[.016,.018,.008],eye);
       const lid=ellipsoid(skin,[0,.105,.055],[.218,.09,.08],eye);
       const brow=ellipsoid(hair,[0,.205,.015],[.22,.045,.055],eye); brow.rotation.z=side*.08;
-      eyes.push({eye,lid,brow});
+      eyes.push({eye,lid,brow,side});
     }
     // Nose bridge, tip and nostril wings.
     const nose=ellipsoid(skin,[0,-.015,.64],[.105,.27,.12]); nose.rotation.x=-.08;
@@ -80,7 +80,7 @@
     ellipsoid(skin,[0,-.15,0],[.32,.19,.045],jaw);
     const state={name:"idle",mouth:0,width:1,viseme:"rest",t:0,blink:0,expression:"neutral"};
     const resize=()=>{if(disposed)return;const W=Math.max(160,face.clientWidth||220),H=Math.max(190,face.clientHeight||250);camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H,false);};
-    const observer=new ResizeObserver(resize); observer.observe(face);
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null; observer?.observe(face); window.addEventListener("resize",resize,{passive:true});
     const reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     let frame=0,disposed=false,contextLost=false,inView=true;
     function canRun(){return !disposed&&!contextLost&&!document.hidden&&inView&&!reduced;}
@@ -97,7 +97,7 @@
       lower.scale.set(.155*width,.018+o*.026,.04); lower.position.y=-.035-o*.018;
       jaw.rotation.x=-o*.16;
       const blink=Math.max(state.blink,state.t%4.7<.14?Math.sin((state.t%4.7)/.14*Math.PI):0);
-      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking ? .025 : 0)+(listening ? .012 : 0);e.brow.rotation.z=(e.brow.position.x<0?-.08:.08)+(thinking?(e.brow.position.x<0?.08:-.08):0);}
+      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking ? .025 : 0)+(listening ? .012 : 0);e.brow.rotation.z=(e.side<0?-.08:.08)+(thinking?(e.side<0?.08:-.08):0);}
       renderer.render(scene,camera);
     }
     function resume(){if(canRun()&&!frame)animate();}
@@ -115,7 +115,7 @@
       setViseme(v){state.viseme=v;},
       setExpression(v){state.expression=v;},
       blink(){state.blink=1;setTimeout(()=>{if(!disposed)state.blink=0;},130);},
-      destroy(){if(disposed)return;disposed=true;stop();observer.disconnect();intersection?.disconnect();document.removeEventListener("visibilitychange",onVisibility);renderer.domElement.removeEventListener("webglcontextlost",onLost);renderer.domElement.removeEventListener("webglcontextrestored",onRestored);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});renderer.dispose();renderer.domElement.remove();instances.delete(face);}
+      destroy(){if(disposed)return;disposed=true;stop();observer?.disconnect();window.removeEventListener("resize",resize);intersection?.disconnect();document.removeEventListener("visibilitychange",onVisibility);renderer.domElement.removeEventListener("webglcontextlost",onLost);renderer.domElement.removeEventListener("webglcontextrestored",onRestored);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});renderer.dispose();renderer.domElement.remove();instances.delete(face);}
     };
     instances.set(face,instance);face.classList.add("emma-3d-ready");renderer.render(scene,camera);resume();
   }
