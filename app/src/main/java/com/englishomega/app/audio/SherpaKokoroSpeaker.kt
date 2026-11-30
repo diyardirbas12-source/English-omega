@@ -32,38 +32,30 @@ data class AlignedPhone(
 
 /** Maps English ARPABET phones to the facial viseme groups supported by Emma's rig. */
 object EnglishPhoneVisemeMapper {
-    /** MFA English models emit IPA phone labels, not ARPABET. */
+    /**
+     * English MFA's phone tier is IPA-like (for example: a, ʋ, ɒ, ɹ, cʰ).
+     * ARPABET aliases are accepted as a defensive fallback for alternate lexicons.
+     */
     fun map(phone: String): String {
-        // English MFA dictionaries use ARPABET labels (AA, AE, DH, ...).
-        // Keep IPA aliases too, so the mapper tolerates either model phone table.
         val p = phone.trim().lowercase()
             .replace(Regex("[0-9ːˑ]"), "")
             .replace(Regex("_[bies]$"), "")
         if (p.isEmpty() || p in setOf("sil", "sp", "spn", "<eps>", "silence")) return "rest"
         return when (p) {
-            // Bilabial closures are the clearest visible closed-lip phones.
+            // Bilabial closures.
             "m", "b", "p", "ɱ" -> "closed"
-            // Labiodental and dental fricatives require the lower lip/teeth or tongue/teeth cue.
-            "f", "v", "θ", "ð", "th", "dh" -> "teeth"
-            // Rounded vowels and labiovelar approximants.
-            "ao", "ow", "oy", "uh", "uw", "w", "u", "ʊ", "o", "ɔ", "ɒ", "ʊə" -> "round"
-            // Open/back vowels and diphthongs beginning with an open vowel.
-            "aa", "ae", "ah", "ao", "aw", "ay", "ɑ", "ʌ", "ə", "ɐ", "a", "æ" -> "open"
-            // Front vowels, affricates and sibilants use a spread/narrow visible mouth.
-            "eh", "er", "ey", "ih", "iy", "ch", "jh", "sh", "zh", "s", "z",
-            "ʃ", "ʒ", "tʃ", "dʒ", "i", "ɪ", "e", "ɛ", "j" -> "wide"
-            // Nasals/alveolars are not all closed-lip: only bilabials are.
-            "ng", "n", "ŋ", "l", "r", "ɹ" -> "neutral"
-            else -> when {
-                p.startsWith("w") || p.startsWith("u") || p.startsWith("ʊ") ||
-                    p.startsWith("o") || p.startsWith("ɔ") -> "round"
-                p.startsWith("a") || p.startsWith("ɑ") || p.startsWith("ʌ") ||
-                    p.startsWith("ə") || p.startsWith("æ") -> "open"
-                p.startsWith("i") || p.startsWith("ɪ") || p.startsWith("e") ||
-                    p.startsWith("ɛ") || p.startsWith("j") || p.startsWith("s") ||
-                    p.startsWith("z") || p.startsWith("ʃ") || p.startsWith("ʒ") -> "wide"
-                else -> "neutral"
-            }
+            // Labiodental/dental articulation.
+            "f", "v", "ʋ", "θ", "ð", "th", "dh" -> "teeth"
+            // Rounded vowels and diphthongs.
+            "ao", "ow", "oy", "uh", "uw", "w", "u", "ʊ", "o", "ɔ", "ɒ", "ʊə", "əw" -> "round"
+            // Open vowels.
+            "aa", "ae", "ah", "aw", "ay", "ɑ", "ʌ", "ə", "ɐ", "a", "æ" -> "open"
+            // Spread vowels, approximants and sibilants.
+            "eh", "er", "ey", "ih", "iy", "ch", "jh", "sh", "zh",
+            "s", "z", "ʃ", "ʒ", "tʃ", "dʒ", "i", "ɪ", "e", "ɛ", "j", "l", "r", "ɹ" -> "wide"
+            // Nasals and stop consonants other than bilabials do not imply closed lips.
+            "ng", "n", "ŋ", "k", "g", "t", "d", "ʈ", "cʰ", "h", "x" -> "neutral"
+            else -> "neutral"
         }
     }
 }
