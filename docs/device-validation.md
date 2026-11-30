@@ -11,8 +11,18 @@ Run this checklist on the target Android phone after installing the APK produced
 - [ ] Rotate the device / resize the WebView; the face remains centered and proportionate.
 - [ ] Check GPU load, heat and battery drain over a 10-minute conversation.
 
+## In-app model manager
+- [ ] Install the lightweight APK and confirm that Qwen, Whisper and Kokoro weights are not embedded in it.
+- [ ] Open Settings → Local models and verify that each engine reports its installed/ready state accurately.
+- [ ] Download Qwen and confirm SHA-256 verification succeeds; start a chat and confirm Qwen loads on first use.
+- [ ] Download Whisper and confirm SHA-256 verification succeeds; start transcription and confirm Whisper loads on first use.
+- [ ] Download Kokoro and confirm the archive extracts the model, tokens, voices, lexicon and eSpeak data into the runtime directory.
+- [ ] Interrupt a download and confirm the partial file is discarded without damaging a previously installed model.
+- [ ] Re-download an installed model and confirm a failed replacement restores the previous working model.
+- [ ] After installing the required models, enable airplane mode and verify that all installed engines still work.
+
 ## Offline conversation (Qwen)
-- [ ] Complete first-run model installation and confirm the model-ready state.
+- [ ] Send the first chat message and confirm Qwen loads on demand without loading Whisper or Kokoro at app startup.
 - [ ] Enable airplane mode; send an A2-level English question and receive a coherent answer.
 - [ ] Send a follow-up that depends on the previous answer; confirm context is retained.
 - [ ] Close/reopen the app; confirm conversation history persists.
