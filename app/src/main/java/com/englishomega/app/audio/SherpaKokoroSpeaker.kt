@@ -149,22 +149,29 @@ class SherpaKokoroSpeaker(context: Context) {
                 activeTrack = track
                 track.play()
                 var offset = 0
+                var lastMeterFrame = 0
                 while (offset < audio.samples.size && !stopRequested) {
-                    val requested = minOf(2048, audio.samples.size - offset)
+                    // 20 ms write slices keep viseme scheduling responsive.
+                    val requested = minOf(480, audio.samples.size - offset)
                     val written = track.write(
                         audio.samples, offset, requested, AudioTrack.WRITE_BLOCKING
                     )
                     if (stopRequested && written < 0) break
                     check(written > 0) { "AudioTrack failed while writing Kokoro audio: $written" }
-                    var energy = 0.0
-                    for (index in offset until offset + written) {
-                        val sample = audio.samples[index].toDouble()
-                        energy += sample * sample
-                    }
-                    val rms = sqrt(energy / written).toFloat()
-                    onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
-                    // Drive visemes from the audio playback clock, never from write position.
+                    // Drive both the viseme and the meter from samples that have actually
+                    // reached the playback head, not from audio merely queued to AudioTrack.
                     val played = track.playbackHeadPosition.coerceAtLeast(0)
+                        .coerceAtMost(audio.samples.size)
+                    if (played > lastMeterFrame) {
+                        var energy = 0.0
+                        for (index in lastMeterFrame until played) {
+                            val sample = audio.samples[index].toDouble()
+                            energy += sample * sample
+                        }
+                        val rms = sqrt(energy / (played - lastMeterFrame)).toFloat()
+                        onAudioLevel?.invoke((rms * 3.5f).coerceIn(0f, 1f))
+                        lastMeterFrame = played
+                    }
                     val playbackSeconds = played.toFloat() / audio.sampleRate
                     val aligned = sortedPhones.lastOrNull {
                         playbackSeconds >= it.startSeconds && playbackSeconds < it.endSeconds
