@@ -123,7 +123,21 @@ ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
 # Custom long chestnut hairstyle: fitted scalp shell plus layered wavy locks.
-haircap=uv("Emma_Hair_ScalpCap",(cx,(lo.y+hi.y)*.5+D*.09,lo.z+H*.72),(W*.565,D*.57,H*.62),hairmat,64,40)
+# Build a rear/top half-shell only: the front hemisphere is deleted so it cannot
+# cover the face or eyes. Negative local Y is the facial/front direction.
+bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=40,radius=1,location=(cx,(lo.y+hi.y)*.5+D*.10,lo.z+H*.72))
+haircap=bpy.context.object
+haircap.name="Emma_Hair_ScalpCap"
+haircap.scale=(W*.565,D*.57,H*.62)
+haircap.data.materials.append(hairmat)
+bpy.ops.object.mode_set(mode="EDIT")
+import bmesh
+bm=bmesh.from_edit_mesh(haircap.data)
+bm.faces.ensure_lookup_table()
+bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.calc_center_median().y < -0.02],context="FACES")
+bmesh.update_edit_mesh(haircap.data)
+bpy.ops.object.mode_set(mode="OBJECT")
+for p in haircap.data.polygons:p.use_smooth=True
 created.append(haircap)
 hair_lock_count=0
 for i in range(44):
