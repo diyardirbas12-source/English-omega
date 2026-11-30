@@ -54,6 +54,8 @@ if min(W,H,D)<=1e-5: raise RuntimeError("Degenerate head bounds")
 # mutates the licensed fallback asset. We refuse ambiguous or skin-weighted islands.
 bm_hair=bmesh.new()
 bm_hair.from_mesh(head_mesh.data)
+bm_hair.verts.ensure_lookup_table()
+bm_hair.verts.index_update()
 remaining_h=set(bm_hair.verts)
 hair_remove_verts=[]
 hair_remove_components=[]
