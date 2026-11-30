@@ -50,6 +50,7 @@ private class NativeLearningBridge(
     private val writeMutex = Mutex()
     private val speechMutex = Mutex()
     private val modelMutex = Mutex()
+    private val engineLoadMutex = Mutex()
     private val modelInstaller = OfflineModelInstaller(context.applicationContext)
     @Volatile private var webView: WebView? = null
 
@@ -103,7 +104,7 @@ private class NativeLearningBridge(
                         OfflineModelKind.WHISPER -> ModelCatalog.whisper
                         OfflineModelKind.KOKORO_ZIP -> ModelCatalog.kokoro
                     }
-                    val installed = modelInstaller.install(spec) { percent ->
+                    modelInstaller.install(spec) { percent ->
                         callback("onModelProgress", requestId,
                             JSONObject().put("kind", kind.name).put("progress", percent).toString())
                     }
@@ -120,27 +121,30 @@ private class NativeLearningBridge(
         }
     }
 
-    private suspend fun ensureLlamaReady() {
-        if (engines.isLlamaLoaded) return
-        val model = File(context.filesDir, "models/llama").listFiles()
-            ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
-        check(model != null) { "نزّل نموذج Qwen من الإعدادات أولاً." }
-        engines.loadLlama(model).getOrThrow()
+    private suspend fun ensureLlamaReady() = engineLoadMutex.withLock {
+        if (!engines.isLlamaLoaded) {
+            val model = File(context.filesDir, "models/llama").listFiles()
+                ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
+            check(model != null) { "نزّل نموذج Qwen من الإعدادات أولاً." }
+            engines.loadLlama(model).getOrThrow()
+        }
     }
 
-    private suspend fun ensureWhisperReady() {
-        if (engines.isWhisperLoaded) return
-        val model = File(context.filesDir, "models/whisper").listFiles()
-            ?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
-        check(model != null) { "نزّل نموذج Whisper من الإعدادات أولاً." }
-        engines.loadWhisper(model).getOrThrow()
+    private suspend fun ensureWhisperReady() = engineLoadMutex.withLock {
+        if (!engines.isWhisperLoaded) {
+            val model = File(context.filesDir, "models/whisper").listFiles()
+                ?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
+            check(model != null) { "نزّل نموذج Whisper من الإعدادات أولاً." }
+            engines.loadWhisper(model).getOrThrow()
+        }
     }
 
-    private suspend fun ensureKokoroReady() {
-        if (speaker.isInitialized()) return
-        check(speaker.isModelInstalled()) { "نزّل نموذج Kokoro من الإعدادات أولاً." }
-        check(withContext(Dispatchers.IO) { speaker.initialize() }) {
-            "تعذر تهيئة نموذج Kokoro المحلي."
+    private suspend fun ensureKokoroReady() = engineLoadMutex.withLock {
+        if (!speaker.isInitialized()) {
+            check(speaker.isModelInstalled()) { "نزّل نموذج Kokoro من الإعدادات أولاً." }
+            check(withContext(Dispatchers.IO) { speaker.initialize() }) {
+                "تعذر تهيئة نموذج Kokoro المحلي."
+            }
         }
     }
 
