@@ -63,26 +63,41 @@ scene.render.resolution_percentage = 80
 scene.render.image_settings.file_format = "PNG"
 scene.render.film_transparent = False
 scene.world.color = (0.055, 0.065, 0.085)
-bpy.ops.object.camera_add(location=(center.x+0.15, center.y+0.2, maxs[2] + max(report["bounds"]["dimensions"])*2.5))
-camera = bpy.context.object
-direction = center - camera.location
-camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-camera.data.type = "ORTHO"
-camera.data.ortho_scale = max(report["bounds"]["dimensions"])*1.28
-scene.camera = camera
-bpy.ops.object.light_add(type="AREA", location=(center.x-3, center.y+4, maxs[2]+3))
+distance = max(report["bounds"]["dimensions"]) * 2.5
+ortho_scale = max(report["bounds"]["dimensions"]) * 1.28
+bpy.ops.object.light_add(type="AREA", location=(center.x-3, center.y-4, maxs[2]+3))
 key = bpy.context.object
 key.data.energy = 1800
 key.data.shape = "DISK"
 key.data.size = 5
 key.rotation_euler = (Vector(center)-key.location).to_track_quat("-Z","Y").to_euler()
-bpy.ops.object.light_add(type="AREA", location=(center.x+3, center.y-2, center.z+1))
+bpy.ops.object.light_add(type="AREA", location=(center.x+3, center.y+2, center.z+1))
 fill = bpy.context.object
 fill.data.energy = 900
 fill.data.size = 4
 fill.rotation_euler = (Vector(center)-fill.location).to_track_quat("-Z","Y").to_euler()
-scene.render.filepath = os.path.join(out_dir, "emma-base-front-preview.png")
-bpy.ops.render.render(write_still=True)
+
+# Blender's front view looks from -Y; Z is the vertical axis.
+# Render four orthographic directions so the face and silhouette can be checked.
+preview_views = {
+    "front": (0.0, -1.0, 0.08),
+    "rear": (0.0, 1.0, 0.08),
+    "left": (-1.0, 0.0, 0.08),
+    "right": (1.0, 0.0, 0.08),
+}
+report["preview_views"] = list(preview_views.keys())
+for view_name, direction_vector in preview_views.items():
+    offset = Vector(direction_vector) * distance
+    bpy.ops.object.camera_add(location=center + offset)
+    camera = bpy.context.object
+    direction = center - camera.location
+    camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = ortho_scale
+    scene.camera = camera
+    scene.render.filepath = os.path.join(out_dir, f"emma-base-{view_name}-preview.png")
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(camera, do_unlink=True)
 
 with open(os.path.join(out_dir, "emma-blender-inspection.json"), "w", encoding="utf-8") as f:
     json.dump(report, f, indent=2)
