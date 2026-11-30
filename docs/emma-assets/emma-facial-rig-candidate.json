@@ -61,6 +61,14 @@
     "browDownLeft",
     "browDownRight"
   ],
+  "exported_shape_key_count": 42,
+  "export_validation": "passed",
+  "missing_exported_shape_keys": [],
+  "preview_files": [
+    "emma-facial-neutral-preview.png",
+    "emma-facial-jaw-open-preview.png",
+    "emma-facial-blink-preview.png"
+  ],
   "limitations": [
     "Deformations are procedural test controls on the generic base topology.",
     "They are not a sculpted Emma likeness and are not approved for production display.",
