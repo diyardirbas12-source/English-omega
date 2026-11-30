@@ -135,12 +135,17 @@
           }
         });
         if(gltf.animations?.length)modelMixer=new T.AnimationMixer(model);
+        const supportedShapes=Object.keys(morphAliases).filter(shape=>modelMorphTargets.some(item=>(morphAliases[shape]||[]).some(alias=>item.names[alias]!==undefined)));
+        const hasUsableFacialRig=supportedShapes.includes("open")&&supportedShapes.includes("closed")&&(supportedShapes.includes("round")||supportedShapes.includes("wide"));
         modelLoaded=true;
-        modelRoot.visible=true;
-        root.visible=false;
-        face.dataset.emmaModelStatus="loaded";
+        modelRoot.visible=hasUsableFacialRig;
+        // Never replace the animated procedural face with a static GLB that has no usable viseme shapes.
+        root.visible=!hasUsableFacialRig;
+        face.dataset.emmaModelStatus=hasUsableFacialRig?"loaded":"loaded-no-facial-morphs";
+        face.dataset.emmaModelReason=hasUsableFacialRig?"":"Imported GLB has no complete open/closed/round-or-wide viseme set; retaining animated procedural face.";
         face.dataset.emmaAnimationClips=gltf.animations.map(clip=>clip.name).join(",");
         face.dataset.emmaMorphTargets=String(modelMorphTargets.reduce((n,item)=>n+Object.keys(item.names).length,0));
+        face.dataset.emmaSupportedVisemes=supportedShapes.join(",");
         applyModelViseme(state.viseme);
         renderer.render(scene,camera);
       },undefined,error=>{
@@ -199,7 +204,7 @@
     setExpression(v){instances.forEach(x=>x.setExpression(v));},
     blink(){instances.forEach(x=>x.blink());},
     destroy(){[...instances.values()].forEach(x=>x.destroy());},
-    status(){const faces=[...instances.keys()];return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:faces.some(face=>face.dataset.emmaModelStatus==="loaded"),modelStatus:faces.map(face=>face.dataset.emmaModelStatus||"unknown"),morphTargetCount:faces.reduce((n,face)=>n+Number(face.dataset.emmaMorphTargets||0),0),animationClips:faces.map(face=>face.dataset.emmaAnimationClips||"").filter(Boolean),facialRig:"GLB morph targets when supplied; procedural fallback otherwise"};}
+    status(){const faces=[...instances.keys()];return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:faces.some(face=>["loaded","loaded-no-facial-morphs"].includes(face.dataset.emmaModelStatus)),modelVisible:faces.some(face=>face.dataset.emmaModelStatus==="loaded"),modelStatus:faces.map(face=>face.dataset.emmaModelStatus||"unknown"),morphTargetCount:faces.reduce((n,face)=>n+Number(face.dataset.emmaMorphTargets||0),0),animationClips:faces.map(face=>face.dataset.emmaAnimationClips||"").filter(Boolean),facialRig:faces.map(face=>face.dataset.emmaModelStatus==="loaded"?"GLB visemes active":"procedural face retained until usable GLB visemes exist")};}
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
   window.addEventListener("load",init,{once:true});
