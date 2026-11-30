@@ -118,7 +118,7 @@ class SherpaKokoroSpeaker(context: Context) {
                     val played = track.playbackHeadPosition.coerceAtLeast(0)
                     val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
                     val spokenIndex = (progress * text.length).toInt().coerceIn(0, text.lastIndex)
-                    onViseme?.invoke(visemeFor(text[spokenIndex]))
+                    onViseme?.invoke(visemeAt(text, spokenIndex))
                     offset += written
                 }
                 while (!stopRequested && track.playbackHeadPosition < audio.samples.size) {
@@ -133,14 +133,34 @@ class SherpaKokoroSpeaker(context: Context) {
             }
         }
 
-    private fun visemeFor(character: Char): String = when (character.lowercaseChar()) {
-        'a' -> "open"
-        'e', 'i', 'y' -> "wide"
-        'o', 'u', 'w' -> "round"
-        'm', 'b', 'p' -> "closed"
-        'f', 'v' -> "teeth"
-        ',', '.', '!', '?', ';', ':' -> "rest"
-        else -> "neutral"
+    /**
+     * Grapheme-aware viseme estimate. Kokoro's Android API does not expose
+     * per-phoneme timestamps, so this remains an approximation, not forced alignment.
+     */
+    private fun visemeAt(text: String, index: Int): String {
+        if (text.isEmpty()) return "rest"
+        val i = index.coerceIn(0, text.lastIndex)
+        val current = text[i].lowercaseChar()
+        val next = text.getOrNull(i + 1)?.lowercaseChar()
+        val pair = if (next != null) "$current$next" else ""
+        if (pair in setOf("th", "sh", "ch", "ph", "wh", "ng")) {
+            return when (pair) {
+                "ph", "th" -> "teeth"
+                "sh", "ch", "wh" -> "round"
+                else -> "neutral"
+            }
+        }
+        if (pair in setOf("oo", "ou", "ow", "oa")) return "round"
+        if (pair in setOf("ee", "ea", "ie", "ai", "ay")) return "wide"
+        return when (current) {
+            'a' -> "open"
+            'e', 'i', 'y' -> "wide"
+            'o', 'u', 'w' -> "round"
+            'm', 'b', 'p' -> "closed"
+            'f', 'v' -> "teeth"
+            ',', '.', '!', '?', ';', ':', '\\n' -> "rest"
+            else -> "neutral"
+        }
     }
 
     /** Stops the currently playing utterance without waiting for its full duration. */
