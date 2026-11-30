@@ -67,6 +67,8 @@ class SherpaKokoroSpeaker(context: Context) {
 
     fun isInitialized(): Boolean = tts != null
 
+    fun isForcedAlignerInstalled(): Boolean = forcedAligner.isInstalled()
+
     @Synchronized
     fun initialize(): Boolean {
         if (tts != null) return true
