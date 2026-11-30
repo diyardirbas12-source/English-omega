@@ -32,18 +32,22 @@ data class AlignedPhone(
 
 /** Maps English ARPABET phones to the facial viseme groups supported by Emma's rig. */
 object EnglishPhoneVisemeMapper {
+    /** MFA English models emit IPA phone labels, not ARPABET. */
     fun map(phone: String): String {
-        val p = phone.uppercase().replace(Regex("[0-9]"), "")
-        return when (p) {
-            "M", "B", "P" -> "closed"
-            "F", "V" -> "teeth"
-            "TH", "DH" -> "teeth"
-            "W", "UW", "UH", "OW", "AO", "OY" -> "round"
-            "IY", "IH", "EY", "EH", "AE", "AY" -> "wide"
-            "AA", "AH", "ER", "AW" -> "open"
-            "S", "Z", "SH", "ZH", "CH", "JH" -> "wide"
-            "L", "R", "Y" -> "wide"
-            "NG", "N", "D", "T", "K", "G", "HH", "F", "V" -> "neutral"
+        val p = phone.trim().lowercase().replace(Regex("[0-9ːˑ]"), "")
+        if (p.isEmpty() || p in setOf("sil", "sp", "spn", "<eps>")) return "rest"
+        return when {
+            p in setOf("m", "b", "p", "ŋ", "n", "ɱ") -> "closed"
+            p in setOf("f", "v", "θ", "ð") -> "teeth"
+            p.startsWith("w") || p.startsWith("u") || p.startsWith("ʊ") ||
+                p.startsWith("o") || p.startsWith("ɔ") || p.startsWith("ɒ") -> "round"
+            p.startsWith("i") || p.startsWith("ɪ") || p.startsWith("e") ||
+                p.startsWith("ɛ") || p.startsWith("æ") || p.startsWith("j") -> "wide"
+            p.startsWith("ɑ") || p.startsWith("ʌ") || p.startsWith("ə") ||
+                p.startsWith("ɐ") || p.startsWith("a") -> "open"
+            p.startsWith("s") || p.startsWith("z") || p.startsWith("ʃ") ||
+                p.startsWith("ʒ") || p.startsWith("tʃ") || p.startsWith("dʒ") -> "wide"
+            p.startsWith("l") || p.startsWith("ɹ") || p.startsWith("r") -> "wide"
             else -> "neutral"
         }
     }
@@ -54,6 +58,7 @@ class SherpaKokoroSpeaker(context: Context) {
     @Volatile private var tts: OfflineTts? = null
     @Volatile private var activeTrack: AudioTrack? = null
     @Volatile private var stopRequested: Boolean = false
+    private val forcedAligner = OfflineForcedAligner(context.applicationContext)
 
     fun isModelInstalled(): Boolean =
         listOf("model.onnx", "voices.bin", "tokens.txt", "lexicon-en-us.txt")
@@ -102,11 +107,17 @@ class SherpaKokoroSpeaker(context: Context) {
             )
             if (audio.samples.isEmpty() || audio.sampleRate <= 0) return@withContext false
 
-            // Prefer measured phone intervals when a forced-aligner result is supplied.
-            // The grapheme timeline remains only a compatibility fallback until the
-            // on-device forced-aligner model is installed and wired into this call.
-            val visemeTimeline = if (alignedPhones.isEmpty()) buildVisemeTimeline(text) else emptyList()
-            val sortedPhones = alignedPhones.sortedBy { it.startSeconds }
+            // Run local MFA forced alignment on the exact Kokoro waveform and transcript.
+            // If installation/alignment fails, preserve speech playback and expose only
+            // the clearly-labeled grapheme fallback rather than pretending it is aligned.
+            val measuredPhones = if (alignedPhones.isNotEmpty()) alignedPhones else try {
+                forcedAligner.installIfNeeded()
+                forcedAligner.align(audio.samples, audio.sampleRate, text)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val visemeTimeline = if (measuredPhones.isEmpty()) buildVisemeTimeline(text) else emptyList()
+            val sortedPhones = measuredPhones.sortedBy { it.startSeconds }
             val minBytes = AudioTrack.getMinBufferSize(
                 audio.sampleRate,
                 AudioFormat.CHANNEL_OUT_MONO,
