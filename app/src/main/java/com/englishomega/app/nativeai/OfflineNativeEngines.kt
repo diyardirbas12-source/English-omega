@@ -12,11 +12,12 @@ import kotlin.concurrent.withLock
  */
 class OfflineNativeEngines {
     private val nativeLock = ReentrantLock()
-    private var llamaHandle: Long = 0L
-    private var whisperHandle: Long = 0L
+    @Volatile private var llamaHandle: Long = 0L
+    @Volatile private var whisperHandle: Long = 0L
 
-    val isLlamaLoaded: Boolean get() = nativeLock.withLock { llamaHandle != 0L }
-    val isWhisperLoaded: Boolean get() = nativeLock.withLock { whisperHandle != 0L }
+    // Status reads must not block the WebView while a large model is loading.
+    val isLlamaLoaded: Boolean get() = llamaHandle != 0L
+    val isWhisperLoaded: Boolean get() = whisperHandle != 0L
 
     suspend fun loadLlama(model: File, contextSize: Int = 2048): Result<Unit> =
         withContext(Dispatchers.IO) {
