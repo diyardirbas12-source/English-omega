@@ -161,7 +161,9 @@ report={
  "head_vertex_count":len(head_ids),
  "head_bounds_min":list(lo),
  "head_bounds_max":list(hi),
- "shape_key_count":len(names),\n "jaw_open_present":"jawOpen" in names,\n "candidate_bytes":os.path.getsize(candidate),
+ "shape_key_count":len(names),
+ "jaw_open_present":"jawOpen" in names,
+ "candidate_bytes":os.path.getsize(candidate),
  "shape_keys":names,
  "limitations":[
   "Deformations are procedural test controls on the generic base topology.",
