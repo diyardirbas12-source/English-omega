@@ -154,10 +154,10 @@ class OfflineForcedAligner(context: Context) {
                             interval.end <= audioDuration + 0.05f
                         if (label.isEmpty() || !inBounds) null
                         else AlignedPhone(label, interval.start, interval.end)
-                    }.sortedBy { it.startSeconds }
+                    }
                     check(aligned.isNotEmpty()) { "Forced aligner returned no usable in-range phone intervals." }
                     check(aligned.zipWithNext().all { (left, right) ->
-                        right.startSeconds >= left.startSeconds
+                        right.startSeconds >= left.startSeconds && right.endSeconds >= right.startSeconds
                     }) { "Forced aligner returned unordered phone intervals." }
                     aligned
                 } finally {
