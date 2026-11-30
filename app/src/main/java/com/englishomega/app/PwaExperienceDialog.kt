@@ -107,16 +107,9 @@ private class NativeLearningBridge(
                         callback("onModelProgress", requestId,
                             JSONObject().put("kind", kind.name).put("progress", percent).toString())
                     }
-                    when (kind) {
-                        OfflineModelKind.LLAMA_GGUF -> engines.loadLlama(installed).getOrThrow()
-                        OfflineModelKind.WHISPER -> engines.loadWhisper(installed).getOrThrow()
-                        OfflineModelKind.KOKORO_ZIP -> check(withContext(Dispatchers.IO) { speaker.initialize() }) {
-                            "تعذر تهيئة نموذج Kokoro بعد التثبيت."
-                        }
-                    }
                     callback("onModelResult", requestId,
                         JSONObject().put("kind", kind.name).put("success", true)
-                            .put("message", "تم تنزيل النموذج والتحقق منه وتشغيله.")
+                            .put("message", "تم تنزيل النموذج والتحقق من ملفاته. سيُحمّل عند أول استخدام لتقليل استهلاك الذاكرة.")
                             .put("status", getModelStatus()).toString())
                 } catch (e: Exception) {
                     callback("onModelResult", requestId,
@@ -124,6 +117,30 @@ private class NativeLearningBridge(
                             .put("message", e.message ?: "فشل تنزيل النموذج أو تشغيله.").toString(), true)
                 }
             }
+        }
+    }
+
+    private suspend fun ensureLlamaReady() {
+        if (engines.isLlamaLoaded) return
+        val model = File(context.filesDir, "models/llama").listFiles()
+            ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
+        check(model != null) { "نزّل نموذج Qwen من الإعدادات أولاً." }
+        engines.loadLlama(model).getOrThrow()
+    }
+
+    private suspend fun ensureWhisperReady() {
+        if (engines.isWhisperLoaded) return
+        val model = File(context.filesDir, "models/whisper").listFiles()
+            ?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
+        check(model != null) { "نزّل نموذج Whisper من الإعدادات أولاً." }
+        engines.loadWhisper(model).getOrThrow()
+    }
+
+    private suspend fun ensureKokoroReady() {
+        if (speaker.isInitialized()) return
+        check(speaker.isModelInstalled()) { "نزّل نموذج Kokoro من الإعدادات أولاً." }
+        check(withContext(Dispatchers.IO) { speaker.initialize() }) {
+            "تعذر تهيئة نموذج Kokoro المحلي."
         }
     }
 
@@ -136,7 +153,7 @@ private class NativeLearningBridge(
         scope.launch {
             writeMutex.withLock {
                 try {
-                    check(engines.isLlamaLoaded) { "نموذج Qwen المحلي غير جاهز. تحقق من تنزيل النموذج وتشغيله." }
+                    ensureLlamaReady()
                     dao.insertConversationMessage(ConversationMessageEntity(role = "user", content = userText))
                     val recent = withContext(Dispatchers.IO) {
                         dao.getRecentConversationMessages(20).reversed()
@@ -195,7 +212,7 @@ $userText
     fun transcribe(requestId: String) {
         scope.launch {
             try {
-                check(engines.isWhisperLoaded) { "نموذج Whisper المحلي غير محمّل." }
+                ensureWhisperReady()
                 val pcm = recorder.record(6)
                 val text = engines.transcribe(pcm).getOrThrow()
                 callback("onTranscriptionResult", requestId, text)
@@ -211,6 +228,7 @@ $userText
         scope.launch {
             speechMutex.withLock {
                 try {
+                    ensureKokoroReady()
                     callback("onStatus", "tts", "Emma تتحدث الآن…")
                     val played = speaker.speak(
                         text = text.take(5000),
@@ -394,22 +412,12 @@ fun PwaExperienceScreen() {
     }
     webViewRef = webView
     LaunchedEffect(Unit) {
-        val modelRoot = File(context.filesDir, "models")
-        val gguf = modelRoot.resolve("llama").listFiles()
-            ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
-        val whisper = modelRoot.resolve("whisper").listFiles()
-            ?.firstOrNull { it.isFile && it.extension.equals("bin", true) && it.length() > 0L }
-        val qwenReady = gguf?.let { engines.loadLlama(it).isSuccess } ?: false
-        val whisperReady = whisper?.let { engines.loadWhisper(it).isSuccess } ?: false
-        val kokoroReady = withContext(Dispatchers.IO) {
-            if (speaker.isModelInstalled()) runCatching { speaker.initialize() }.getOrDefault(false) else false
-        }
+        // Do not load all large models at launch. Each engine is loaded lazily
+        // on first use so lower-memory Android devices are not exhausted.
         if (dao.observeProgress().first() == null) dao.saveProgress(LearningProgressEntity())
-        val detail = JSONObject().put("qwen", qwenReady).put("whisper", whisperReady)
-            .put("kokoro", kokoroReady).toString()
         webView.post {
             webView.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('native-engines-ready',{detail:$detail}))",
+                "window.dispatchEvent(new CustomEvent('native-engines-ready',{detail:{lazy:true}}))",
                 null
             )
         }
