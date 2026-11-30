@@ -153,24 +153,7 @@ if len(names) < 35 or "jawOpen" not in names:
 candidate=os.path.join(out_dir,"emma-facial-rig-candidate.glb")
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(filepath=candidate, export_format="GLB", use_selection=False, export_image_format="JPEG", export_jpeg_quality=90)
-report={
- "status":"prototype_only_not_reference_matched",
- "source":src,
- "candidate":candidate,
- "mesh":mesh.name,
- "head_vertex_count":len(head_ids),
- "head_bounds_min":list(lo),
- "head_bounds_max":list(hi),
- "shape_key_count":len(names),
- "jaw_open_present":"jawOpen" in names,
- "candidate_bytes":os.path.getsize(candidate),
- "shape_keys":names,\n "exported_shape_key_count":len(exported_keys),\n "export_validation":"passed",\n "missing_exported_shape_keys":missing,
- "limitations":[
-  "Deformations are procedural test controls on the generic base topology.",
-  "They are not a sculpted Emma likeness and are not approved for production display.",
-  "Eye closure, lip contact, and viseme quality require visual review and on-device testing."
- ]
-}
+mesh_name = mesh.name
 
 # Render actual candidate deformations for visual QA before they can be approved.
 # Use the Head-weighted vertices to frame the face, with front facing -Y.
@@ -230,6 +213,32 @@ missing = sorted(set(names) - set(exported_keys))
 if missing:
     raise RuntimeError("Exported GLB lost shape keys: " + ", ".join(missing))
 
+report={
+ "status":"prototype_only_not_reference_matched",
+ "source":src,
+ "candidate":candidate,
+ "mesh":mesh_name,
+ "head_vertex_count":len(head_ids),
+ "head_bounds_min":list(lo),
+ "head_bounds_max":list(hi),
+ "shape_key_count":len(names),
+ "jaw_open_present":"jawOpen" in names,
+ "candidate_bytes":os.path.getsize(candidate),
+ "shape_keys":names,
+ "exported_shape_key_count":len(exported_keys),
+ "export_validation":"passed",
+ "missing_exported_shape_keys":missing,
+ "preview_files":[
+  "emma-facial-neutral-preview.png",
+  "emma-facial-jaw-open-preview.png",
+  "emma-facial-blink-preview.png"
+ ],
+ "limitations":[
+  "Deformations are procedural test controls on the generic base topology.",
+  "They are not a sculpted Emma likeness and are not approved for production display.",
+  "Eye closure, lip contact, and viseme quality require visual review and on-device testing."
+ ]
+}
 with open(os.path.join(out_dir,"emma-facial-rig-candidate.json"),"w",encoding="utf-8") as f:
  json.dump(report,f,indent=2)
 print(json.dumps(report,indent=2))
