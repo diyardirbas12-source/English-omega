@@ -55,6 +55,11 @@ def front_weight(v):
     d = max(0.0, min(1.0, 1.0 - (v.co.y-front_y)/depth_gate))
     return d*d
 
+# Blender treats the first shape_key_add call as the reference Basis.
+# Create it explicitly so jawOpen is exported as a real morph target.
+if mesh.data.shape_keys is None:
+    mesh.shape_key_add(name="Basis", from_mix=False)
+
 def add_shape(name, displacement):
     key = mesh.shape_key_add(name=name, from_mix=False)
     for v in mesh.data.vertices:
@@ -141,13 +146,13 @@ add_shape("browDownLeft", brow(-1,-1))
 add_shape("browDownRight", brow(1,-1))
 
 names=[k.name for k in mesh.data.shape_keys.key_blocks[1:]]
-if len(names) < 35:
+if len(names) < 35 or "jawOpen" not in names:
     raise RuntimeError(f"Expected at least 35 facial keys, got {len(names)}")
 
 # Export a separate candidate; never overwrite the generic production fallback.
 candidate=os.path.join(out_dir,"emma-facial-rig-candidate.glb")
 bpy.ops.object.select_all(action="SELECT")
-bpy.ops.export_scene.gltf(filepath=candidate, export_format="GLB", use_selection=False)
+bpy.ops.export_scene.gltf(filepath=candidate, export_format="GLB", use_selection=False, export_image_format="JPEG", export_jpeg_quality=90)
 report={
  "status":"prototype_only_not_reference_matched",
  "source":src,
@@ -156,7 +161,7 @@ report={
  "head_vertex_count":len(head_ids),
  "head_bounds_min":list(lo),
  "head_bounds_max":list(hi),
- "shape_key_count":len(names),
+ "shape_key_count":len(names),\n "jaw_open_present":"jawOpen" in names,\n "candidate_bytes":os.path.getsize(candidate),
  "shape_keys":names,
  "limitations":[
   "Deformations are procedural test controls on the generic base topology.",
