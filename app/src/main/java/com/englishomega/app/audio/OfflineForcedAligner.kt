@@ -146,12 +146,19 @@ class OfflineForcedAligner(context: Context) {
                     val result = aligner.compute(stream, transcript)
                     val phones = result.tiers.firstOrNull { it.name == "phones" }?.intervals
                         ?: error("Forced aligner returned no phone tier.")
+                    val audioDuration = samples.size.toFloat() / sampleRate
                     val aligned = phones.mapNotNull { interval ->
                         val label = interval.text.trim()
-                        if (label.isEmpty() || interval.end <= interval.start) null
+                        val inBounds = interval.start >= 0f &&
+                            interval.end > interval.start &&
+                            interval.end <= audioDuration + 0.05f
+                        if (label.isEmpty() || !inBounds) null
                         else AlignedPhone(label, interval.start, interval.end)
-                    }
-                    check(aligned.isNotEmpty()) { "Forced aligner returned no usable phone intervals." }
+                    }.sortedBy { it.startSeconds }
+                    check(aligned.isNotEmpty()) { "Forced aligner returned no usable in-range phone intervals." }
+                    check(aligned.zipWithNext().all { (left, right) ->
+                        right.startSeconds >= left.startSeconds
+                    }) { "Forced aligner returned unordered phone intervals." }
                     aligned
                 } finally {
                     stream.release()
