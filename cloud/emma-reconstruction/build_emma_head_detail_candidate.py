@@ -39,8 +39,9 @@ while remaining:
         coords=[v.co for v in comp]
         cmn=[min(p[k] for p in coords) for k in range(3)]
         cmx=[max(p[k] for p in coords) for k in range(3)]
-        components.append({"verts":len(comp),"min":cmn,"max":cmx,
-          "center":[(cmn[k]+cmx[k])*.5 for k in range(3)]})
+        head_component_count=sum(1 for v in comp if any(g.group==vg.index and g.weight>=.10 for g in v.groups))
+        components.append({"verts":len(comp),"head_weighted_verts":head_component_count,
+          "min":cmn,"max":cmx,"center":[(cmn[k]+cmx[k])*.5 for k in range(3)]})
 bm_src.free()
 if len(head_ids)<1000: raise RuntimeError("Insufficient weighted head vertices")
 co=[head_mesh.data.vertices[i].co.copy() for i in head_ids]
@@ -213,10 +214,14 @@ scene.render.image_settings.file_format="PNG"
 # Use a head-focused camera and neutral studio lights.
 points=[head_mesh.matrix_world @ head_mesh.data.vertices[i].co for i in head_ids]
 mn=Vector([min(p[k] for p in points) for k in range(3)]); mx=Vector([max(p[k] for p in points) for k in range(3)])
-center=(mn+mx)*.5; size=max(mx[k]-mn[k] for k in range(3))
-# Include the long hair lengths in all four render frames rather than cropping at skull bounds.
-center.z-=H*.28
-size=max(size,H*1.65)
+center=(mn+mx)*.5
+world_dims=mx-mn
+world_head_height=world_dims.z
+size=max(world_dims)
+# All camera values are world-space. H is mesh-local and must not be mixed here.
+# Include long hair length without the previous local/world unit mismatch.
+center.z-=world_head_height*.28
+size=max(size,world_head_height*1.65)
 for o in [o for o in scene.objects if o.type in {"LIGHT","CAMERA"}]:
     bpy.data.objects.remove(o,do_unlink=True)
 for loc,power in [(center+Vector((-2,-3,2)),1000),(center+Vector((2,-2,1)),600),(center+Vector((0,2,1)),450)]:
