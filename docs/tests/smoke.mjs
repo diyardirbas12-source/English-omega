@@ -20,6 +20,7 @@ const androidWorkflow = read(resolve(root, '.github/workflows/android-build.yml'
 const androidMain = read(resolve(root, 'app/src/main/java/com/englishomega/app/MainActivity.kt'));
 const androidManifest = read(resolve(root, 'app/src/main/AndroidManifest.xml'));
 const nativeCpp = read(resolve(root, 'app/src/main/cpp/native_bridge.cpp'));
+const nativeCmake = read(resolve(root, 'app/src/main/cpp/CMakeLists.txt'));
 assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Local Three.js runtime is present');
 assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
@@ -31,6 +32,7 @@ assert.ok(nativeBridge.includes('ensureLlamaReady()') && nativeBridge.includes('
 assert.ok(androidMain.includes('PwaExperienceScreen()') && !androidMain.includes('EnglishOmegaApp()'), 'Android has one active PWA-based entry point without the obsolete duplicate tutor screen');
 assert.ok(androidManifest.includes('android:hardwareAccelerated="true"') && androidManifest.includes('android:usesCleartextTraffic="false"'), 'Android enables WebGL acceleration and rejects cleartext network traffic');
 assert.ok(nativeCpp.includes('llama sampler returned an invalid token') && nativeCpp.includes('llama decode failed while generating'), 'JNI reports native token and generation failures instead of silently returning partial output');
+assert.ok(nativeCmake.includes('set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)'), 'llama, whisper and GGML are statically linked into the single Android JNI library');
 assert.ok(modelInstaller.includes('OfflineModelKind.KOKORO_ZIP -> File(appFilesDir, "tts")'), 'Kokoro installs into the directory used by its runtime');
 assert.ok(modelInstaller.includes('kokoro-en-v0_19.previous') && modelInstaller.includes('if (!temp.renameTo(output))'), 'Model updates preserve the previous working model if replacement fails');
 assert.ok(androidWorkflow.includes('install on demand in-app') && !androidWorkflow.includes('Download and bundle offline AI models'), 'Android build does not package large model weights');
