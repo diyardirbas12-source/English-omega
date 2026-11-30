@@ -21,7 +21,7 @@ ENGLISH Ω has two separate clients:
 
 The GitHub Actions workflow at .github/workflows/android-build.yml fetches the sherpa-onnx Android AAR, builds a debug APK, runs unit tests, verifies the JNI entry points for both ABIs, and uploads the APK as an Actions artifact.
 
-Large AI model weights are **not embedded in the base APK**. Open **Settings → Local models** inside the Android app to download and install Qwen2.5 0.5B Instruct GGUF, Whisper tiny.en, and Kokoro English individually. Qwen and Whisper downloads are SHA-256 verified; the Kokoro archive is checked for its required runtime files and safe extraction. Models are stored in app-private storage and remain available offline after installation.
+Large AI model weights are **not embedded in the base APK**. Open **Settings → Local models** inside the Android app to download and install Qwen2.5 0.5B Instruct GGUF, Whisper tiny.en, and Kokoro English individually. Qwen and Whisper downloads are SHA-256 verified; the Kokoro archive is checked for its required runtime files and safe extraction. Models are stored in app-private storage and remain available offline after installation. To reduce startup time and memory pressure, each engine is loaded only when the learner first uses chat, transcription, or speech.
 
 **Build verification status:** check the latest [Android debug build](https://github.com/diyardirbas12-source/English-omega/actions/workflows/android-build.yml). A successful CI build verifies packaging and compilation, but does not replace installation and runtime testing on a physical Android device. The debug APK is not a signed production release.
 
