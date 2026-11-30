@@ -40,6 +40,7 @@ assert.ok(gltfLoader.includes('THREE.GLTFLoader = GLTFLoader') && gltfLoader.inc
 assert.ok(html.indexOf('./vendor/gltf-loader.js') < html.indexOf('./emma-3d.js'), 'GLTFLoader is loaded before Emma avatar initialization');
 assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the local GLTFLoader');
 assert.ok(emma3d.includes('loader.load("./emma-assets/emma-base-rigged.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma avatar loads the imported GLB and hides the procedural placeholder on success');
+assert.ok(emma3d.includes('headBone') && emma3d.includes('const scale=4.4/size.y'), 'Emma GLB is framed around the head and upper body rather than the full-body A-pose');
 assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDictionary'), 'Emma sends viseme weights to matching GLB morph targets when present');
 assert.ok(emma3d.includes('morphTargetCount') && emma3d.includes('animationClips') && emma3d.includes('modelStatus'), 'Emma exposes model, morph-target and animation diagnostics');
 assert.ok(emma3d.includes('load-failed') && emma3d.includes('keeping procedural fallback'), 'Emma retains the procedural fallback if GLB loading fails');
