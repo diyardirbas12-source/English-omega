@@ -52,9 +52,9 @@ object EnglishPhoneVisemeMapper {
             "aa", "ae", "ah", "aw", "ay", "ɑ", "ʌ", "ə", "ɐ", "a", "æ" -> "open"
             // Spread vowels, approximants and sibilants.
             "eh", "er", "ey", "ih", "iy", "ch", "jh", "sh", "zh",
-            "s", "z", "ʃ", "ʒ", "tʃ", "dʒ", "i", "ɪ", "e", "ɛ", "j", "l", "r", "ɹ" -> "wide"
+            "s", "z", "ʃ", "ʒ", "tʃ", "dʒ", "i", "ɪ", "e", "ɛ", "j", "r", "ɹ" -> "wide"
             // Nasals and stop consonants other than bilabials do not imply closed lips.
-            "ng", "n", "ŋ", "k", "g", "t", "d", "ʈ", "cʰ", "h", "x" -> "neutral"
+            "ng", "n", "ŋ", "l", "k", "g", "t", "d", "ʈ", "cʰ", "h", "x" -> "neutral"
             else -> "neutral"
         }
     }
