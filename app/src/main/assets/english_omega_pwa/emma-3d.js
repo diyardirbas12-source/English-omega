@@ -1,154 +1,135 @@
-/* Emma 3D portrait rig — Three.js r160. Original portrait remains the identity reference/fallback. */
+/* Emma procedural 3D facial rig — Three.js r160.
+ * Independent facial geometry replaces the former portrait texture overlay.
+ * Facial proportions are a first rig pass and require visual comparison with the approved reference.
+ */
 (() => {
   "use strict";
   const instances = new Map();
+  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,Number(v)||0));
   function makeEmma3D(face) {
     if (!window.THREE || instances.has(face)) return;
-    const THREE = window.THREE;
-    const width = Math.max(160, face.clientWidth || 220);
-    const height = Math.max(190, face.clientHeight || 250);
+    const T=window.THREE, w=Math.max(160,face.clientWidth||220), h=Math.max(190,face.clientHeight||250);
     let renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
-    } catch (error) {
-      face.classList.add("emma-3d-fallback");
-      return;
+    try { renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"}); }
+    catch(e){ face.classList.add("emma-3d-fallback"); return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
+    renderer.setSize(w,h,false); renderer.outputColorSpace=T.SRGBColorSpace;
+    renderer.domElement.className="emma-3d-canvas"; renderer.domElement.setAttribute("aria-hidden","true"); face.appendChild(renderer.domElement);
+    const scene=new T.Scene(), camera=new T.PerspectiveCamera(29,w/h,.1,30);
+    camera.position.set(0,.05,7.2);
+    const root=new T.Group(); scene.add(root);
+    scene.add(new T.HemisphereLight(0xeaf2ff,0x44302d,2.1));
+    const key=new T.DirectionalLight(0xffe2d0,2.3); key.position.set(-3,4,6); scene.add(key);
+    const fill=new T.DirectionalLight(0x9ec8ff,1.1); fill.position.set(4,1,-3); scene.add(fill);
+    const skin=new T.MeshStandardMaterial({color:0xe9bda9,roughness:.82});
+    const skinLight=new T.MeshStandardMaterial({color:0xf1cbb8,roughness:.75});
+    const hair=new T.MeshStandardMaterial({color:0x49302b,roughness:.92});
+    const hairHi=new T.MeshStandardMaterial({color:0x65443a,roughness:.9});
+    const white=new T.MeshStandardMaterial({color:0xf3eee8,roughness:.4});
+    const iris=new T.MeshStandardMaterial({color:0x5b746b,roughness:.35});
+    const pupil=new T.MeshStandardMaterial({color:0x171b20,roughness:.25});
+    const lip=new T.MeshStandardMaterial({color:0x995b60,roughness:.62});
+    const mouthDark=new T.MeshBasicMaterial({color:0x28151b});
+    const shirt=new T.MeshStandardMaterial({color:0x202632,roughness:.95});
+    const sphere=new T.SphereGeometry(1,32,24);
+    const mesh=(geo,mat,parent=root)=>{const m=new T.Mesh(geo,mat);parent.add(m);return m};
+    const ellipsoid=(mat,pos,scale,parent=root)=>{const m=mesh(sphere,mat,parent);m.position.set(...pos);m.scale.set(...scale);return m;};
+    // Neck, shoulders and hair mass.
+    ellipsoid(shirt,[0,-1.62,-.1],[1.45,.62,.62]);
+    ellipsoid(skin,[0,-1.04,.02],[.34,.62,.32]);
+    ellipsoid(hair,[0,.02,-.24],[.91,1.28,.57]);
+    // Tapered, independently shaded head mesh (not a flat image plane).
+    const headGeo=new T.SphereGeometry(1,48,40), p=headGeo.attributes.position;
+    for(let i=0;i<p.count;i++){const y=p.getY(i);const taper=1-.19*clamp((-y-.05)/.95);p.setX(i,p.getX(i)*taper);p.setZ(i,p.getZ(i)*(1-.08*clamp((-y-.1)/.9)));}
+    headGeo.computeVertexNormals();
+    const head=mesh(headGeo,skinLight); head.scale.set(.79,1.08,.68); head.position.set(0,.03,.02);
+    // Hair cap and side locks.
+    const cap=mesh(new T.SphereGeometry(1,40,28,0,Math.PI*2,0,Math.PI*.57),hair);
+    cap.scale.set(.86,1.08,.72); cap.position.set(0,.18,.015);
+    for(const side of [-1,1]) for(let i=0;i<8;i++){
+      const lock=ellipsoid(i%3===0?hairHi:hair,[side*(.72+.035*Math.sin(i)),.38-i*.17,.12],[.15,.34,.19]);
+      lock.rotation.z=side*-.12;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(width, height, false);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.domElement.className = "emma-3d-canvas";
-    renderer.domElement.setAttribute("aria-hidden", "true");
-    face.appendChild(renderer.domElement);
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 30);
-    camera.position.set(0, 0.1, 7.4);
-    const root = new THREE.Group();
-    scene.add(root);
-    scene.add(new THREE.HemisphereLight(0xe4efff, 0x392b2c, 2));
-    const key = new THREE.DirectionalLight(0xffe6d3, 2.4); key.position.set(-3, 4, 6); scene.add(key);
-    const fill = new THREE.DirectionalLight(0x9ec8ff, 1); fill.position.set(4, 1, -3); scene.add(fill);
-    const skin = new THREE.MeshStandardMaterial({ color: 0xf0c2ad, roughness: .78 });
-    const hair = new THREE.MeshStandardMaterial({ color: 0x56372e, roughness: .88 });
-    const darkHair = new THREE.MeshStandardMaterial({ color: 0x30201f, roughness: .95 });
-    const shirt = new THREE.MeshStandardMaterial({ color: 0x171a20, roughness: .92 });
-    const sphere = new THREE.SphereGeometry(1, 32, 24);
-    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), shirt);
-    shoulders.scale.set(1.48, .66, .64); shoulders.position.set(0, -1.53, -.08); root.add(shoulders);
-    const neck = new THREE.Mesh(sphere, skin); neck.scale.set(.36, .65, .34); neck.position.set(0, -1.02, .02); root.add(neck);
-    const hairBack = new THREE.Mesh(sphere, hair); hairBack.scale.set(1.02, 1.43, .55); hairBack.position.set(0, .02, -.22); root.add(hairBack);
-    const skull = new THREE.Mesh(sphere, skin); skull.scale.set(.82, 1.12, .68); skull.position.set(0, .08, .08); root.add(skull);
-    const earL = new THREE.Mesh(sphere, skin); earL.scale.set(.16, .27, .12); earL.position.set(-.81, -.02, .08); root.add(earL);
-    const earR = earL.clone(); earR.position.x = .81; root.add(earR);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20, 0, Math.PI * 2, 0, Math.PI * .56), hair);
-    cap.scale.set(.9, 1.08, .72); cap.position.set(0, .17, .03); root.add(cap);
-    for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
-      const curl = new THREE.Mesh(new THREE.SphereGeometry(.19 + (i % 3) * .025, 16, 12), i % 2 ? hair : darkHair);
-      curl.scale.set(.82, 1.8, .72); curl.position.set(side * (.72 + .09 * Math.sin(i)), .48 - i * .19, .23 + .035 * (i % 2)); root.add(curl);
+    // Ears and simple inner-ear relief.
+    for(const side of [-1,1]){
+      ellipsoid(skin,[side*.79,-.03,.01],[.15,.24,.13]);
+      ellipsoid(lip,[side*.805,-.04,.125],[.055,.11,.018]);
     }
-    const bg = getComputedStyle(face).backgroundImage;
-    const match = bg.match(/url\(["']?(.*?)["']?\)/);
-    if (match && match[1]) {
-      const image = new Image();
-      image.onload = () => {
-        if (disposed) return;
-        const texture = new THREE.Texture(image); texture.colorSpace = THREE.SRGBColorSpace; texture.needsUpdate = true;
-        const geo = new THREE.PlaneGeometry(1.54, 2.18, 18, 24);
-        const pos = geo.attributes.position;
-        for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); pos.setZ(i, -.18 * (1 - (x / .77) ** 2)); }
-        geo.computeVertexNormals();
-        const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false });
-        const portrait = new THREE.Mesh(geo, material); portrait.position.set(0, .02, .72); root.add(portrait);
-        face.classList.add("emma-3d-ready");
-      };
-      image.onerror = () => face.classList.add("emma-3d-fallback");
-      image.src = match[1];
+    // Facial controls are grouped so expressions can alter actual geometry.
+    const eyes=[];
+    for(const side of [-1,1]){
+      const eye=new T.Group(); eye.position.set(side*.315,.19,.565); root.add(eye);
+      ellipsoid(white,[0,0,0],[.205,.112,.075],eye);
+      ellipsoid(iris,[side*-.012,-.005,.064],[.066,.071,.025],eye);
+      ellipsoid(pupil,[side*-.012,-.005,.085],[.031,.043,.012],eye);
+      ellipsoid(new T.MeshBasicMaterial({color:0xffffff}),[side*-.026,.025,.096],[.016,.018,.008],eye);
+      const lid=ellipsoid(skin,[0,.105,.055],[.218,.09,.08],eye);
+      const brow=ellipsoid(hair,[0,.205,.015],[.22,.045,.055],eye); brow.rotation.z=side*.08;
+      eyes.push({eye,lid,brow});
     }
-    // Depth-based mouth geometry follows Kokoro viseme and playback-energy callbacks.
-    const mouthGroup = new THREE.Group();
-    mouthGroup.position.set(0, -.43, .91);
-    const mouthOuter = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x321720 }));
-    mouthOuter.scale.set(.145, .025, .025);
-    mouthGroup.add(mouthOuter);
-    const mouthInner = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x9b5960 }));
-    mouthInner.scale.set(.105, .012, .012);
-    mouthInner.position.z = .012;
-    mouthGroup.add(mouthInner);
-    root.add(mouthGroup);
-    const state = { name: "idle", mouth: 0, width: 1, t: 0 };
-    const resize = () => {
-      if (disposed) return;
-      const w = Math.max(160, face.clientWidth || 220), h = Math.max(190, face.clientHeight || 250);
-      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false);
-    };
-    const observer = new ResizeObserver(resize); observer.observe(face);
-    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0, disposed = false, contextLost = false, inView = true;
-    function shouldRun() { return !disposed && !contextLost && !document.hidden && inView && !reducedMotion; }
-    function stop() { if (frame) cancelAnimationFrame(frame); frame = 0; }
-    function animate() {
-      if (!shouldRun()) { stop(); return; }
-      frame = requestAnimationFrame(animate);
-      state.t += .016;
-      const talking = state.name === "speaking", listening = state.name === "listening";
-      root.rotation.y += ((Math.sin(state.t * .42) * .12 + (listening ? .035 : 0)) - root.rotation.y) * .035;
-      root.rotation.x += (Math.sin(state.t * .7) * .025 - root.rotation.x) * .04;
-      root.position.y = Math.sin(state.t * 1.25) * .025 + (talking ? Math.sin(state.t * 8) * .012 : 0);
-      const mouthOpen = Math.max(0, Math.min(1, state.mouth));
-      mouthGroup.scale.set(Math.max(.55, state.width), .35 + mouthOpen * 2.8, 1);
-      mouthGroup.visible = mouthOpen > .025;
-      renderer.render(scene, camera);
+    // Nose bridge, tip and nostril wings.
+    const nose=ellipsoid(skin,[0,-.015,.64],[.105,.27,.12]); nose.rotation.x=-.08;
+    ellipsoid(skinLight,[0,-.17,.73],[.135,.105,.13]);
+    for(const side of [-1,1]) ellipsoid(skin,[side*.105,-.19,.695],[.065,.055,.07]);
+    // Mouth cavity, upper/lower lip and a small articulated jaw.
+    const mouth=new T.Group(); mouth.position.set(0,-.39,.625); root.add(mouth);
+    const cavity=ellipsoid(mouthDark,[0,0,.018],[.17,.035,.035],mouth);
+    const upper=ellipsoid(lip,[0,.027,.045],[.18,.027,.045],mouth);
+    const lower=ellipsoid(lip,[0,-.035,.047],[.155,.025,.04],mouth);
+    const jaw=new T.Group(); jaw.position.set(0,-.43,.39); root.add(jaw);
+    ellipsoid(skin,[0,-.11,.16],[.34,.22,.28],jaw);
+    const state={name:"idle",mouth:0,width:1,viseme:"rest",t:0,blink:0,expression:"neutral"};
+    const resize=()=>{if(disposed)return;const W=Math.max(160,face.clientWidth||220),H=Math.max(190,face.clientHeight||250);camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H,false);};
+    const observer=new ResizeObserver(resize); observer.observe(face);
+    const reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    let frame=0,disposed=false,contextLost=false,inView=true;
+    function canRun(){return !disposed&&!contextLost&&!document.hidden&&inView&&!reduced;}
+    function stop(){if(frame)cancelAnimationFrame(frame);frame=0;}
+    function animate(){
+      if(!canRun()){stop();return;} frame=requestAnimationFrame(animate); state.t+=.016;
+      const talking=state.name==="speaking", listening=state.name==="listening", thinking=state.name==="thinking";
+      root.rotation.y+=(Math.sin(state.t*.38)*.10+(listening ? .035 : 0)-root.rotation.y)*.035;
+      root.rotation.x+=(Math.sin(state.t*.65)*.018-root.rotation.x)*.04;
+      root.position.y=Math.sin(state.t*1.1)*.018+(talking?Math.sin(state.t*7)*.008:0);
+      const o=clamp(state.mouth), width=clamp(state.width,.55,1.45);
+      cavity.scale.set(.17*width,.012+o*.085,.035);
+      upper.scale.set(.18*width,.018+o*.012,.045);
+      lower.scale.set(.155*width,.018+o*.026,.04); lower.position.y=-.035-o*.018;
+      jaw.rotation.x=-o*.16;
+      const blink=state.blink;
+      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking?.025:0)+(listening?.012:0);}
+      renderer.render(scene,camera);
     }
-    function resume() { if (shouldRun() && !frame) animate(); }
-    const onVisibility = () => document.hidden ? stop() : resume();
-    const onContextLost = event => {
-      event.preventDefault(); contextLost = true; stop();
-      face.classList.add("emma-3d-fallback");
-      face.classList.remove("emma-3d-ready");
+    function resume(){if(canRun()&&!frame)animate();}
+    const onVisibility=()=>document.hidden?stop():resume();
+    const onLost=e=>{e.preventDefault();contextLost=true;stop();face.classList.add("emma-3d-fallback");face.classList.remove("emma-3d-ready");};
+    const onRestored=()=>{contextLost=false;face.classList.remove("emma-3d-fallback");resize();resume();};
+    renderer.domElement.addEventListener("webglcontextlost",onLost,false);
+    renderer.domElement.addEventListener("webglcontextrestored",onRestored,false);
+    document.addEventListener("visibilitychange",onVisibility);
+    const intersection="IntersectionObserver"in window?new IntersectionObserver(entries=>{inView=!!entries[0]?.isIntersecting;inView?resume():stop();},{threshold:.01}):null;
+    intersection?.observe(face);
+    const instance={
+      setState(s){state.name=s;},
+      setMouth(open,widthValue){state.mouth=clamp(open);state.width=clamp(widthValue||1,.55,1.45);},
+      setViseme(v){state.viseme=v;},
+      setExpression(v){state.expression=v;},
+      blink(){state.blink=1;setTimeout(()=>{if(!disposed)state.blink=0;},130);},
+      destroy(){if(disposed)return;disposed=true;stop();observer.disconnect();intersection?.disconnect();document.removeEventListener("visibilitychange",onVisibility);renderer.domElement.removeEventListener("webglcontextlost",onLost);renderer.domElement.removeEventListener("webglcontextrestored",onRestored);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});renderer.dispose();renderer.domElement.remove();instances.delete(face);}
     };
-    const onContextRestored = () => {
-      contextLost = false; face.classList.remove("emma-3d-fallback"); resize(); resume();
-    };
-    renderer.domElement.addEventListener("webglcontextlost", onContextLost, false);
-    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored, false);
-    document.addEventListener("visibilitychange", onVisibility);
-    const intersection = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
-      inView = !!entries[0]?.isIntersecting;
-      inView ? resume() : stop();
-    }, { threshold: .01 }) : null;
-    if (intersection) intersection.observe(face);
-    const instance = {
-      setState(s) { state.name = s; },
-      setMouth(open, w) { state.mouth = Math.max(0, Math.min(1, open)); state.width = w || 1; },
-      destroy() {
-        if (disposed) return;
-        disposed = true; stop(); observer.disconnect(); intersection?.disconnect();
-        document.removeEventListener("visibilitychange", onVisibility);
-        renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
-        renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
-        scene.traverse(object => {
-          if (object.geometry) object.geometry.dispose();
-          if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(material => {
-            if (material.map) material.map.dispose();
-            material.dispose();
-          });
-        });
-        renderer.dispose(); renderer.domElement.remove();
-        instances.delete(face);
-      }
-    };
-    instances.set(face, instance);
-    resume();
+    instances.set(face,instance);face.classList.add("emma-3d-ready");resume();
   }
-  function init() { document.querySelectorAll(".emma-avatar").forEach(makeEmma3D); }
-  window.Emma3D = {
+  function init(){document.querySelectorAll(".emma-avatar").forEach(makeEmma3D);}
+  window.Emma3D={
     init,
-    setState(state) { instances.forEach(x => x.setState(state)); },
-    setMouth(open, width) { instances.forEach(x => x.setMouth(open, width)); },
-    destroy() { [...instances.values()].forEach(x => x.destroy()); },
-    status() { return { available: !!window.THREE, active: instances.size }; }
+    setState(s){instances.forEach(x=>x.setState(s));},
+    setMouth(o,w){instances.forEach(x=>x.setMouth(o,w));},
+    setViseme(v){instances.forEach(x=>x.setViseme(v));},
+    setExpression(v){instances.forEach(x=>x.setExpression(v));},
+    blink(){instances.forEach(x=>x.blink());},
+    destroy(){[...instances.values()].forEach(x=>x.destroy());},
+    status(){return{available:!!window.THREE,active:instances.size,facialRig:"procedural-3d-v1"};}
   };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
-  else init();
-  window.addEventListener("load", init, { once: true });
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+  window.addEventListener("load",init,{once:true});
 })();
