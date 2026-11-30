@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
           blender --background --factory-startup --python cloud/emma-reconstruction/inspect_and_render.py
-          for VIEW in front rear left right; do test -s "docs/emma-assets/emma-base-${VIEW}-preview.png"; done
+          for VIEW in front rear left right head-front head-rear head-left head-right; do test -s "docs/emma-assets/emma-base-${VIEW}-preview.png"; done
           test -s docs/emma-assets/emma-blender-inspection.json
           python3 -m json.tool docs/emma-assets/emma-blender-inspection.json >/dev/null
 
@@ -47,9 +47,9 @@ jobs:
           cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
           # Blender GLB inspection
 
-          GitHub Actions imported the vendored GLB in Blender, enumerated mesh objects, armatures, bones, actions, materials, UV layers, vertex groups and existing shape keys, calculated bounds, and rendered a neutral front preview.
+          GitHub Actions imported the vendored GLB in Blender, enumerated mesh objects, armatures, bones, actions, materials, UV layers, vertex groups and existing shape keys, calculated bounds, and rendered four orthographic body views and four head-focused views in the neutral rest pose.
 
-          This is a technical inspection, not proof of facial similarity to Emma's reference. The report lists any existing shape keys; an empty list means facial expressions must still be authored. The preview is a base-model inspection image, not a finished Emma character.
+          This is a technical inspection, not proof of facial similarity to Emma's reference. The report lists any existing shape keys; an empty list means facial expressions must still be authored. The previews are base-model inspection images, not a finished Emma character.
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
