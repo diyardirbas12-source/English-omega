@@ -112,7 +112,7 @@ upper=[]; lower=[]
 for t in range(9):
     u=-1+2*t/8; x=cx+u*W*.105
     upper.append((x,my-D*.006,mz+H*(.010+0.010*(1-abs(u)))*(1-0.18*abs(u))))
-    lower.append((x,my-D*.008,mz-H*.010-H*.012*(1-abs(u)))
+    lower.append((x,my-D*.008,mz-H*.010-H*.012*(1-abs(u))))
 created.append(curve("Emma_Upper_Lip",upper,W*.012,lipmat))
 created.append(curve("Emma_Lower_Lip",lower,W*.014,lipmat))
 # Ears: subtle side ellipsoids, positioned within head width.
