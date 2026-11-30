@@ -51,7 +51,10 @@ report["bounds"] = {"min": mins, "max": maxs, "dimensions": [maxs[i]-mins[i] for
 
 # Neutral studio preview, framed from the imported mesh bounds.
 center = Vector([(mins[i]+maxs[i])*0.5 for i in range(3)])
-bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
+try:
+    bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
+except TypeError:
+    bpy.context.scene.render.engine = "BLENDER_EEVEE"
 scene = bpy.context.scene
 scene.render.resolution_x = 900
 scene.render.resolution_y = 900
