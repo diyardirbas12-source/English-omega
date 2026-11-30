@@ -31,6 +31,8 @@ class SherpaKokoroSpeaker(context: Context) {
         File(modelDir, "tokens.txt").isFile &&
         File(modelDir, "lexicon-en-us.txt").isFile
 
+    fun isInitialized(): Boolean = synchronized(this) { tts != null }
+
     @Synchronized
     fun initialize(): Boolean {
         if (tts != null) return true
