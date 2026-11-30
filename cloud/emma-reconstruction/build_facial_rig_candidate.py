@@ -164,13 +164,72 @@ report={
  "shape_key_count":len(names),
  "jaw_open_present":"jawOpen" in names,
  "candidate_bytes":os.path.getsize(candidate),
- "shape_keys":names,
+ "shape_keys":names,\n "exported_shape_key_count":len(exported_keys),\n "export_validation":"passed",\n "missing_exported_shape_keys":missing,
  "limitations":[
   "Deformations are procedural test controls on the generic base topology.",
   "They are not a sculpted Emma likeness and are not approved for production display.",
   "Eye closure, lip contact, and viseme quality require visual review and on-device testing."
  ]
 }
+
+# Render actual candidate deformations for visual QA before they can be approved.
+# Use the Head-weighted vertices to frame the face, with front facing -Y.
+head_world = [mesh.matrix_world @ mesh.data.vertices[i].co for i in head_ids]
+hmin = Vector([min(p[k] for p in head_world) for k in range(3)])
+hmax = Vector([max(p[k] for p in head_world) for k in range(3)])
+hcenter = (hmin + hmax) * 0.5
+hsize = max(hmax[k] - hmin[k] for k in range(3))
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 12
+scene.render.resolution_x = 640
+scene.render.resolution_y = 640
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = "PNG"
+scene.world.color = (0.055, 0.065, 0.085)
+for light in [o for o in bpy.context.scene.objects if o.type == "LIGHT"]:
+    bpy.data.objects.remove(light, do_unlink=True)
+bpy.ops.object.light_add(type="AREA", location=(hcenter.x-2, hcenter.y-3, hcenter.z+2))
+key_light = bpy.context.object
+key_light.data.energy = 1100
+key_light.data.size = 3
+key_light.rotation_euler = (hcenter-key_light.location).to_track_quat("-Z","Y").to_euler()
+bpy.ops.object.light_add(type="AREA", location=(hcenter.x+2, hcenter.y-1, hcenter.z+0.5))
+fill_light = bpy.context.object
+fill_light.data.energy = 550
+fill_light.data.size = 2
+fill_light.rotation_euler = (hcenter-fill_light.location).to_track_quat("-Z","Y").to_euler()
+bpy.ops.object.camera_add(location=hcenter + Vector((0,-1,0.02))*max(hsize*3.4,1.0))
+cam = bpy.context.object
+cam.rotation_euler = (hcenter-cam.location).to_track_quat("-Z","Y").to_euler()
+cam.data.type = "ORTHO"
+cam.data.ortho_scale = max(hsize*1.35,0.5)
+scene.camera = cam
+for key in mesh.data.shape_keys.key_blocks:
+    key.value = 0.0
+scene.render.filepath = os.path.join(out_dir,"emma-facial-neutral-preview.png")
+bpy.ops.render.render(write_still=True)
+mesh.data.shape_keys.key_blocks["jawOpen"].value = 1.0
+scene.render.filepath = os.path.join(out_dir,"emma-facial-jaw-open-preview.png")
+bpy.ops.render.render(write_still=True)
+mesh.data.shape_keys.key_blocks["jawOpen"].value = 0.0
+mesh.data.shape_keys.key_blocks["eyeBlinkLeft"].value = 1.0
+mesh.data.shape_keys.key_blocks["eyeBlinkRight"].value = 1.0
+scene.render.filepath = os.path.join(out_dir,"emma-facial-blink-preview.png")
+bpy.ops.render.render(write_still=True)
+bpy.data.objects.remove(cam, do_unlink=True)
+
+# Re-import the exported GLB and verify that morph targets survived glTF export.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+bpy.ops.import_scene.gltf(filepath=candidate)
+reimport_meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.data.shape_keys]
+exported_keys = sorted({k.name for o in reimport_meshes for k in o.data.shape_keys.key_blocks[1:]})
+missing = sorted(set(names) - set(exported_keys))
+if missing:
+    raise RuntimeError("Exported GLB lost shape keys: " + ", ".join(missing))
+
 with open(os.path.join(out_dir,"emma-facial-rig-candidate.json"),"w",encoding="utf-8") as f:
  json.dump(report,f,indent=2)
 print(json.dumps(report,indent=2))
