@@ -19,12 +19,9 @@ ENGLISH Ω has two separate clients:
 
 ### Android build pipeline
 
-The GitHub Actions workflow at .github/workflows/android-build.yml downloads and verifies:
-- Qwen2.5 0.5B Instruct GGUF (Q4_K_M)
-- Whisper tiny.en model
-- Kokoro English model assets and sherpa-onnx Android AAR
+The GitHub Actions workflow at .github/workflows/android-build.yml fetches the sherpa-onnx Android AAR, builds a debug APK, runs unit tests, verifies the JNI entry points for both ABIs, and uploads the APK as an Actions artifact.
 
-It then builds a debug APK, runs unit tests, checks that model assets and JNI entry points for both ABIs are packaged, and uploads the APK as an Actions artifact.
+Large AI model weights are **not embedded in the base APK**. Open **Settings → Local models** inside the Android app to download and install Qwen2.5 0.5B Instruct GGUF, Whisper tiny.en, and Kokoro English individually. Qwen and Whisper downloads are SHA-256 verified; the Kokoro archive is checked for its required runtime files and safe extraction. Models are stored in app-private storage and remain available offline after installation.
 
 **Build verification status:** check the latest [Android debug build](https://github.com/diyardirbas12-source/English-omega/actions/workflows/android-build.yml). A successful CI build verifies packaging and compilation, but does not replace installation and runtime testing on a physical Android device. The debug APK is not a signed production release.
 
@@ -33,12 +30,12 @@ It then builds a debug APK, runs unit tests, checks that model assets and JNI en
 - The local Qwen model is deliberately small; response speed and quality depend on the phone's RAM, CPU and thermal limits.
 - Whisper model included by CI is English-only (tiny.en).
 - Kokoro speech playback is offline; the animated audio-level visualizer is not phoneme-accurate human lip synchronization.
-- The model files are downloaded by CI and bundled into the APK; they are not stored in Git history.
+- Model weights are downloaded on demand from the in-app model manager and stored in app-private storage; they are not bundled in the base APK or committed to Git history.
 - Verify upstream model and runtime licenses and notices before redistribution.
 
 ## PWA implementation
 
-The separate web edition in docs/ includes:
+The browser edition in docs/ includes:
 - Arabic RTL responsive interface and Emma coach screen.
 - CEFR level and topic selection.
 - Context-aware conversation requests through an optional OpenAI-compatible endpoint.
@@ -48,7 +45,7 @@ The separate web edition in docs/ includes:
 - Local persistence, JSON export, optional Supabase sync, PWA manifest and service worker.
 - Automated smoke tests for the manifest, required UI elements and JavaScript syntax.
 
-The PWA is not equivalent to the native offline AI client: browser speech support varies by device, and a generative LLM endpoint must be provided separately.
+The PWA is not equivalent to the native offline AI client: browser speech support varies by device, and a generative LLM endpoint must be provided separately. The in-app local model manager is available only in the Android app.
 
 ### Publish the PWA
 
