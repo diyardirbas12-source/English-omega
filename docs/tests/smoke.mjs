@@ -12,6 +12,12 @@ const html = read(resolve(docsDir, 'index.html'));
 const manifestText = read(resolve(docsDir, 'manifest.webmanifest'));
 const manifest = JSON.parse(manifestText);
 const sw = read(resolve(docsDir, 'sw.js'));
+const emma3d = read(resolve(docsDir, 'emma-3d.js'));
+new Script(emma3d, { filename: 'docs/emma-3d.js' });
+assert.ok(html.includes('three@0.160.0/build/three.min.js'), 'Pinned Three.js runtime is declared');
+assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
+assert.ok(emma3d.includes('new THREE.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
+assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D rig accepts conversation and mouth states');
 
 function validateInlineScript(source, label) {
   const start = source.indexOf('<script>');
@@ -24,7 +30,8 @@ validateInlineScript(html, 'docs/index.html');
 for (const [file, expected] of [
   ['index.html', html],
   ['manifest.webmanifest', manifestText],
-  ['sw.js', sw]
+  ['sw.js', sw],
+  ['emma-3d.js', emma3d]
 ]) {
   const embedded = read(resolve(androidPwaDir, file));
   assert.equal(embedded, expected, 'Android embedded PWA must match docs/' + file);
