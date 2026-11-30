@@ -98,8 +98,8 @@ class OfflineModelInstaller(context: Context) {
                     try {
                         extractTarBz2Safely(temp, target)
                         downloadKokoroLexicon(target)
-                        check(File(target, "model.onnx").isFile && File(target, "tokens.txt").isFile &&
-                            File(target, "voices.bin").isFile && File(target, "lexicon-en-us.txt").isFile &&
+                        check(listOf("model.onnx", "tokens.txt", "voices.bin", "lexicon-en-us.txt")
+                            .all { name -> File(target, name).let { it.isFile && it.length() > 0L } } &&
                             File(target, "espeak-ng-data").isDirectory) {
                             "Kokoro archive is incomplete: model, tokens, voices and eSpeak data are required."
                         }
