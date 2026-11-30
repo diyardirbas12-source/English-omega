@@ -76,8 +76,8 @@
     const cavity=ellipsoid(mouthDark,[0,0,.018],[.17,.035,.035],mouth);
     const upper=ellipsoid(lip,[0,.027,.045],[.18,.027,.045],mouth);
     const lower=ellipsoid(lip,[0,-.035,.047],[.155,.025,.04],mouth);
-    const jaw=new T.Group(); jaw.position.set(0,-.43,.39); root.add(jaw);
-    ellipsoid(skin,[0,-.11,.16],[.34,.22,.28],jaw);
+    const jaw=new T.Group(); jaw.position.set(0,-.43,.57); root.add(jaw);
+    ellipsoid(skin,[0,-.15,0],[.32,.19,.045],jaw);
     const state={name:"idle",mouth:0,width:1,viseme:"rest",t:0,blink:0,expression:"neutral"};
     const resize=()=>{if(disposed)return;const W=Math.max(160,face.clientWidth||220),H=Math.max(190,face.clientHeight||250);camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H,false);};
     const observer=new ResizeObserver(resize); observer.observe(face);
@@ -97,7 +97,7 @@
       lower.scale.set(.155*width,.018+o*.026,.04); lower.position.y=-.035-o*.018;
       jaw.rotation.x=-o*.16;
       const blink=Math.max(state.blink,state.t%4.7<.14?Math.sin((state.t%4.7)/.14*Math.PI):0);
-      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking ? .025 : 0)+(listening ? .012 : 0);}
+      for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking ? .025 : 0)+(listening ? .012 : 0);e.brow.rotation.z=(e.brow.position.x<0?-.08:.08)+(thinking?(e.brow.position.x<0?.08:-.08):0);}
       renderer.render(scene,camera);
     }
     function resume(){if(canRun()&&!frame)animate();}
