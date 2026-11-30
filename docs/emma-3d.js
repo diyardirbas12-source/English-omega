@@ -18,6 +18,7 @@
     const scene=new T.Scene(), camera=new T.PerspectiveCamera(29,w/h,.1,30);
     camera.position.set(0,.05,7.2);
     const root=new T.Group(); scene.add(root);
+    const modelRoot=new T.Group(); scene.add(modelRoot); modelRoot.visible=false;
     scene.add(new T.HemisphereLight(0xeaf2ff,0x44302d,2.1));
     const key=new T.DirectionalLight(0xffe2d0,2.3); key.position.set(-3,4,6); scene.add(key);
     const fill=new T.DirectionalLight(0x9ec8ff,1.1); fill.position.set(4,1,-3); scene.add(fill);
@@ -81,10 +82,63 @@
     ellipsoid(skin,[0,-.15,0],[.32,.19,.045],jaw);
     const state={name:"idle",mouth:0,width:1,viseme:"rest",t:0,blink:0,expression:"neutral"};
     const visemePresets={rest:[0,1],neutral:[0,1],open:[.62,.96],wide:[.12,1.32],round:[.42,.72],closed:[0,.82],teeth:[.2,1.02]};
+    let modelLoaded=false,modelMixer=null,modelMorphTargets=[];
+    const modelClock=new T.Clock();
+    const morphAliases={open:["jawopen","mouthopen","visemeaa","aa"],wide:["mouthwide","mouthsmile","visemei","visime"],round:["mouthfunnel","mouthpucker","visemeo","visime"],closed:["mouthclose","visimepp","pp"],teeth:["visimeff","visimeth","mouthteeth"]};
+    function applyModelViseme(shape){
+      if(!modelLoaded)return;
+      const aliases=morphAliases[shape]||[];
+      for(const item of modelMorphTargets){
+        const weights=item.mesh.morphTargetInfluences;
+        if(!weights)continue;
+        for(let i=0;i<weights.length;i++)weights[i]=0;
+        for(const alias of aliases){
+          const index=item.names[alias];
+          if(index!==undefined){weights[index]=shape==="open"?.78:shape==="wide"?.72:shape==="round"?.78:shape==="closed"?.92:.72;break;}
+        }
+      }
+    }
     const resize=()=>{if(disposed)return;const W=Math.max(160,face.clientWidth||220),H=Math.max(190,face.clientHeight||250);camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H,false);};
     const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null; observer?.observe(face); window.addEventListener("resize",resize,{passive:true});
     const reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     let frame=0,disposed=false,contextLost=false,inView=true;
+    function loadBaseModel(){
+      if(!T.GLTFLoader){face.dataset.emmaModelStatus="loader-missing";return;}
+      const loader=new T.GLTFLoader();
+      loader.load("./emma-assets/emma-base-rigged.glb",gltf=>{
+        if(disposed)return;
+        const model=gltf.scene;
+        const bounds=new T.Box3().setFromObject(model);
+        const size=bounds.getSize(new T.Vector3());
+        const center=bounds.getCenter(new T.Vector3());
+        if(!size.y||!Number.isFinite(size.y)){face.dataset.emmaModelStatus="invalid-bounds";return;}
+        const scale=3.35/size.y;
+        model.scale.setScalar(scale);
+        model.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
+        modelRoot.add(model);
+        modelMorphTargets=[];
+        model.traverse(object=>{
+          if(object.isMesh&&object.morphTargetDictionary&&object.morphTargetInfluences){
+            const names={};
+            for(const [name,index] of Object.entries(object.morphTargetDictionary))names[name.toLowerCase().replace(/[^a-z0-9]/g,"")]=index;
+            modelMorphTargets.push({mesh:object,names});
+          }
+        });
+        if(gltf.animations?.length)modelMixer=new T.AnimationMixer(model);
+        modelLoaded=true;
+        modelRoot.visible=true;
+        root.visible=false;
+        face.dataset.emmaModelStatus="loaded";
+        face.dataset.emmaAnimationClips=gltf.animations.map(clip=>clip.name).join(",");
+        face.dataset.emmaMorphTargets=String(modelMorphTargets.reduce((n,item)=>n+Object.keys(item.names).length,0));
+        applyModelViseme(state.viseme);
+        renderer.render(scene,camera);
+      },undefined,error=>{
+        face.dataset.emmaModelStatus="load-failed";
+        console.warn("Emma GLB load failed; keeping procedural fallback.",error);
+      });
+    }
+    loadBaseModel();
     function canRun(){return !disposed&&!contextLost&&!document.hidden&&inView&&!reduced;}
     function stop(){if(frame)cancelAnimationFrame(frame);frame=0;}
     function animate(){
@@ -93,6 +147,8 @@
       root.rotation.y+=(Math.sin(state.t*.38)*.10+(listening ? .035 : 0)-root.rotation.y)*.035;
       root.rotation.x+=(Math.sin(state.t*.65)*.018-root.rotation.x)*.04;
       root.position.y=Math.sin(state.t*1.1)*.018+(talking?Math.sin(state.t*7)*.008:0);
+      modelRoot.rotation.y=root.rotation.y; modelRoot.rotation.x=root.rotation.x; modelRoot.position.y=root.position.y;
+      if(modelMixer)modelMixer.update(modelClock.getDelta());
       const preset=visemePresets[state.viseme]||visemePresets.neutral;
       const o=state.viseme==="closed"?Math.min(state.mouth,.025):clamp(Math.max(state.mouth,preset[0]));
       const width=clamp(state.width*preset[1],.55,1.45);
@@ -117,7 +173,7 @@
     const instance={
       setState(s){state.name=s;},
       setMouth(open,widthValue){state.mouth=clamp(open);state.width=clamp(widthValue||1,.55,1.45);},
-      setViseme(v){const key=String(v||"neutral").toLowerCase();state.viseme=Object.hasOwn(visemePresets,key)?key:"neutral";},
+      setViseme(v){const key=String(v||"neutral").toLowerCase();state.viseme=Object.hasOwn(visemePresets,key)?key:"neutral";applyModelViseme(state.viseme);},
       setExpression(v){state.expression=v;},
       blink(){state.blink=1;setTimeout(()=>{if(!disposed)state.blink=0;},130);},
       destroy(){if(disposed)return;disposed=true;stop();observer?.disconnect();window.removeEventListener("resize",resize);intersection?.disconnect();document.removeEventListener("visibilitychange",onVisibility);renderer.domElement.removeEventListener("webglcontextlost",onLost);renderer.domElement.removeEventListener("webglcontextrestored",onRestored);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});renderer.dispose();renderer.domElement.remove();instances.delete(face);}
@@ -133,7 +189,7 @@
     setExpression(v){instances.forEach(x=>x.setExpression(v));},
     blink(){instances.forEach(x=>x.blink());},
     destroy(){[...instances.values()].forEach(x=>x.destroy());},
-    status(){return{available:!!window.THREE,active:instances.size,facialRig:"procedural-3d-v2-viseme-shapes"};}
+    status(){return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:[...instances.keys()].some(face=>face.dataset.emmaModelStatus==="loaded"),facialRig:"GLB morph targets when supplied; procedural fallback otherwise"};}
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
   window.addEventListener("load",init,{once:true});
