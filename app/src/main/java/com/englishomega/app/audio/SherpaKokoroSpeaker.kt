@@ -46,7 +46,7 @@ object EnglishPhoneVisemeMapper {
             // Labiodental and dental fricatives require the lower lip/teeth or tongue/teeth cue.
             "f", "v", "θ", "ð", "th", "dh" -> "teeth"
             // Rounded vowels and labiovelar approximants.
-            "ow", "oy", "uh", "uw", "w", "u", "ʊ", "o", "ɔ", "ɒ", "ʊə" -> "round"
+            "ao", "ow", "oy", "uh", "uw", "w", "u", "ʊ", "o", "ɔ", "ɒ", "ʊə" -> "round"
             // Open/back vowels and diphthongs beginning with an open vowel.
             "aa", "ae", "ah", "ao", "aw", "ay", "ɑ", "ʌ", "ə", "ɐ", "a", "æ" -> "open"
             // Front vowels, affricates and sibilants use a spread/narrow visible mouth.
