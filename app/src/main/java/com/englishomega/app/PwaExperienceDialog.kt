@@ -82,7 +82,7 @@ private class NativeLearningBridge(
             .put("whisperReady", engines.isWhisperLoaded)
             .put("whisperBytes", whisper?.length() ?: 0L)
             .put("kokoroInstalled", speaker.isModelInstalled())
-            .put("kokoroReady", speaker.isModelInstalled())
+            .put("kokoroReady", speaker.isInitialized())
             .put("kokoroBytes", if (kokoroDir.exists()) kokoroDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L)
             .toString()
     }.getOrElse { "{}" }
