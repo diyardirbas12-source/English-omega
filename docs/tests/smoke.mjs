@@ -42,6 +42,7 @@ assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the loc
 assert.ok(emma3d.includes('loader.load("./emma-assets/emma-base-rigged.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma avatar loads the imported GLB and hides the procedural placeholder on success');
 assert.ok(emma3d.includes('headBone') && emma3d.includes('const scale=4.4/size.y'), 'Emma GLB is framed around the head and upper body rather than the full-body A-pose');
 assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDictionary'), 'Emma sends viseme weights to matching GLB morph targets when present');
+assert.ok(emma3d.includes('hasUsableFacialRig') && emma3d.includes('loaded-no-facial-morphs') && emma3d.includes('root.visible=!hasUsableFacialRig'), 'Emma preserves the animated procedural face when the imported GLB lacks a complete facial viseme rig');
 assert.ok(emma3d.includes('morphTargetCount') && emma3d.includes('animationClips') && emma3d.includes('modelStatus'), 'Emma exposes model, morph-target and animation diagnostics');
 assert.ok(emma3d.includes('load-failed') && emma3d.includes('keeping procedural fallback'), 'Emma retains the procedural fallback if GLB loading fails');
 assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
