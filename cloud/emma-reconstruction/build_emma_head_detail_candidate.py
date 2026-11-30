@@ -39,7 +39,7 @@ while remaining:
         coords=[v.co for v in comp]
         cmn=[min(p[k] for p in coords) for k in range(3)]
         cmx=[max(p[k] for p in coords) for k in range(3)]
-        head_component_count=sum(1 for v in comp if any(g.group==vg.index and g.weight>=.10 for g in v.groups))
+        head_component_count=sum(1 for v in comp if any(g.group==vg.index and g.weight>=.10 for g in head_mesh.data.vertices[v.index].groups))
         components.append({"verts":len(comp),"head_weighted_verts":head_component_count,
           "min":cmn,"max":cmx,"center":[(cmn[k]+cmx[k])*.5 for k in range(3)]})
 bm_src.free()
@@ -245,8 +245,8 @@ for i in range(44):
     hair_lock_count+=1
 # Add a dense, softly wavy rear curtain so the back silhouette has volume rather
 # than a sparse set of wires. All of these curves are behind the skull.
-for i in range(17):
-    u=-.44+.88*i/16
+for i in range(24):
+    u=-.44+.88*i/23
     pts=[]
     for j in range(7):
         t=j/6
