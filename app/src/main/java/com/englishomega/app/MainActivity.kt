@@ -257,16 +257,7 @@ private fun EnglishOmegaApp() {
             }
         }
         conversationReady = true
-        status = "جارٍ تثبيت نماذج الذكاء الاصطناعي المضمّنة داخل التطبيق…"
-        val bundled = withContext(Dispatchers.IO) {
-            com.englishomega.app.models.BundledModelInstaller.install(context)
-        }
-        if (bundled.isFailure) {
-            status = "تعذر تجهيز النماذج المضمّنة: " + bundled.exceptionOrNull()?.message
-            tutorState = TutorState.OFFLINE
-            return@LaunchedEffect
-        }
-        status = "تم تجهيز ملفات النماذج؛ جارٍ تشغيل المحركات المحلية…"
+        status = "جارٍ فحص النماذج المحلية المثبّتة…"
         val modelRoot = java.io.File(context.filesDir, "models")
         val gguf = java.io.File(modelRoot, "llama").listFiles()
             ?.firstOrNull { it.isFile && it.extension.equals("gguf", true) && it.length() > 0L }
