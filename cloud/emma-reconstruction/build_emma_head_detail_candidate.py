@@ -1,0 +1,170 @@
+"""Permanent geometric Emma head refinement plus separate facial feature meshes.
+
+Builds an isolated GLB candidate from the licensed base. All head proportion changes
+are applied to mesh vertex coordinates (not Shape Keys). Facial details are separate
+meshes/curves parented to the Head bone where available. Coordinates are inferred from
+the measured Head vertex-group bounds and the four-view landmark guide.
+"""
+import bpy, os, json, math
+from mathutils import Vector
+
+SRC=os.environ.get("EMMA_GLB","app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb")
+OUT=os.environ.get("EMMA_OUT","docs/emma-assets")
+os.makedirs(OUT,exist_ok=True)
+bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
+bpy.ops.import_scene.gltf(filepath=SRC)
+head_mesh=bpy.data.objects.get("char1")
+if not head_mesh or head_mesh.type!="MESH": raise RuntimeError("char1 mesh not found")
+vg=head_mesh.vertex_groups.get("Head")
+if not vg: raise RuntimeError("Head vertex group not found")
+head_ids=[v.index for v in head_mesh.data.vertices if any(g.group==vg.index and g.weight>=.35 for g in v.groups)]
+if len(head_ids)<1000: raise RuntimeError("Insufficient weighted head vertices")
+co=[head_mesh.data.vertices[i].co.copy() for i in head_ids]
+lo=Vector([min(p[k] for p in co) for k in range(3)])
+hi=Vector([max(p[k] for p in co) for k in range(3)])
+W=hi.x-lo.x; H=hi.z-lo.z; D=hi.y-lo.y; cx=(lo.x+hi.x)/2
+if min(W,H,D)<=1e-5: raise RuntimeError("Degenerate head bounds")
+front=lo.y
+def gauss(x,z,px,pz,sx,sz):
+    return math.exp(-.5*(((x-px)/sx)**2+((z-pz)/sz)**2))
+def head_weight(v):
+    try: w=vg.weight(v.index)
+    except RuntimeError: return 0.0
+    depth=max(0.0,min(1.0,1.0-(v.co.y-front)/(D*.43)))
+    return w*depth*depth
+# Permanent sculpt: oval lower-face taper, subtle cheek volume, eye sockets,
+# narrow nasal bridge/tip, philtrum/lip support and chin contour.
+sculpted=0; max_delta=0.0
+for v in head_mesh.data.vertices:
+    w=head_weight(v)
+    if w<.025: continue
+    p=v.co.copy(); x,z=p.x,p.z
+    lower=max(0,min(1,(lo.z+H*.62-z)/(H*.34)))
+    jaw=gauss(x,z,cx,lo.z+H*.29,W*.36,H*.22)
+    cheek=gauss(x,z,cx-W*.22,lo.z+H*.53,W*.12,H*.11)+gauss(x,z,cx+W*.22,lo.z+H*.53,W*.12,H*.11)
+    socket=gauss(x,z,cx-W*.18,lo.z+H*.69,W*.105,H*.075)+gauss(x,z,cx+W*.18,lo.z+H*.69,W*.105,H*.075)
+    bridge=gauss(x,z,cx,lo.z+H*.56,W*.052,H*.18)
+    tip=gauss(x,z,cx,lo.z+H*.49,W*.068,H*.052)
+    chin=gauss(x,z,cx,lo.z+H*.17,W*.16,H*.085)
+    mouth=gauss(x,z,cx,lo.z+H*.39,W*.13,H*.045)
+    dx=-(x-cx)*.055*lower*jaw
+    dy=(-D*.012*cheek)+(D*.010*socket)-D*(.018*bridge+.025*tip+.012*chin+.004*mouth)
+    dz=H*.002*chin
+    delta=Vector((dx,dy,dz))*w
+    if delta.length>1e-8:
+        v.co+=delta; sculpted+=1; max_delta=max(max_delta,delta.length)
+
+# Materials
+def mat(name,color,rough=.45,metal=0):
+    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+    bs=m.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value=(*color,1)
+    bs.inputs["Roughness"].default_value=rough
+    bs.inputs["Metallic"].default_value=metal
+    return m
+skin=mat("Emma_Skin_Detail",(0.72,.43,.34),.48)
+iris=mat("Emma_Blue_Green_Iris",(.12,.42,.43),.28)
+pupil=mat("Emma_Pupil",(0.012,.018,.02),.2)
+lipmat=mat("Emma_Rose_Lips",(.55,.16,.22),.34)
+dark=mat("Emma_Eyelid_Lashline",(.12,.055,.05),.38)
+def uv(name,loc,scale,material,seg=40,rings=24):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg,ring_count=rings,radius=1,location=loc)
+    o=bpy.context.object; o.name=name; o.scale=scale; o.data.materials.append(material)
+    for p in o.data.polygons:p.use_smooth=True
+    return o
+def curve(name,points,radius,material):
+    c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.resolution_u=16
+    c.bevel_depth=radius; c.bevel_resolution=4
+    s=c.splines.new("BEZIER"); s.bezier_points.add(len(points)-1)
+    for b,pt in zip(s.bezier_points,points):
+        b.co=pt; b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
+    o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
+    return o
+# Facial feature placement in local mesh coordinates; negative Y is the face.
+eye_z=lo.z+H*.69; eye_dx=W*.18; eye_y=front-D*.015
+created=[]
+for side,label in [(-1,"L"),(1,"R")]:
+    ex=cx+side*eye_dx
+    # Almond-like eyeball base and iris/pupil disks facing forward.
+    created.append(uv("Emma_Eyeball_"+label,(ex,eye_y-D*.035,eye_z),(W*.073,D*.036,H*.034),skin))
+    created.append(uv("Emma_Iris_"+label,(ex,eye_y-D*.070,eye_z),(W*.027,D*.009,H*.026),iris,32,20))
+    created.append(uv("Emma_Pupil_"+label,(ex,eye_y-D*.079,eye_z),(W*.012,D*.006,H*.016),pupil,28,16))
+    # Curved upper/lower eyelid rims.
+    for upper in (True,False):
+        pts=[]
+        for t in range(7):
+            u=-1+2*t/6
+            x=ex+u*W*.078
+            z=eye_z+(1-u*u)*(H*(.022 if upper else -.017))
+            pts.append((x,eye_y-D*.078,z))
+        created.append(curve("Emma_"+("Upper" if upper else "Lower")+"Lid_"+label,pts,W*.0045,dark if upper else skin))
+# Nose: bridge, tip and subtle alar wings as individual smooth sculpt masses.
+nz=lo.z+H*.55; ny=front-D*.10
+created += [
+ uv("Emma_Nasal_Bridge",(cx,ny,nz),(W*.030,D*.085,H*.105),skin),
+ uv("Emma_Nasal_Tip",(cx,ny-D*.045,lo.z+H*.485),(W*.050,D*.055,H*.038),skin),
+ uv("Emma_Nostril_Wing_L",(cx-W*.043,ny-D*.025,lo.z+H*.474),(W*.026,D*.035,H*.023),skin),
+ uv("Emma_Nostril_Wing_R",(cx+W*.043,ny-D*.025,lo.z+H*.474),(W*.026,D*.035,H*.023),skin)
+]
+# Lips as two shaped curves; center fuller lower lip.
+mz=lo.z+H*.39; my=front-D*.085
+upper=[]; lower=[]
+for t in range(9):
+    u=-1+2*t/8; x=cx+u*W*.105
+    upper.append((x,my-D*.006,mz+H*(.010+0.010*(1-abs(u)))*(1-0.18*abs(u))))
+    lower.append((x,my-D*.008,mz-H*.010-H*.012*(1-abs(u)))
+created.append(curve("Emma_Upper_Lip",upper,W*.012,lipmat))
+created.append(curve("Emma_Lower_Lip",lower,W*.014,lipmat))
+# Ears: subtle side ellipsoids, positioned within head width.
+ear_z=lo.z+H*.56
+for side,label in [(-1,"L"),(1,"R")]:
+    created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
+# Parent facial detail pieces to armature Head bone if present.
+arm=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
+bone_parented=0
+if arm and arm.data.bones.get("Head"):
+    # Convert local mesh positions to world before bone parenting.
+    for o in created:
+        world=o.matrix_world.copy()
+        o.parent=arm; o.parent_type="BONE"; o.parent_bone="Head"
+        o.matrix_world=world
+        bone_parented+=1
+
+# Export isolated detailed-head candidate, keeping original untouched.
+scene=bpy.context.scene
+scene.render.engine="BLENDER_EEVEE_NEXT"
+scene.render.resolution_x=768; scene.render.resolution_y=768; scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG"
+# Use a head-focused camera and neutral studio lights.
+points=[head_mesh.matrix_world @ head_mesh.data.vertices[i].co for i in head_ids]
+mn=Vector([min(p[k] for p in points) for k in range(3)]); mx=Vector([max(p[k] for p in points) for k in range(3)])
+center=(mn+mx)*.5; size=max(mx[k]-mn[k] for k in range(3))
+for o in [o for o in scene.objects if o.type in {"LIGHT","CAMERA"}]:
+    bpy.data.objects.remove(o,do_unlink=True)
+for loc,power in [(center+Vector((-2,-3,2)),1000),(center+Vector((2,-2,1)),600),(center+Vector((0,2,1)),450)]:
+    bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object
+    l.data.energy=power; l.data.shape="DISK"; l.data.size=2
+    l.rotation_euler=(center-l.location).to_track_quat("-Z","Y").to_euler()
+bpy.ops.object.camera_add(location=center+Vector((0,-1,0))*max(size*3,1))
+cam=bpy.context.object; cam.data.type="ORTHO"; cam.data.ortho_scale=size*1.35
+scene.camera=cam
+for name,d in [("front",(0,-1,0)),("three-quarter",(-.707,-.707,0)),("profile",(-1,0,0)),("rear",(0,1,0))]:
+    d=Vector(d).normalized(); cam.location=center+d*max(size*3,1)
+    cam.rotation_euler=(center-cam.location).to_track_quat("-Z","Y").to_euler()
+    scene.render.filepath=os.path.join(OUT,"emma-head-detail-"+name+".png")
+    bpy.ops.render.render(write_still=True)
+glb=os.path.join(OUT,"emma-head-detail-candidate.glb")
+bpy.ops.export_scene.gltf(filepath=glb,export_format="GLB",export_image_format="JPEG",export_jpeg_quality=90)
+report={
+ "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
+ "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,
+ "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,
+ "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
+ "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
+ "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
+ "The base mesh hair is not yet replaced with a custom long wavy hairstyle.",
+ "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
+}
+with open(os.path.join(OUT,"emma-head-detail-report.json"),"w") as f: json.dump(report,f,indent=2)
+print(json.dumps(report,indent=2))
