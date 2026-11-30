@@ -1,0 +1,46 @@
+# Emma reference reconstruction specification
+
+Status: reference received; production reconstruction and device validation are not yet complete.
+
+## Reference observations
+
+The supplied 1536 x 864 reference is a four-view portrait sheet: frontal, three-quarter, profile, and rear. It shows the same adult female character in all four views.
+
+- Face: softly oval facial silhouette, gently tapered jaw and chin, balanced cheek volume, straight-to-soft nose bridge, medium-full natural lips, softly defined eyebrows.
+- Eyes: light blue/green irises, almond-shaped eyes, dark upper lash line, natural eyelid folds.
+- Hair: long, voluminous, wavy chestnut/dark brown hair; center-to-slightly-offset part; loose waves framing both cheeks; substantial rear hair volume reaching below the shoulder blades.
+- Skin: light warm-neutral complexion with natural, non-plastic shading.
+- Clothing visible in the reference: plain fitted black short-sleeve top with a modest rounded neckline.
+- Reference limitations: only head, neck, shoulders, upper torso, and hair are visible. Lower body, full-body proportions, shoes, and back clothing construction are not specified and must not be presented as reference-derived.
+
+## Required mesh and rig deliverables
+
+Create a custom head/neck mesh and hair mesh from the four views; do not relabel the generic Grab3D face as Emma. Keep the existing generic GLB as a fallback asset until the custom asset passes inspection.
+
+The exported GLB must contain actual morph targets (glTF morph targets / Blender Shape Keys), not only JavaScript transforms. Required semantic controls:
+
+- Jaw: `jawOpen`, `jawForward`, `jawLeft`, `jawRight`
+- Lips: `mouthClose`, `mouthFunnel`, `mouthPucker`, `mouthSmileLeft`, `mouthSmileRight`, `mouthFrownLeft`, `mouthFrownRight`, `mouthStretchLeft`, `mouthStretchRight`, `upperLipRaise`, `lowerLipDepress`, `lipPress`
+- Visemes: `viseme_sil`, `viseme_PP`, `viseme_FF`, `viseme_TH`, `viseme_DD`, `viseme_kk`, `viseme_CH`, `viseme_SS`, `viseme_nn`, `viseme_RR`, `viseme_aa`, `viseme_E`, `viseme_I`, `viseme_O`, `viseme_U`
+- Eyes and brows: `eyeBlinkLeft`, `eyeBlinkRight`, `eyeSquintLeft`, `eyeSquintRight`, `eyeWideLeft`, `eyeWideRight`, `browInnerUp`, `browOuterUpLeft`, `browOuterUpRight`, `browDownLeft`, `browDownRight`
+
+Use neutral/rest positions as the basis. Ensure morph targets preserve lip contact, eyelid closure, and cheek silhouette; avoid eyeball/eyelid intersections. Hair must be a separate optimized mesh with appropriate scalp coverage and weighted motion bones.
+
+## Runtime acceptance tests
+
+1. GLB structural inspection: non-zero facial morph target count; expected names present; finite vertex deltas; no NaN/Inf; valid skin weights; no unweighted unintended geometry.
+2. Render inspection: frontal, three-quarter, profile, and rear renders against the supplied reference. Compare silhouette, hairline, parting, wave volume, jaw/chin, nose projection, and eye spacing. A single attractive front render is insufficient.
+3. Android WebView: verify GLB load, morph target updates, frame time, memory, and graceful fallback on the target ARM64 device.
+4. Lip-sync: record audio playback-head timestamps and the exact morph-weight updates. Report median, p95, and maximum absolute timing error, missed intervals, and alignment fallback rate across at least 20 utterances. Do not label grapheme timing as phoneme alignment.
+5. Audio alignment: use the exact generated Kokoro waveform and transcript; validate returned phone intervals are monotonic, in-range, and mapped to supported visemes. Calibrate for AudioTrack output latency on-device before reporting accuracy.
+
+## Model packaging policy
+
+Keep the Android application package separate from large model weights. Publish versioned, independently downloadable model bundles with HTTPS, pinned SHA-256, size checks, free-space checks, safe extraction, atomic installation, and explicit model/license metadata. Do not silently substitute model quantizations. The chosen GGUF must be compatible with the app's llama.cpp build and the target device RAM; the Whisper model must be selected by measured RAM/latency/accuracy trade-off. Never claim that a model is bundled unless the APK inspection proves it.
+
+## Completion gates
+
+- No claim of Emma likeness before four-view visual review.
+- No claim of facial Shape Keys until the exported GLB morph target list is inspected.
+- No claim of lip-sync accuracy until on-device timing measurements are attached.
+- No claim of model inclusion until APK contents and model hashes are verified.
