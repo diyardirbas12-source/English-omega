@@ -88,7 +88,7 @@
     function animate(){
       if(!canRun()){stop();return;} frame=requestAnimationFrame(animate); state.t+=.016;
       const talking=state.name==="speaking", listening=state.name==="listening", thinking=state.name==="thinking";
-      root.rotation.y+=(Math.sin(state.t*.38)*.10+(listening?.035:0)-root.rotation.y)*.035;
+      root.rotation.y+=(Math.sin(state.t*.38)*.10+(listening ? .035 : 0)-root.rotation.y)*.035;
       root.rotation.x+=(Math.sin(state.t*.65)*.018-root.rotation.x)*.04;
       root.position.y=Math.sin(state.t*1.1)*.018+(talking?Math.sin(state.t*7)*.008:0);
       const o=clamp(state.mouth), width=clamp(state.width,.55,1.45);
