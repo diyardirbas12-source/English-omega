@@ -18,6 +18,30 @@ if not head_mesh or head_mesh.type!="MESH": raise RuntimeError("char1 mesh not f
 vg=head_mesh.vertex_groups.get("Head")
 if not vg: raise RuntimeError("Head vertex group not found")
 head_ids=[v.index for v in head_mesh.data.vertices if any(g.group==vg.index and g.weight>=.35 for g in v.groups)]
+# Identify disconnected source-mesh islands before attempting hair removal.
+# The licensed base combines skin and hair in one mesh object/material, so object-level
+# deletion is unsafe. Connected-component bounds are recorded for conservative removal.
+import bmesh
+bm_src=bmesh.new()
+bm_src.from_mesh(head_mesh.data)
+remaining=set(bm_src.verts)
+components=[]
+while remaining:
+    seed=remaining.pop()
+    stack=[seed]; comp=[seed]
+    while stack:
+        cur=stack.pop()
+        for edge in cur.link_edges:
+            other=edge.other_vert(cur)
+            if other in remaining:
+                remaining.remove(other); stack.append(other); comp.append(other)
+    if len(comp)>=12:
+        coords=[v.co for v in comp]
+        cmn=[min(p[k] for p in coords) for k in range(3)]
+        cmx=[max(p[k] for p in coords) for k in range(3)]
+        components.append({"verts":len(comp),"min":cmn,"max":cmx,
+          "center":[(cmn[k]+cmx[k])*.5 for k in range(3)]})
+bm_src.free()
 if len(head_ids)<1000: raise RuntimeError("Insufficient weighted head vertices")
 co=[head_mesh.data.vertices[i].co.copy() for i in head_ids]
 lo=Vector([min(p[k] for p in co) for k in range(3)])
@@ -240,13 +264,13 @@ roundtrip={
 report={
  "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"source_mesh_connected_components":components,
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "Procedural rear/top hair shell and 54 wavy chestnut curves are included; the original base-mesh hair remains underneath and has not been removed, so silhouette match is not yet approved.",
+ "Original base-mesh hair is part of the same mesh object and is being analyzed by connected components before safe deletion; see source_mesh_connected_components.",
  "Original base-mesh hair has not been removed; candidate must not be approved as Emma until that geometry is replaced and the four-view silhouette is visually matched.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
