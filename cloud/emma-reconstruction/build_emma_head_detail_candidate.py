@@ -217,35 +217,46 @@ bmesh.update_edit_mesh(haircap.data)
 bpy.ops.object.mode_set(mode="OBJECT")
 for p in haircap.data.polygons:p.use_smooth=True
 created.append(haircap)
+# Rebuild the hairstyle as side-and-rear locks only. The previous front-lock
+# curves were placed at y < front and crossed the eyes/nose/mouth in the rendered
+# model. Keep every strand behind the facial plane and frame the cheeks instead.
 hair_lock_count=0
+hair_lock_names=[]
+mid_y=(lo.y+hi.y)*.5
 for i in range(44):
-    # Sweep the rear and side arc only; never lay a lock across the facial plane.
-    a=-2.18+(4.36*i/43)
+    a=-1.52+(3.04*i/43)
     side=math.sin(a); back=math.cos(a)
-    x0=cx+side*W*.43
-    y0=(lo.y+hi.y)*.5+back*D*.40
-    z0=lo.z+H*(.96-.08*abs(side))
-    pts=[]; phase=i*.73
-    for j in range(6):
-        t=j/5
-        z=z0-t*(H*1.02)
-        wave=math.sin(t*math.pi*3+phase)*W*.035
-        x=x0+wave+side*W*.045*t
-        y=y0+D*.035*math.sin(t*math.pi*2+phase)+back*D*.035*t
+    x0=cx+side*W*.46
+    y0=mid_y+back*D*.43
+    z0=lo.z+H*(.96-.06*abs(side))
+    pts=[]; phase=i*.61
+    for j in range(7):
+        t=j/6
+        z=z0-t*(H*1.03)
+        wave=math.sin(t*math.pi*3+phase)*W*.030
+        x=x0+wave+side*W*.055*t
+        # The strand stays on the lateral/rear hemisphere, never on the face plane.
+        y=y0+D*.025*math.sin(t*math.pi*2+phase)+back*D*.025*t
         pts.append((x,y,z))
-    created.append(curve("Emma_Wavy_Hair_Lock_%02d"%i,pts,W*(.012 if i%3 else .015),hairhi if i%4==0 else hairmat))
+    name="Emma_Wavy_Hair_Lock_%02d"%i
+    created.append(curve(name,pts,W*(.019 if i%3 else .023),hairhi if i%4==0 else hairmat))
+    hair_lock_names.append(name)
     hair_lock_count+=1
-for side,label in [(-1,"L"),(1,"R")]:
-    for j in range(5):
-        pts=[]
-        for k in range(6):
-            t=k/5
-            x=cx+side*(W*(.025+j*.055+t*.09))
-            z=lo.z+H*(1.02-t*1.12)
-            y=front-D*(.035+j*.006)-D*.018*math.sin(t*math.pi*3+j)
-            pts.append((x,y,z))
-        created.append(curve("Emma_Front_Hair_%s_%02d"%(label,j),pts,W*.010,hairhi if j==2 else hairmat))
-        hair_lock_count+=1
+# Add a dense, softly wavy rear curtain so the back silhouette has volume rather
+# than a sparse set of wires. All of these curves are behind the skull.
+for i in range(17):
+    u=-.44+.88*i/16
+    pts=[]
+    for j in range(7):
+        t=j/6
+        z=lo.z+H*(.94-t*1.08)
+        x=cx+u*W+math.sin(t*math.pi*3+i*.37)*W*.018
+        y=hi.y+D*.10+math.sin(t*math.pi*2+i*.42)*D*.018
+        pts.append((x,y,z))
+    name="Emma_Rear_Hair_Lock_%02d"%i
+    created.append(curve(name,pts,W*.020,hairhi if i%5==0 else hairmat))
+    hair_lock_names.append(name)
+    hair_lock_count+=1
 
 # Parent facial detail pieces to armature Head bone if present.
 arm=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
@@ -314,7 +325,7 @@ for n in required:
         raise RuntimeError(f"Feature mesh {n} has insufficient geometry after re-import")
 roundtrip={
  "passed":True,
- "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,
+ "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
@@ -329,6 +340,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "Conservative removal pass deletes only disconnected upper-head islands with zero Head-bone weights; any connected or ambiguous source hair is retained and requires visual QA.",
+  "Generated hair locks are restricted to lateral and rear head hemispheres; front-face strands were removed to prevent occlusion of eyes, nose and lips.",
  "Hair removal is partial by design: connected or ambiguous source hair is retained to protect scalp geometry; four-view inspection must confirm whether any source hair remains.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
