@@ -158,9 +158,11 @@ $userText
                     )
                     check(played) { "تعذر توليد أو تشغيل صوت Emma." }
                     callback("onAudioLevel", "tts", "0")
+                    callback("onViseme", "tts", "rest")
                     callback("onStatus", "tts", "انتهى صوت Emma.")
                 } catch (e: Exception) {
                     callback("onAudioLevel", "tts", "0")
+                    callback("onViseme", "tts", "rest")
                     callback("onStatus", "tts", e.message ?: "تعذر تشغيل صوت Emma.", true)
                 }
             }
@@ -171,6 +173,7 @@ $userText
     fun stopSpeaking() {
         speaker.stopPlayback()
         callback("onAudioLevel", "tts", "0")
+        callback("onViseme", "tts", "rest")
         callback("onStatus", "tts", "تم إيقاف صوت Emma.")
     }
 
