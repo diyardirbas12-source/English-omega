@@ -13,6 +13,9 @@ const manifestText = read(resolve(docsDir, 'manifest.webmanifest'));
 const manifest = JSON.parse(manifestText);
 const sw = read(resolve(docsDir, 'sw.js'));
 const emma3d = read(resolve(docsDir, 'emma-3d.js'));
+const threeRuntime = read(resolve(docsDir, 'vendor/three.min.js'));
+assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Local Three.js runtime is present');
+assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
 assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
@@ -31,7 +34,8 @@ for (const [file, expected] of [
   ['index.html', html],
   ['manifest.webmanifest', manifestText],
   ['sw.js', sw],
-  ['emma-3d.js', emma3d]
+  ['emma-3d.js', emma3d],
+  ['vendor/three.min.js', threeRuntime]
 ]) {
   const embedded = read(resolve(androidPwaDir, file));
   assert.equal(embedded, expected, 'Android embedded PWA must match docs/' + file);
