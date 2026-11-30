@@ -45,6 +45,8 @@ assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D r
 assert.ok(emma3d.includes('headGeo') && emma3d.includes('SphereGeometry'), 'Emma has independent 3D head geometry');
 assert.ok(emma3d.includes('const eyes=[]') && emma3d.includes('const jaw=new T.Group()') && emma3d.includes('eyes.push({eye,lid,brow,side})'), 'Emma has independently rigged eyes, brows and jaw');
 assert.ok(emma3d.includes('setViseme') && emma3d.includes('state.blink') && html.includes('window.Emma3D?.setViseme(shape)'), 'Emma supports visemes and eyelid animation connected to PWA');
+assert.ok(emma3d.includes('visemePresets') && emma3d.includes('state.viseme==="closed"') && emma3d.includes('teeth.scale.set'), 'Emma visemes change mouth aperture, width, closed lips and visible teeth geometry');
+assert.ok(emma3d.includes('procedural-3d-v2-viseme-shapes'), 'Emma exposes the updated viseme facial rig version');
 assert.ok(!emma3d.includes('new T.PlaneGeometry'), 'Emma face is not a flat portrait texture');
 assert.ok(emma3d.includes('visibilitychange') && emma3d.includes('webglcontextlost'), 'Emma renderer pauses in background and handles WebGL loss');
 assert.ok(emma3d.includes('face.classList.add("emma-3d-ready")') && emma3d.includes('webglcontextrestored'), 'Emma restores the 3D canvas after WebGL context recovery');
