@@ -36,7 +36,7 @@ The procedural Three.js head is only a temporary runtime fallback. The productio
 
 ## Current implementation status
 
-- `emma-3d.js` remains a procedural placeholder, not a photorealistic scan or reference-matched production model.
-- The procedural runtime maps `rest`, `neutral`, `open`, `wide`, `round`, `closed` and `teeth` visemes to mouth geometry presets. The Android aligner now supplies phone intervals when available, but this rig is not yet a production blendshape model.
+- The repository contains a generic rigged GLB base, and the PWA/Android runtime now loads it through a locally vendored Three.js GLTFLoader. The procedural avatar is retained only as a load-failure fallback. The imported base is not a photorealistic scan or a reference-matched Emma model.
+- The runtime attempts to map `rest`, `neutral`, `open`, `wide`, `round`, `closed` and `teeth` visemes to matching named GLB morph targets when present. The generic base's facial morph targets have not yet been verified; if none exist, the imported model will not have actual lip deformation. The procedural fallback still has approximate mouth geometry. The Android aligner supplies phone intervals only when its model installs and alignment succeeds; device timing is not yet verified.
 - Android Kokoro now attempts local English MFA forced alignment on the generated waveform and transcript, and schedules phone intervals against the playback clock. Grapheme timing remains a fallback if alignment cannot be installed or computed; physical-device timing accuracy is not yet verified.
-- The reference sheet is documented here but is not yet embedded as a model texture or converted into a GLB. Do not claim that a production character model has been delivered until the GLB exists and passes the acceptance checks above.
+- The reference sheet is documented here but has not been used to sculpt or texture the generic GLB. The imported GLB exists and is wired into the runtime, but it does not yet satisfy the reference-matching acceptance checks. Do not claim that the final Emma character has been delivered.
