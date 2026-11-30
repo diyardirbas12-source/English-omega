@@ -44,7 +44,7 @@ The app bundles sherpa-onnx AAR 2.0.3. Its tagged Kotlin API contains `ForcedAli
 
 Implementation now present:
 - `OfflineForcedAligner` downloads the English MFA model on first Kokoro speech, checks HTTPS, download/expanded-size limits and archive paths, extracts into app-private storage and validates required files.
-- Kokoro's generated waveform and exact transcript are passed to Sherpa's phone-tier forced aligner. The waveform is resampled to 16 kHz for the English MFA acoustic model.
+- Kokoro's generated waveform and exact transcript are passed to Sherpa's phone-tier forced aligner. The original Kokoro waveform and its actual sample rate are passed to Sherpa; Sherpa performs the acoustic model's required internal resampling.
 - Phone intervals are converted to `AlignedPhone` and scheduled against `AudioTrack.playbackHeadPosition`.
 - Grapheme timing remains a fallback only if model download or alignment fails. In that case the app continues speaking, but does not claim that the utterance was phoneme-aligned.
 - Audio-level callbacks now measure samples that have passed the playback head, not merely queued samples.
@@ -53,7 +53,7 @@ The model package's English MFA sources are licensed CC BY 4.0; include attribut
 
 ## 3. Playback synchronization
 
-The playback loop now accepts optional `AlignedPhone(phone, startSeconds, endSeconds)` records and maps ARPABET phones to Emma's viseme groups. It uses `AudioTrack.playbackHeadPosition / sampleRate` as the playback clock. This is the intended integration point for forced-aligner output.
+The playback loop now accepts optional `AlignedPhone(phone, startSeconds, endSeconds)` records and maps the IPA-like MFA phone labels (plus ARPABET aliases) to Emma's viseme groups. It uses `AudioTrack.playbackHeadPosition / sampleRate` as the playback clock. This is the intended integration point for forced-aligner output.
 
 Current limitations:
 - The ForcedAligner is integrated in the Android Kotlin path, but no successful device run has yet been recorded in this repository.
@@ -75,4 +75,4 @@ Validation:
 - sherpa-onnx Android forced-alignment app and English MFA model variants: https://k2-fsa.github.io/sherpa/onnx/forced-alignment/android.html
 - Kokoro timestamp example: https://github.com/thewh1teagle/kokoro-onnx/blob/main/examples/with_timestamps.py
 
-Kokoro models expose phone durations only when the ONNX export has a duration output. The currently installed sherpa-onnx Kokoro package must not be assumed to expose those timings through its OfflineTts API. The forced-aligner route is wired into the Android Kotlin playback path using the v2.0.3 AAR. API availability is confirmed by the upstream v2.0.2 release notes; the app's own compile and on-device execution still require CI/device verification.
+Kokoro models expose phone durations only when the ONNX export has a duration output. The currently installed sherpa-onnx Kokoro package must not be assumed to expose those timings through its OfflineTts API. The forced-aligner route is wired into the Android Kotlin playback path using the v2.0.3 AAR. API availability is confirmed by the upstream v2.0.2 release notes and official Java example; the app's own compile and on-device execution still require CI/device verification.
