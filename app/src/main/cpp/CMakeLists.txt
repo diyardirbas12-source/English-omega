@@ -6,6 +6,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Statically link llama.cpp, whisper.cpp and GGML into the single JNI library.
+# Android then needs to package only libenglishomega_native.so from this build.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+
 # Keep the Android build CPU-only and omit upstream command-line tools/tests.
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
