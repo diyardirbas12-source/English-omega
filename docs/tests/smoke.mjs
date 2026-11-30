@@ -24,6 +24,7 @@ assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is de
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
 assert.ok(html.includes('id="nativeModels"') && html.includes('installRecommendedModel') && html.includes('onModelProgress') && html.includes('onModelResult'), 'Android PWA exposes model download, progress and result handling');
 assert.ok(nativeBridge.includes('fun getModelStatus()') && nativeBridge.includes('fun installRecommendedModel') && !nativeBridge.includes('BundledModelInstaller'), 'Android bridge manages on-demand models without mandatory bundled weights');
+assert.ok(nativeBridge.includes('ensureLlamaReady()') && nativeBridge.includes('ensureWhisperReady()') && nativeBridge.includes('ensureKokoroReady()') && nativeBridge.includes('loaded lazily'), 'Large native models load only when their feature is first used');
 assert.ok(modelInstaller.includes('OfflineModelKind.KOKORO_ZIP -> File(appFilesDir, "tts")'), 'Kokoro installs into the directory used by its runtime');
 assert.ok(androidWorkflow.includes('install on demand in-app') && !androidWorkflow.includes('Download and bundle offline AI models'), 'Android build does not package large model weights');
 assert.ok(html.includes('.emma-avatar.emma-3d-ready::after{display:none}') && html.trimEnd().endsWith('</html>'), 'Emma WebGL mouth fallback rule stays inside the document style and HTML closes cleanly');
