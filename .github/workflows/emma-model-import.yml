@@ -1,0 +1,77 @@
+name: Import Emma rigged GLB base
+
+on:
+  push:
+    branches: [emma-cloud-pipeline]
+    paths:
+      - ".github/workflows/emma-model-import.yml"
+      - "cloud/emma-reconstruction/selected-base-model.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: emma-glb-import
+  cancel-in-progress: false
+
+jobs:
+  fetch-validate-and-vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Download the selected free rigged GLB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/emma
+          curl --fail --location --retry 4 --retry-all-errors --user-agent "EnglishOmega-EmmaAssetPipeline/1.0" "https://grab3d.com/dl/woman-base-character-rigged/woman-base-character-rigged.glb" --output /tmp/emma/emma-base-rigged.glb
+          test "$(stat -c%s /tmp/emma/emma-base-rigged.glb)" -gt 1000000
+          test "$(head -c 4 /tmp/emma/emma-base-rigged.glb)" = "glTF"
+          sha256sum /tmp/emma/emma-base-rigged.glb | tee /tmp/emma/SHA256SUMS
+
+      - name: Validate GLB container and structure
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const b = fs.readFileSync('/tmp/emma/emma-base-rigged.glb');
+          if (b.toString('ascii',0,4)!=='glTF') throw new Error('Invalid GLB magic');
+          if (b.readUInt32LE(4)!==2) throw new Error('Expected glTF 2.0');
+          if (b.readUInt32LE(8)!==b.length) throw new Error('GLB length mismatch');
+          let p=12, json=null;
+          while(p<b.length){const n=b.readUInt32LE(p), type=b.readUInt32LE(p+4);p+=8;if(type===0x4e4f534a) json=JSON.parse(b.toString('utf8',p,p+n));p+=n;}
+          if(!json) throw new Error('Missing glTF JSON chunk');
+          const meshes=json.meshes||[], nodes=json.nodes||[], skins=json.skins||[], anim=json.animations||[];
+          if(!skins.length) throw new Error('Selected rigged GLB contains no skin/skeleton');
+          if(!anim.length) throw new Error('Expected walk/run animation clips are missing');
+          const report={asset:json.asset,meshCount:meshes.length,nodeCount:nodes.length,skinCount:skins.length,animations:anim.map(x=>x.name||'unnamed'),materials:(json.materials||[]).length,textures:(json.images||[]).length,bytes:b.length};
+          fs.writeFileSync('/tmp/emma/inspection.json',JSON.stringify(report,null,2));
+          console.log(JSON.stringify(report,null,2));
+          NODE
+
+      - name: Vendor GLB into Android and PWA assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/english_omega_pwa/emma-assets docs/emma-assets
+          install -m 0644 /tmp/emma/emma-base-rigged.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          install -m 0644 /tmp/emma/emma-base-rigged.glb docs/emma-assets/emma-base-rigged.glb
+          cp /tmp/emma/SHA256SUMS cloud/emma-reconstruction/emma-base-rigged.SHA256SUMS
+          cp /tmp/emma/inspection.json cloud/emma-reconstruction/emma-base-inspection.json
+          cat > cloud/emma-reconstruction/ASSET_IMPORT_STATUS.md <<'EOF'
+          # Emma GLB asset import status
+
+          The selected Grab3D rigged GLB has been downloaded by GitHub Actions and structurally checked as glTF 2.0. The workflow verifies a skin and animation clips before copying the binary to the Android WebView asset tree and the GitHub Pages PWA tree.
+
+          This is a base body asset only, not the final Emma character. It has not been sculpted to match Emma's reference face, hairstyle or clothing. Structural validation does not establish visual quality, correct skin weights, facial morph targets, lip-sync, or runtime compatibility on Android. See emma-base-inspection.json and emma-base-rigged.SHA256SUMS for fetched artifact metadata.
+
+          Next required production work: open in Blender, inspect mesh/armature/materials/animation, customize face/hair/clothing, create and test facial shape keys, export optimized GLB, and test in the actual Android WebView.
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb docs/emma-assets/emma-base-rigged.glb cloud/emma-reconstruction/emma-base-rigged.SHA256SUMS cloud/emma-reconstruction/emma-base-inspection.json cloud/emma-reconstruction/ASSET_IMPORT_STATUS.md
+          if git diff --cached --quiet; then echo "Asset already current; no commit needed."; else git commit -m "Import validated rigged GLB base for Emma"; git push origin "HEAD:${{ github.ref_name }}"; fi
