@@ -29,7 +29,7 @@ Acceptance:
 
 The repository now contains the selected generic Grab3D rigged GLB base (12,902,608 bytes; one mesh, one skin, 26 nodes, one material, three textures, and walk/run clips). It is copied into both Android's embedded PWA assets and the GitHub Pages PWA assets. A local Three.js GLTFLoader is vendored, loaded before `emma-3d.js`, and the avatar runtime now requests `./emma-assets/emma-base-rigged.glb`; on successful load it shows the GLB and hides the procedural placeholder. If loading fails, the procedural avatar remains as a fallback.
 
-This is a generic base character, not Emma's reference-matched appearance. It has not yet been visually inspected in Blender, remodeled, or checked for facial morph targets. The runtime applies viseme weights only when compatible named morph targets exist; it does not fabricate a claim of lip motion when they are absent. Do not label this base photorealistic or reference-identical.
+This is a generic base character, not Emma's reference-matched appearance. Blender inspection has now confirmed one 24-bone armature, a main mesh with 163,993 vertices and 300,000 polygons, walk/run actions, and zero shape keys on both mesh objects. The runtime checks for a usable open/closed/round-or-wide facial morph set before showing the imported GLB; because the current base has no shape keys, the procedural animated face remains visible instead of replacing it with a static model. The extra unweighted `Icosphere` mesh is recorded for further inspection. Do not label this base photorealistic or reference-identical.
 
 ## 2. Phone-level alignment
 
