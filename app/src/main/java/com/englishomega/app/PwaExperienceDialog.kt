@@ -243,6 +243,17 @@ $userText
                         },
                         onViseme = { shape ->
                             callback("onViseme", "tts", shape)
+                        },
+                        onAlignmentProgress = { percent ->
+                            callback("onStatus", "alignment", "تنزيل نموذج محاذاة الفونيمات: $percent%")
+                        },
+                        onAlignmentStatus = { mode ->
+                            val message = if (mode == "aligned") {
+                                "تم استخراج توقيتات الفونيمات من الصوت الفعلي."
+                            } else {
+                                "تعذرت المحاذاة الصوتية؛ تُستخدم حركة فم تقديرية لهذه الجملة."
+                            }
+                            callback("onStatus", "alignment", message)
                         }
                     )
                     check(played) { "تعذر توليد أو تشغيل صوت Emma." }
