@@ -116,16 +116,20 @@ jobs:
           install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
           test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
 
-      - name: Record visual inspection outputs
+      - name: Preserve inspection outputs even when acceptance is blocked
+        if: always()
         run: |
           cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
           # Blender GLB inspection
 
-          GitHub Actions imported the vendored GLB in Blender, enumerated mesh objects, armatures, bones, actions, materials, UV layers, vertex groups and existing shape keys, calculated bounds, and rendered four orthographic body views and four head-focused views in the neutral rest pose.
+          The CI job preserves generated inspection reports and four-view renders even when production acceptance fails. A failed acceptance gate is an intentional quality block, not permission to publish the candidate.
 
-          This is a technical inspection, not proof of facial similarity to Emma's reference. The report lists any existing shape keys; an empty list means facial expressions must still be authored. The previews are base-model inspection images, not a finished Emma character.
+          Current source limitation: the Grab3D base has one skinned mesh, one material, and all 163,993 vertices assigned to skeleton groups. The legacy hair cannot be safely isolated by deleting disconnected or unweighted islands. The pipeline therefore records zero legacy-hair vertices removed and refuses production promotion until a validated segmentation or replacement head asset is available.
+
+          Separate facial feature meshes are prototype geometry only. No watertight skin integration, calibrated reference comparison, or on-device visual approval is implied.
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb docs/emma-assets/emma-base-*-preview.png docs/emma-assets/emma-blender-inspection.json docs/emma-assets/emma-facial-rig-candidate.glb docs/emma-assets/emma-facial-rig-candidate.json docs/emma-assets/emma-facial-neutral-preview.png docs/emma-assets/emma-facial-jaw-open-preview.png docs/emma-assets/emma-facial-blink-preview.png docs/emma-assets/emma-facial-view-*.png docs/emma-assets/emma-sculpt-candidate.glb docs/emma-assets/emma-sculpt-candidate.json docs/emma-assets/emma-sculpt-candidate-*.png docs/emma-assets/emma-head-detail-candidate.glb docs/emma-assets/emma-head-detail-report.json docs/emma-assets/emma-head-detail-*.png cloud/emma-reconstruction/emma-reference-landmarks.json cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
-          if git diff --cached --quiet; then echo "Inspection outputs already current."; else git commit -m "Add Blender inspection and facial rig candidate outputs for Emma base"; git push origin "HEAD:${{ github.ref_name }}"; fi
+          git add -A docs/emma-assets cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          if [ -f app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb ]; then git add app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb; fi
+          if git diff --cached --quiet; then echo "No inspection outputs changed."; else git commit -m "Preserve Emma inspection diagnostics and renders"; git push origin "HEAD:${{ github.ref_name }}"; fi
