@@ -51,14 +51,15 @@ report["bounds"] = {"min": mins, "max": maxs, "dimensions": [maxs[i]-mins[i] for
 
 # Neutral studio preview, framed from the imported mesh bounds.
 center = Vector([(mins[i]+maxs[i])*0.5 for i in range(3)])
-try:
-    bpy.context.scene.render.engine = "BLENDER_EEVEE_NEXT"
-except TypeError:
-    bpy.context.scene.render.engine = "BLENDER_EEVEE"
+# Use CPU Cycles for deterministic headless rendering on GitHub runners.
+# EEVEE requires an EGL/OpenGL context that is not guaranteed on hosted runners.
 scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 16
 scene.render.resolution_x = 900
 scene.render.resolution_y = 900
-scene.render.resolution_percentage = 100
+scene.render.resolution_percentage = 80
 scene.render.image_settings.file_format = "PNG"
 scene.render.film_transparent = False
 scene.world.color = (0.055, 0.065, 0.085)
