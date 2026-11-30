@@ -156,6 +156,34 @@ for name,d in [("front",(0,-1,0)),("three-quarter",(-.707,-.707,0)),("profile",(
     bpy.ops.render.render(write_still=True)
 glb=os.path.join(OUT,"emma-head-detail-candidate.glb")
 bpy.ops.export_scene.gltf(filepath=glb,export_format="GLB",export_image_format="JPEG",export_jpeg_quality=90)
+# Mandatory GLB round-trip: clear the scene, re-import the exact exported file,
+# then verify facial feature objects and mesh geometry survived serialization.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+bpy.ops.import_scene.gltf(filepath=glb)
+reimported={o.name:o for o in bpy.data.objects}
+required=[
+ "Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Pupil_L","Emma_Pupil_R","Emma_Nasal_Bridge","Emma_Nasal_Tip",
+ "Emma_Nostril_Wing_L","Emma_Nostril_Wing_R","Emma_Ear_L","Emma_Ear_R"
+]
+missing=[n for n in required if n not in reimported]
+if missing:
+    raise RuntimeError("GLB round-trip lost required feature objects: "+", ".join(missing))
+mesh_features=[n for n in required if reimported[n].type=="MESH"]
+if len(mesh_features)<12:
+    raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
+for n in required:
+    obj=reimported[n]
+    if obj.type=="MESH" and (len(obj.data.vertices)<100 or len(obj.data.polygons)<100):
+        raise RuntimeError(f"Feature mesh {n} has insufficient geometry after re-import")
+roundtrip={
+ "passed":True,
+ "required_feature_objects":len(required),
+ "mesh_feature_objects":len(mesh_features),
+ "missing_objects":missing,
+ "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
+}
 report={
  "status":"permanent_head_sculpt_and_feature_geometry_candidate_not_likeness_approved",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
@@ -163,6 +191,7 @@ report={
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
+ "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "The base mesh hair is not yet replaced with a custom long wavy hairstyle.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
