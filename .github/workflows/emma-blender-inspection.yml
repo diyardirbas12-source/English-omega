@@ -102,7 +102,14 @@ jobs:
           assert g["front_face_occlusion_strands"] == 0
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
-          print("Permanent head sculpt, face-clear hair geometry and four-view outputs passed")
+          # Never publish a visually unverified candidate as the production Emma model.
+          a=d["acceptance"]
+          assert a["legacy_hair_removal"]["passed"], "BLOCKED: no legacy hair vertices were removed"
+          assert a["legacy_hair_removal"]["four_view_visual_confirmation"], "BLOCKED: scalp not visually cleared in four views"
+          assert a["facial_surface_integration"]["passed"], "BLOCKED: facial feature surfaces are not integrated"
+          assert a["reference_likeness"]["passed"], "BLOCKED: Emma likeness not calibrated against reference"
+          assert a["production_approved"], "BLOCKED: candidate has not passed all acceptance criteria"
+          print("Emma production acceptance criteria passed")
           PY
           # Publish the accepted prototype to the Android/PWA asset directory while
           # preserving emma-base-rigged.glb as the untouched source/fallback asset.
