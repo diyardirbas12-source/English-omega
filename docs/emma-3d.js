@@ -109,13 +109,22 @@
       loader.load("./emma-assets/emma-base-rigged.glb",gltf=>{
         if(disposed)return;
         const model=gltf.scene;
+        model.updateMatrixWorld(true);
         const bounds=new T.Box3().setFromObject(model);
         const size=bounds.getSize(new T.Vector3());
         const center=bounds.getCenter(new T.Vector3());
         if(!size.y||!Number.isFinite(size.y)){face.dataset.emmaModelStatus="invalid-bounds";return;}
-        const scale=3.35/size.y;
+        let headBone=null;
+        model.traverse(object=>{if(object.isBone&&/head/i.test(object.name)&&!headBone)headBone=object;});
+        const headAnchor=new T.Vector3();
+        if(headBone)headBone.getWorldPosition(headAnchor);
+        const focusY=headBone?headAnchor.y:bounds.min.y+size.y*.9;
+        const scale=4.4/size.y;
         model.scale.setScalar(scale);
-        model.position.set(-center.x*scale,-center.y*scale,-center.z*scale);
+        model.position.set(-center.x*scale,-focusY*scale+.35,-center.z*scale);
+        camera.position.set(0,.35,7.2);
+        camera.lookAt(0,.35,0);
+        camera.updateProjectionMatrix();
         modelRoot.add(model);
         modelMorphTargets=[];
         model.traverse(object=>{
