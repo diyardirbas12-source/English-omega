@@ -19,6 +19,7 @@ assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), '
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
 assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
 assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
+assert.ok(html.includes('id="nativeModels"') && html.includes('installRecommendedModel') && html.includes('onModelProgress') && html.includes('onModelResult'), 'Android PWA exposes model download, progress and result handling');
 assert.ok(html.includes('.emma-avatar.emma-3d-ready::after{display:none}') && html.trimEnd().endsWith('</html>'), 'Emma WebGL mouth fallback rule stays inside the document style and HTML closes cleanly');
 assert.ok(emma3d.includes('new T.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
 assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D rig accepts conversation and mouth states');
