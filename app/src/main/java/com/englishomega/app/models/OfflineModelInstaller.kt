@@ -75,12 +75,26 @@ class OfflineModelInstaller(context: Context) {
                 }
                 if (spec.kind == OfflineModelKind.KOKORO_ZIP) {
                     val target = File(destination, "kokoro-en-v0_19")
-                    extractTarBz2Safely(temp, target)
-                    downloadKokoroLexicon(target)
-                    check(File(target, "model.onnx").isFile && File(target, "tokens.txt").isFile &&
-                        File(target, "voices.bin").isFile && File(target, "lexicon-en-us.txt").isFile &&
-                        File(target, "espeak-ng-data").isDirectory) {
-                        "Kokoro archive is incomplete: model, tokens, voices and eSpeak data are required."
+                    val backup = File(destination, "kokoro-en-v0_19.previous")
+                    backup.deleteRecursively()
+                    if (target.exists()) check(target.renameTo(backup)) {
+                        "Could not preserve the previous Kokoro model before replacement."
+                    }
+                    try {
+                        extractTarBz2Safely(temp, target)
+                        downloadKokoroLexicon(target)
+                        check(File(target, "model.onnx").isFile && File(target, "tokens.txt").isFile &&
+                            File(target, "voices.bin").isFile && File(target, "lexicon-en-us.txt").isFile &&
+                            File(target, "espeak-ng-data").isDirectory) {
+                            "Kokoro archive is incomplete: model, tokens, voices and eSpeak data are required."
+                        }
+                        backup.deleteRecursively()
+                    } catch (error: Throwable) {
+                        target.deleteRecursively()
+                        if (backup.exists()) check(backup.renameTo(target)) {
+                            "Kokoro installation failed and the previous model could not be restored."
+                        }
+                        throw error
                     }
                     temp.delete()
                     onProgress(100)
@@ -95,7 +109,15 @@ class OfflineModelInstaller(context: Context) {
                         }
                         OfflineModelKind.KOKORO_ZIP -> Unit
                     }
-                    check(temp.renameTo(output)) { "Could not finalize model file." }
+                    val backup = File(output.parentFile, output.name + ".previous")
+                    if (backup.exists()) check(backup.delete()) { "Could not remove stale model backup." }
+                    val hadPrevious = output.exists()
+                    if (hadPrevious) check(output.renameTo(backup)) { "Could not preserve the previous model." }
+                    if (!temp.renameTo(output)) {
+                        if (hadPrevious) backup.renameTo(output)
+                        error("Could not finalize model file.")
+                    }
+                    backup.delete()
                     onProgress(100)
                     output
                 }
