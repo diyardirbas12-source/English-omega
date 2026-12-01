@@ -113,7 +113,15 @@
         const bounds=new T.Box3().setFromObject(model);
         const size=bounds.getSize(new T.Vector3());
         const center=bounds.getCenter(new T.Vector3());
-        if(!size.y||!Number.isFinite(size.y)){face.dataset.emmaModelStatus="invalid-bounds";return;}
+        if(!size.y||!Number.isFinite(size.y)){
+          if(!fallback){
+            face.dataset.emmaModelStatus="production-model-invalid";
+            loadAsset("./emma-assets/emma-base-rigged.glb",true);
+            return;
+          }
+          face.dataset.emmaModelStatus="invalid-bounds";
+          return;
+        }
         let headBone=null;
         model.traverse(object=>{if(object.isBone&&/head/i.test(object.name)&&!headBone)headBone=object;});
         const headAnchor=new T.Vector3();
