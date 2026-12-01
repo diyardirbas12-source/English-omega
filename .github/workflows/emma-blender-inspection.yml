@@ -103,21 +103,32 @@ jobs:
           assert g["front_face_occlusion_strands"] == 0
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
-          # Never publish a visually unverified candidate as the production Emma model.
+          # A generated candidate is not the same as a production-approved model.
+          # Keep the diagnostic build green when a human/reference gate is pending,
+          # but never copy an unapproved GLB into the Android/PWA production assets.
           a=d["acceptance"]
-          assert a["legacy_hair_removal"]["passed"], "BLOCKED: no legacy hair faces were removed"
-          assert a["legacy_hair_removal"]["removed_faces"] >= 50, a["legacy_hair_removal"]
-          assert a["legacy_hair_removal"]["head_faces_tested"] >= 100, a["legacy_hair_removal"]
-          assert a["legacy_hair_removal"]["four_view_visual_confirmation"], "BLOCKED: scalp not visually cleared in four views"
-          assert a["facial_surface_integration"]["passed"], "BLOCKED: facial feature surfaces are not integrated"
-          assert a["reference_likeness"]["passed"], "BLOCKED: Emma likeness not calibrated against reference"
-          assert a["production_approved"], "BLOCKED: candidate has not passed all acceptance criteria"
-          print("Emma production acceptance criteria passed")
+          approved=(
+            a["legacy_hair_removal"]["passed"]
+            and a["legacy_hair_removal"]["removed_faces"] >= 50
+            and a["legacy_hair_removal"]["head_faces_tested"] >= 100
+            and a["legacy_hair_removal"]["four_view_visual_confirmation"]
+            and a["facial_surface_integration"]["passed"]
+            and a["reference_likeness"]["passed"]
+            and a["production_approved"]
+          )
+          with open("docs/emma-assets/production-approval-status.txt","w") as f:
+              f.write("APPROVED\\n" if approved else "BLOCKED_PENDING_VALIDATION\\n")
+          if approved:
+              print("Emma production acceptance criteria passed")
+          else:
+              print("Candidate generation passed; production promotion remains blocked by explicit quality gates.")
           PY
-          # Publish the accepted prototype to the Android/PWA asset directory while
-          # preserving emma-base-rigged.glb as the untouched source/fallback asset.
-          install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
-          test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
+          if grep -qx "APPROVED" docs/emma-assets/production-approval-status.txt; then
+            install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
+            test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
+          else
+            echo "Production asset unchanged: Emma candidate is not approved."
+          fi
 
       - name: Write inspection status summary
         if: always()
