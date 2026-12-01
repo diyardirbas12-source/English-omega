@@ -352,14 +352,8 @@ for side,label in [(-1,"L"),(1,"R")]:
             z=eye_z+(1-u*u)*(H*(.022 if upper else -.017))
             pts.append((x,eye_y-D*.047,z))
         created.append(curve("Emma_"+("Upper" if upper else "Lower")+"Lid_"+label,pts,W*.0045,dark if upper else skin))
-# Nose: bridge, tip and subtle alar wings as individual smooth sculpt masses.
-nz=lo.z+H*.55; ny=front+D*.025
-created += [
- uv("Emma_Nasal_Bridge",(cx,ny,nz),(W*.030,D*.085,H*.105),skin),
- uv("Emma_Nasal_Tip",(cx,front-D*.006,lo.z+H*.485),(W*.050,D*.040,H*.038),skin),
- uv("Emma_Nostril_Wing_L",(cx-W*.043,front+D*.006,lo.z+H*.474),(W*.026,D*.028,H*.023),skin),
- uv("Emma_Nostril_Wing_R",(cx+W*.043,front+D*.006,lo.z+H*.474),(W*.026,D*.028,H*.023),skin)
-]
+# Nose shape is integrated into the original head mesh by the permanent
+# vertex sculpt above. Do not add detached skin-coloured nose primitives.
 # Lips as two shaped curves; center fuller lower lip.
 mz=lo.z+H*.39; my=front-D*.004
 upper=[]; lower=[]
@@ -373,28 +367,14 @@ created.append(curve("Emma_Lower_Lip",lower,W*.014,lipmat))
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
-# Custom long chestnut hairstyle: fitted scalp shell plus layered wavy locks.
-# Build a rear/top half-shell only: the front hemisphere is deleted so it cannot
-# cover the face or eyes. Negative local Y is the facial/front direction.
-# Fitted scalp shell: the previous oversized ellipsoid floated outside the
-# skull and dominated every view. Match the head's half-width/depth and keep
-# the crown inside the original head silhouette while retaining rear coverage.
+# Custom chestnut hairstyle: do not add a detached scalp dome.
+# The original scalp remains the base surface; a compact rear volume conceals
+# the tied bun without expanding beyond the head silhouette.
 mid_y=(lo.y+hi.y)*.5
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=56,radius=1,location=world_point((cx,mid_y+D*.04,lo.z+H*.70)))
-haircap=bpy.context.object
-haircap.name="Emma_Hair_ScalpCap"
-haircap.scale=world_size((W*.48,D*.46,H*.28))
-haircap.data.materials.append(hairmat)
-bpy.ops.object.mode_set(mode="EDIT")
-import bmesh
-bm=bmesh.from_edit_mesh(haircap.data)
-bm.faces.ensure_lookup_table()
-bmesh.ops.delete(bm,geom=[f for f in bm.faces
-    if f.calc_center_median().y < -0.16 and f.calc_center_median().z < 0.30],context="FACES")
-bmesh.update_edit_mesh(haircap.data)
-bpy.ops.object.mode_set(mode="OBJECT")
-for p in haircap.data.polygons:p.use_smooth=True
-created.append(haircap)
+rear_volume=uv("Emma_Rear_Hair_Volume",
+    (cx,hi.y+D*.09,lo.z+H*.69),
+    (W*.43,D*.20,H*.25),hairmat,64,40)
+created.append(rear_volume)
 # Rebuild the hairstyle as side-and-rear locks only. The previous front-lock
 # curves were placed at y < front and crossed the eyes/nose/mouth in the rendered
 # model. Keep every strand behind the facial plane and frame the cheeks instead.
@@ -402,8 +382,8 @@ hair_lock_count=0
 hair_lock_names=[]
 hair_y_min=float("inf")
 mid_y=(lo.y+hi.y)*.5
-for i in range(44):
-    a=-1.52+(3.04*i/43)
+for i in range(72):
+    a=-1.52+(3.04*i/71)
     side=math.sin(a); back=math.cos(a)
     x0=cx+side*W*.46
     y0=mid_y+back*D*.43
@@ -418,14 +398,14 @@ for i in range(44):
         y=y0+D*.025*math.sin(t*math.pi*2+phase)+back*D*.025*t
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Wavy_Hair_Lock_%02d"%i
-    created.append(curve(name,pts,W*(.019 if i%3 else .023),hairhi if i%4==0 else hairmat))
+    created.append(curve(name,pts,W*(.0065 if i%3 else .008),hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 # Add visible side curtains that frame the cheeks and continue below the
 # shoulders. Their Y offset remains behind the facial exclusion plane.
 for side,label in [(-1,"L"),(1,"R")]:
-    for i in range(12):
-        u=i/11
+    for i in range(20):
+        u=i/19
         x0=cx+side*W*.52
         y0=mid_y-D*.10+u*D*.35
         z0=lo.z+H*.94
@@ -437,13 +417,13 @@ for side,label in [(-1,"L"),(1,"R")]:
             y=y0+math.sin(t*math.pi*2+phase)*D*.025
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        created.append(curve(name,pts,W*.022,hairhi if i%4==0 else hairmat))
+        created.append(curve(name,pts,W*.007,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
 # Add a dense, softly wavy rear curtain so the back silhouette has volume rather
 # than a sparse set of wires. All of these curves are behind the skull.
-for i in range(24):
-    u=-.44+.88*i/23
+for i in range(48):
+    u=-.44+.88*i/47
     pts=[]
     for j in range(7):
         t=j/6
@@ -452,7 +432,22 @@ for i in range(24):
         y=hi.y+D*.10+math.sin(t*math.pi*2+i*.42)*D*.018
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Rear_Hair_Lock_%02d"%i
-    created.append(curve(name,pts,W*.020,hairhi if i%5==0 else hairmat))
+    created.append(curve(name,pts,W*.006,hairhi if i%5==0 else hairmat))
+    hair_lock_names.append(name)
+    hair_lock_count+=1
+# Fine crown strands follow the upper skull from the safe hairline region
+# toward the rear, creating a continuous swept-back hairstyle without a shell.
+for i in range(41):
+    u=-.40+.80*i/40
+    pts=[]
+    for j in range(9):
+        t=j/8
+        y=front+D*(.38+.78*t)
+        z=lo.z+H*(.955-.035*abs(u)-.018*t)+math.sin(t*math.pi*2+i*.29)*H*.006
+        x=cx+u*W+math.sin(t*math.pi*2+i*.21)*W*.008
+        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
+    name="Emma_Crown_Swept_Lock_%02d"%i
+    created.append(curve(name,pts,W*.0048,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 hair_front_clearance=hair_y_min-front
@@ -510,9 +505,8 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Hair_ScalpCap","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
- "Emma_Pupil_L","Emma_Pupil_R","Emma_Nasal_Bridge","Emma_Nasal_Tip",
- "Emma_Nostril_Wing_L","Emma_Nostril_Wing_R","Emma_Ear_L","Emma_Ear_R"
+ "Emma_Rear_Hair_Volume","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
 missing=[n for n in required if n not in reimported]
 if missing:
@@ -564,7 +558,8 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.43,0.20,0.25],"detached_scalp_dome_removed":True},
+ "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
