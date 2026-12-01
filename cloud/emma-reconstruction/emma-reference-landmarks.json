@@ -7,27 +7,27 @@
         "view": "front",
         "x_range": [
           0,
-          384
+          408
         ]
       },
       {
         "view": "three_quarter",
         "x_range": [
-          384,
-          768
+          408,
+          802
         ]
       },
       {
         "view": "profile",
         "x_range": [
-          768,
-          1176
+          802,
+          1174
         ]
       },
       {
         "view": "rear",
         "x_range": [
-          1176,
+          1174,
           1536
         ]
       }
