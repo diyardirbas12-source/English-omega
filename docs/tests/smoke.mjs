@@ -45,7 +45,7 @@ function readGlbJson(path, label) {
     assert.ok(jsonLength > 0 && jsonLength <= declaredLength - 20, label + ' JSON chunk length is valid');
     const jsonBytes = Buffer.alloc(jsonLength);
     assert.equal(readSync(fd, jsonBytes, 0, jsonLength, 20), jsonLength, label + ' JSON chunk is complete');
-    return JSON.parse(jsonBytes.toString('utf8').replace(/\\0+$/g, '').trim());
+    return JSON.parse(jsonBytes.toString('utf8').replace(/[\\u0000\\s]+$/g, ''));
   } finally {
     closeSync(fd);
   }
