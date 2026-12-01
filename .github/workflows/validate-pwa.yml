@@ -1,7 +1,7 @@
 name: Validate ENGLISH Omega PWA
 on:
   push:
-    branches: [main]
+    branches: [main, emma-cloud-pipeline]
     paths:
       - "docs/**"
       - "app/src/main/assets/english_omega_pwa/**"
