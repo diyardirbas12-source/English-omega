@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Split Emma's four-view contact sheet and create provisional Pixal3D transforms.
 
-No GPU is needed. The script preserves each panel's pixel resolution and does not
-claim to calibrate the original photography. Camera poses are initial estimates.
+Supports unequal panel widths through explicit x-boundaries. No GPU is needed.
+Camera poses remain provisional and must be calibrated before reconstruction.
 """
 from __future__ import annotations
 
@@ -15,38 +15,44 @@ from PIL import Image
 
 
 def camera_to_world(azimuth_degrees: float, distance: float, target_z: float) -> list[list[float]]:
-    """Blender/NeRF camera-to-world matrix for a Z-up scene.
-
-    Canonical front is azimuth 0 at (0, -distance, target_z).
-    Camera local -Z points at the target and local +Y is up.
-    """
+    """Blender/NeRF camera-to-world matrix for a Z-up scene."""
     a = math.radians(azimuth_degrees)
     px = math.sin(a) * distance
     py = -math.cos(a) * distance
     pz = target_z
-
-    # Direction from camera to object origin.
     fx, fy, fz = -px, -py, target_z - pz
     fl = math.sqrt(fx * fx + fy * fy + fz * fz)
     fx, fy, fz = fx / fl, fy / fl, fz / fl
-
-    # World up is +Z. right = forward x up.
     rx, ry, rz = fy, -fx, 0.0
     rl = math.sqrt(rx * rx + ry * ry + rz * rz)
     rx, ry, rz = rx / rl, ry / rl, rz / rl
-
-    # Camera up = right x backward.
     bx, by, bz = -fx, -fy, -fz
     ux = ry * bz - rz * by
     uy = rz * bx - rx * bz
     uz = rx * by - ry * bx
-
     return [
         [rx, ux, bx, px],
         [ry, uy, by, py],
         [rz, uz, bz, pz],
         [0.0, 0.0, 0.0, 1.0],
     ]
+
+
+def panel_bounds(width: int, boundaries: list[int] | None) -> list[tuple[int, int]]:
+    """Return four left-inclusive/right-exclusive panels."""
+    if boundaries is None:
+        edges = [round(i * width / 4) for i in range(5)]
+    else:
+        if len(boundaries) != 3:
+            raise ValueError("Exactly three x-boundaries are required for four panels.")
+        edges = [0, *boundaries, width]
+    if edges[0] != 0 or edges[-1] != width:
+        raise ValueError("Panel boundaries must start at 0 and end at image width.")
+    if any(not isinstance(x, int) for x in edges):
+        raise ValueError("Panel boundaries must be integer pixel coordinates.")
+    if any(b <= a for a, b in zip(edges, edges[1:])):
+        raise ValueError("Panel boundaries must be strictly increasing and inside the image.")
+    return list(zip(edges[:-1], edges[1:]))
 
 
 def main() -> None:
@@ -58,50 +64,54 @@ def main() -> None:
     parser.add_argument("--target-z", type=float, default=0.0)
     parser.add_argument("--three-quarter-azimuth", type=float, default=35.0)
     parser.add_argument("--profile-azimuth", type=float, default=90.0)
+    parser.add_argument("--panel-boundaries", help="Three comma-separated x coordinates separating unequal panels")
     args = parser.parse_args()
 
     if not (5.0 <= args.fov_degrees <= 120.0):
         raise SystemExit("FOV must be between 5 and 120 degrees.")
     if args.distance <= 0:
-        raise SystemExit("Camera distance must be positive.")
+        raise SystemExit("Distance must be positive.")
+    try:
+        custom_boundaries = [int(x.strip()) for x in args.panel_boundaries.split(",")] if args.panel_boundaries else None
+    except ValueError as exc:
+        raise SystemExit("--panel-boundaries must contain integer pixel coordinates.") from exc
 
     args.output.mkdir(parents=True, exist_ok=True)
+    names = [
+        "view00_azim000.png",
+        "view01_azim035.png",
+        "view02_azim090.png",
+        "view03_azim180.png",
+    ]
     with Image.open(args.input) as source:
         image = source.convert("RGB")
         width, height = image.size
         if width < 4 or height < 4:
             raise SystemExit("Input image is too small.")
-        # Equal four-column layout. Any remainder pixels are assigned to the final panel.
-        bounds = [(round(i * width / 4), round((i + 1) * width / 4)) for i in range(4)]
-        names = [
-            "view00_azim000.png",
-            "view01_azim035.png",
-            "view02_azim090.png",
-            "view03_azim180.png",
-        ]
+        try:
+            bounds = panel_bounds(width, custom_boundaries)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
         for name, (left, right) in zip(names, bounds):
-            if right <= left:
-                raise SystemExit("Invalid panel bounds.")
             image.crop((left, 0, right, height)).save(args.output / name, optimize=True)
 
     azimuths = [0.0, args.three_quarter_azimuth, args.profile_azimuth, 180.0]
-    frames = []
-    for name, azimuth in zip(names, azimuths):
-        frames.append({
-            "file_path": name,
-            "transform_matrix": camera_to_world(azimuth, args.distance, args.target_z),
-            "camera_angle_x": math.radians(args.fov_degrees),
-        })
-
+    frames = [{
+        "file_path": name,
+        "transform_matrix": camera_to_world(azimuth, args.distance, args.target_z),
+        "camera_angle_x": math.radians(args.fov_degrees),
+    } for name, azimuth in zip(names, azimuths)]
     manifest = {
         "camera_angle_x": math.radians(args.fov_degrees),
         "mesh_scale": 1.0,
+        "panel_bounds_px": [[left, right] for left, right in bounds],
         "frames": frames,
-        "notes": "Provisional camera poses inferred from panel order; calibrate azimuth, FOV, distance and target before final reconstruction.",
+        "notes": "Panel boundaries preserve the source sheet layout. Camera poses are provisional estimates, not calibrated photography metadata.",
     }
     (args.output / "transforms.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(f"Prepared four {height}px-high views in {args.output}")
-    print("Review the camera directions and profile side before running inference_mv.py.")
+    print(f"Panel bounds: {bounds}")
+    print("Review camera direction and framing before multi-view inference.")
 
 
 if __name__ == "__main__":
