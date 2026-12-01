@@ -372,8 +372,8 @@ for side,label in [(-1,"L"),(1,"R")]:
 # the tied bun without expanding beyond the head silhouette.
 mid_y=(lo.y+hi.y)*.5
 rear_volume=uv("Emma_Rear_Hair_Volume",
-    (cx,hi.y+D*.09,lo.z+H*.69),
-    (W*.43,D*.20,H*.25),hairmat,64,40)
+    (cx,hi.y-D*.105,lo.z+H*.72),
+    (W*.36,D*.105,H*.17),hairmat,64,40)
 created.append(rear_volume)
 # Rebuild the hairstyle as side-and-rear locks only. The previous front-lock
 # curves were placed at y < front and crossed the eyes/nose/mouth in the rendered
@@ -558,7 +558,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.43,0.20,0.25],"detached_scalp_dome_removed":True},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
