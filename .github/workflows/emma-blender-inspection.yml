@@ -8,11 +8,12 @@ on:
       - "cloud/emma-reconstruction/inspect_and_render.py"
       - "cloud/emma-reconstruction/build_facial_rig_candidate.py"
       - "cloud/emma-reconstruction/build_emma_head_detail_candidate.py"
+      - "docs/tests/smoke.mjs"
       - "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: emma-blender-inspection
@@ -116,23 +117,18 @@ jobs:
           install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
           test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
 
-      - name: Preserve inspection outputs even when acceptance is blocked
+      - name: Write inspection status summary
         if: always()
         run: |
           cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
           # Blender GLB inspection
 
-          The CI job preserves generated inspection reports and four-view renders even when production acceptance fails. A failed acceptance gate is an intentional quality block, not permission to publish the candidate.
+          Reports and four-view renders are uploaded as the `emma-inspection-diagnostics` workflow artifact, including when production acceptance is blocked.
 
-          Current source limitation: the Grab3D base has one skinned mesh, one material, and all 163,993 vertices assigned to skeleton groups. The legacy hair cannot be safely isolated by deleting disconnected or unweighted islands. The pipeline therefore records zero legacy-hair vertices removed and refuses production promotion until a validated segmentation or replacement head asset is available.
+          The original Grab3D source combines skin and hair in a single skinned mesh and material. The conservative topology pass does not remove ambiguous or head-weighted vertices. A zero-removal result blocks production promotion rather than risking scalp damage.
 
-          Separate facial feature meshes are prototype geometry only. No watertight skin integration, calibrated reference comparison, or on-device visual approval is implied.
+          Facial feature meshes remain a prototype until watertight surface integration, collision/gap validation, calibrated four-view reference comparison, and visual review pass.
           EOF
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A docs/emma-assets cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
-          if [ -f app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb ]; then git add app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb; fi
-          if git diff --cached --quiet; then echo "No inspection outputs changed."; else git commit -m "Preserve Emma inspection diagnostics and renders"; git push origin "HEAD:${{ github.ref_name }}"; fi
 
       - name: Upload Emma diagnostics even when acceptance fails
         if: always()
