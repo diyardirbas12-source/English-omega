@@ -461,21 +461,27 @@ for i in range(48):
     created.append(hair_lock_mesh(name,pts,W*.013,D*.018,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
-# Fine crown strands follow the upper skull from the safe hairline region
-# toward the rear, creating a continuous swept-back hairstyle without a shell.
-for i in range(41):
-    u=-.40+.80*i/40
-    pts=[]
-    for j in range(9):
-        t=j/8
-        y=front+D*(.38+.78*t)
-        z=lo.z+H*(.955-.035*abs(u)-.018*t)+math.sin(t*math.pi*2+i*.29)*H*.006
-        x=cx+u*W+math.sin(t*math.pi*2+i*.21)*W*.008
-        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
-    name="Emma_Crown_Swept_Lock_%02d"%i
-    created.append(hair_lock_mesh(name,pts,W*.011,D*.015,hairhi if i%5==0 else hairmat))
-    hair_lock_names.append(name)
-    hair_lock_count+=1
+# Center-part crown: two balanced banks leave a narrow, visible parting
+# at x=cx, then flow diagonally over the crown toward the side/rear curtains.
+# The first control points sit just off the center line so no strand bridges
+# the part or creates a solid cap over the scalp.
+for side,label in [(-1,"L"),(1,"R")]:
+    for i in range(28):
+        u=i/27
+        pts=[]
+        for j in range(11):
+            t=j/10
+            x=cx+side*W*(.012+.405*u*(.35+.65*t))
+            y=front+D*(.12+.92*t)
+            z=lo.z+H*(.955-.018*u-.022*t
+                +math.sin(t*math.pi*2+i*.31+side*.4)*.004)
+            x+=side*math.sin(t*math.pi*2+i*.23)*W*.009
+            pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
+        name="Emma_CenterPart_Crown_Lock_%s_%02d"%(label,i)
+        created.append(hair_lock_mesh(name,pts,W*.0105,D*.014,
+            hairhi if i%6==0 else hairmat))
+        hair_lock_names.append(name)
+        hair_lock_count+=1
 hair_front_clearance=hair_y_min-front
 if hair_front_clearance <= D*.35:
     raise RuntimeError(f"Generated hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}")
