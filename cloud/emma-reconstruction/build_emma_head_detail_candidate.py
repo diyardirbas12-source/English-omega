@@ -455,15 +455,15 @@ if hair_front_clearance <= D*.35:
     raise RuntimeError(f"Generated hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}")
 
 # Parent facial detail pieces to armature Head bone if present.
-arm=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
+# Keep the prototype feature meshes in character world space for GLB
+# round-trip inspection. Blender bone parenting currently exports a non-identity
+# inverse/rest transform for this source rig, shifting features several metres
+# after re-import. Do not hide that defect by loosening bounds or applying offsets.
+# Rig attachment is deferred until a dedicated animated round-trip test exists.
 bone_parented=0
-if arm and arm.data.bones.get("Head"):
-    # Convert local mesh positions to world before bone parenting.
-    for o in created:
-        world=o.matrix_world.copy()
-        o.parent=arm; o.parent_type="BONE"; o.parent_bone="Head"
-        o.matrix_world=world
-        bone_parented+=1
+for o in created:
+    o.parent=None
+    o.matrix_parent_inverse=Matrix.Identity(4)
 
 # Export isolated detailed-head candidate, keeping original untouched.
 scene=bpy.context.scene
@@ -560,7 +560,7 @@ report={
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
  "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
- "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
+ "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
