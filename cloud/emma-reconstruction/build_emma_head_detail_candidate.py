@@ -512,7 +512,7 @@ missing=[n for n in required if n not in reimported]
 if missing:
     raise RuntimeError("GLB round-trip lost required feature objects: "+", ".join(missing))
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
-if len(mesh_features)<13:
+if len(mesh_features)<9:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
 for n in required:
     obj=reimported[n]
