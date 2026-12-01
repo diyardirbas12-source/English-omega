@@ -534,41 +534,37 @@ for side,label in [(-1,"L"),(1,"R")]:
         created.append(hair_lock_mesh(name,pts,W*.027,D*.030,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
-# Build a continuous, layered rear-hair mantle instead of thin tube-like rods.
-# A structured wavy surface gives the back silhouette real coverage and broad
-# S-shaped folds; staggered lower edges avoid a rectangular curtain.
-rear_verts=[]; rear_faces=[]
-rear_cols=81; rear_rows=65
-for ri in range(rear_rows):
-    t=ri/(rear_rows-1)
-    for ci in range(rear_cols):
-        u=-1.0+2.0*ci/(rear_cols-1)
-        fan=math.sqrt(max(0.0,1.0-u*u))
-        # Taper the crown and lower tips so the rear silhouette follows
-        # a long layered hairstyle instead of a rectangular curtain.
-        width_profile=.43+.23*math.sin(math.pi*min(1.0,t/.94))
-        x=cx+u*W*width_profile
-        z=lo.z+H*(.985-t*(1.88+.16*math.sin(u*math.pi*3.0)))
-        # Keep the crown edge smooth: large high-frequency ripples read as
-        # spikes rather than natural hair in the front and profile renders.
-        z+=H*.008*math.sin(u*math.pi*3.0+t*math.pi*1.5)
-        # Broad, low-amplitude S-folds give the rear mantle layered depth
-        # without turning it into a corrugated rectangular sheet.
-        y=mid_y+D*(.39+.10*fan)
-        y+=D*.052*math.sin(u*math.pi*4.0+t*math.pi*1.8)
-        y+=D*.018*math.sin(u*math.pi*7.0-t*math.pi*2.0)
-        rear_verts.append(tuple(world_point((x,y,z))))
-for ri in range(rear_rows-1):
-    for ci in range(rear_cols-1):
-        a=ri*rear_cols+ci; b=a+1
-        rear_faces.append((a,b,b+rear_cols,a+rear_cols))
-rear_data=bpy.data.meshes.new("Emma_Rear_Hair_Mantle_Mesh")
-rear_data.from_pydata(rear_verts,[],rear_faces); rear_data.materials.append(hairmat); rear_data.update()
-rear_mantle=bpy.data.objects.new("Emma_Rear_Hair_Mantle",rear_data)
-bpy.context.collection.objects.link(rear_mantle)
-for poly in rear_data.polygons: poly.use_smooth=True
-solid=rear_mantle.modifiers.new("Hair_Mantle_Thickness","SOLIDIFY"); solid.thickness=world_radius(D*.018); solid.offset=0.0
-created.append(rear_mantle)
+# Build the rear hairstyle from individually tapered, overlapping locks.
+# A single broad sheet produced a detached rectangular curtain in profile/rear views.
+# Each lock follows the posterior skull envelope at its root, then falls in a
+# gently varied S-wave with staggered tips. No flat rear panel is generated.
+rear_lock_count=0
+for i in range(30):
+    u=-.94+1.88*i/29
+    side=u
+    fan=math.sqrt(max(0.0,1.0-u*u))
+    x0=cx+u*W*.43
+    z0=lo.z+H*(.985-.035*abs(u))
+    # Follow the rounded occipital contour; locks sit just outside the scalp,
+    # converging naturally toward the side silhouette rather than one plane.
+    y0=mid_y+D*(.43*fan+.025)
+    pts=[]
+    phase=i*1.17
+    length_factor=1.48+.24*(.5+.5*math.sin(i*1.37))
+    for j in range(15):
+        t=j/14
+        z=z0-t*(H*length_factor)
+        x=x0+math.sin(t*math.pi*2.35+phase)*W*.040+side*W*.045*t
+        local_u=max(-.99,min(.99,(x-cx)/(W*.50)))
+        local_fan=math.sqrt(max(0.0,1.0-local_u*local_u))
+        y=mid_y+D*(.43*local_fan+.025)
+        y+=D*.018*math.sin(t*math.pi*2.0+phase*.7)
+        pts.append((x,y,z))
+    name="Emma_Rear_Flowing_Lock_%02d"%i
+    created.append(hair_lock_mesh(name,pts,W*(.032+.006*(.5+.5*math.sin(i*1.9))),D*.024,
+                                  hairhi if i%5==0 else hairmat))
+    hair_lock_names.append(name)
+    hair_lock_count+=1
 # The imported scalp already carries the swept-back root texture. Do not
 # generate artificial crown rods: the previous Y-axis-spanning strands formed
 # a detached horizontal comb in profile and spikes above the forehead in front.
