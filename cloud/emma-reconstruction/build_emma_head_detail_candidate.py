@@ -520,7 +520,7 @@ for side,label in [(-1,"L"),(1,"R")]:
     for i in range(14):
         u=i/13
         x0=cx+side*W*.52
-        y0=mid_y-D*.10+u*D*.35
+        y0=mid_y+D*.015+u*D*.35
         z0=lo.z+H*.96
         pts=[]; phase=i*.73+(0 if side<0 else 1.4)
         end_factor=1.62+.20*(.5+.5*math.sin(i*1.19+side))
@@ -528,7 +528,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             t=j/12
             z=z0-t*(H*end_factor)
             x=x0+math.sin(t*math.pi*2.8+phase)*W*.095+side*W*.065*t
-            y=y0+math.sin(t*math.pi*2.2+phase)*D*.060
+            y=y0+math.sin(t*math.pi*2.2+phase)*D*.045
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
         created.append(hair_lock_mesh(name,pts,W*.027,D*.030,hairhi if i%4==0 else hairmat))
