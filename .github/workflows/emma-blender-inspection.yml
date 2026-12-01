@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: emma-blender-inspection
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   inspect-render:
