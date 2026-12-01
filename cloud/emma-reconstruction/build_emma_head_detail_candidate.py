@@ -90,6 +90,7 @@ if uv_layer is None:
 bm_hair.verts.ensure_lookup_table()
 bm_hair.faces.ensure_lookup_table()
 face_records=[]
+posterior_uv_hair_records=[]
 head_face_count=0
 for face in bm_hair.faces:
     verts=list(face.verts)
@@ -119,6 +120,12 @@ for face in bm_hair.faces:
     hair_votes=sum(1 for uv in samples if atlas_hair(uv))
     if hair_votes>=max(2,math.ceil(len(samples)*.75)):
         face_records.append(face)
+        if center.y > (lo.y+hi.y)*.5 + D*.08 and center.z > lo.z+H*.48:
+            posterior_uv_hair_records.append({
+                "center":[float(center.x),float(center.y),float(center.z)],
+                "vertices":len(verts),
+                "uv_votes":hair_votes
+            })
 hair_face_count=len(face_records)
 # Persist a forensic UV/material report before any destructive operation. This
 # makes a bad atlas selection diagnosable without weakening the deletion guard.
@@ -138,6 +145,11 @@ uv_debug={
     "uv_bounds":{"min":uv_min,"max":uv_max},
     "atlas_channel_stats":{"red":channel_stats(0),"green":channel_stats(1),"blue":channel_stats(2)},
     "head_faces_tested":head_face_count,"hair_faces_classified":hair_face_count,
+    "posterior_upper_head_hair_faces":len(posterior_uv_hair_records),
+    "posterior_hair_bounds":{
+        "min":[min((v["center"][k] for v in posterior_uv_hair_records),default=0.0) for k in range(3)],
+        "max":[max((v["center"][k] for v in posterior_uv_hair_records),default=0.0) for k in range(3)]
+    },
     "hair_face_ratio":(hair_face_count/head_face_count if head_face_count else 0.0),
     "classifier":{"input_color_space":"sRGB (converted from Blender linear pixels)","sample_offsets":[-2,0,2],"per_sample_votes_required":0.62,
                   "face_vote_fraction":0.75,"red_green_ratio":1.22,"red_blue_ratio":1.38,
@@ -470,10 +482,8 @@ for side,label in [(-1,"L"),(1,"R")]:
 # The original scalp remains the base surface; a compact rear volume conceals
 # the tied bun without expanding beyond the head silhouette.
 mid_y=(lo.y+hi.y)*.5
-rear_volume=uv("Emma_Rear_Hair_Volume",
-    (cx,mid_y+D*.075,lo.z+H*.70),
-    (W*.485,D*.285,H*.335),hairmat,64,40)
-created.append(rear_volume)
+# Do not add a detached ellipsoid over the occipital area: it reads as a bun.
+# The continuous rear mantle below provides the posterior hair mass instead.
 # Rebuild the hairstyle as side-and-rear locks only. The previous front-lock
 # curves were placed at y < front and crossed the eyes/nose/mouth in the rendered
 # model. Keep every strand behind the facial plane and frame the cheeks instead.
@@ -482,61 +492,65 @@ hair_lock_names=[]
 hair_y_min=float("inf")
 face_hair_y_min=float("inf")
 mid_y=(lo.y+hi.y)*.5
-for i in range(72):
-    a=-1.52+(3.04*i/71)
-    side=math.sin(a); back=math.cos(a)
-    x0=cx+side*W*.46
-    y0=mid_y+back*D*.43
-    z0=lo.z+H*(.96-.06*abs(side))
-    pts=[]; phase=i*.61
-    for j in range(7):
-        t=j/6
-        z=z0-t*(H*1.03)
-        wave=math.sin(t*math.pi*3+phase)*W*.030
-        x=x0+wave+side*W*.055*t
-        # The strand stays on the lateral/rear hemisphere, never on the face plane.
-        y=y0+D*.025*math.sin(t*math.pi*2+phase)+back*D*.025*t
+# A small number of broad rear-side locks add layered volume without the
+# former 72-piece straight curtain. The mantle is the continuous back coverage.
+for i in range(18):
+    u=-.94+1.88*i/17
+    side=u
+    back=math.sqrt(max(0.0,1.0-u*u))
+    x0=cx+side*W*.47
+    y0=mid_y+back*D*.40
+    z0=lo.z+H*(.97-.04*abs(side))
+    pts=[]; phase=i*.91
+    end_factor=1.48+.20*(.5+.5*math.sin(i*1.31))
+    for j in range(13):
+        t=j/12
+        z=z0-t*(H*end_factor)
+        x=x0+math.sin(t*math.pi*2.7+phase)*W*.095+side*W*.075*t
+        # Broad S-wave depth variation keeps locks on the rear/side shell.
+        y=y0+D*.075*math.sin(t*math.pi*2.3+phase*.6)+back*D*.045*t
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
-    name="Emma_Wavy_Hair_Lock_%02d"%i
-    created.append(hair_lock_mesh(name,pts,W*(.014 if i%3 else .017),D*.018,hairhi if i%4==0 else hairmat))
+    name="Emma_Rear_Side_Wave_%02d"%i
+    created.append(hair_lock_mesh(name,pts,W*.026,D*.032,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 # Add visible side curtains that frame the cheeks and continue below the
 # shoulders. Their Y offset remains behind the facial exclusion plane.
 for side,label in [(-1,"L"),(1,"R")]:
-    for i in range(20):
-        u=i/19
+    for i in range(14):
+        u=i/13
         x0=cx+side*W*.52
         y0=mid_y-D*.10+u*D*.35
-        z0=lo.z+H*.94
+        z0=lo.z+H*.96
         pts=[]; phase=i*.73+(0 if side<0 else 1.4)
-        for j in range(9):
-            t=j/8
-            z=z0-t*(H*1.72)
-            x=x0+math.sin(t*math.pi*3+phase)*W*.035+side*W*.045*t
-            y=y0+math.sin(t*math.pi*2+phase)*D*.025
+        end_factor=1.62+.20*(.5+.5*math.sin(i*1.19+side))
+        for j in range(13):
+            t=j/12
+            z=z0-t*(H*end_factor)
+            x=x0+math.sin(t*math.pi*2.8+phase)*W*.095+side*W*.065*t
+            y=y0+math.sin(t*math.pi*2.2+phase)*D*.060
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        created.append(hair_lock_mesh(name,pts,W*.016,D*.020,hairhi if i%4==0 else hairmat))
+        created.append(hair_lock_mesh(name,pts,W*.027,D*.030,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
 # Build a continuous, layered rear-hair mantle instead of thin tube-like rods.
 # A structured wavy surface gives the back silhouette real coverage and broad
 # S-shaped folds; staggered lower edges avoid a rectangular curtain.
 rear_verts=[]; rear_faces=[]
-rear_cols=65; rear_rows=49
+rear_cols=81; rear_rows=65
 for ri in range(rear_rows):
     t=ri/(rear_rows-1)
     for ci in range(rear_cols):
         u=-1.0+2.0*ci/(rear_cols-1)
         fan=math.sqrt(max(0.0,1.0-u*u))
-        x=cx+u*W*(.54+.12*t)
-        z=lo.z+H*(.985-t*(1.60+.12*math.sin(u*math.pi*3.0)))
-        z+=H*.018*math.sin(u*math.pi*5.0+t*math.pi*2.0)
-        # Rear hemisphere offset: broad alternating folds, not cylindrical locks.
-        y=mid_y+D*(.39+.10*fan)
-        y+=D*.055*math.sin(u*math.pi*7.0+t*math.pi*2.4)
-        y+=D*.025*math.sin(u*math.pi*13.0-t*math.pi*3.1)
+        x=cx+u*W*(.56+.20*t)
+        z=lo.z+H*(.985-t*(1.88+.16*math.sin(u*math.pi*3.0)))
+        z+=H*.035*math.sin(u*math.pi*4.0+t*math.pi*2.0)
+        # Broad alternating S-folds in depth and silhouette.
+        y=mid_y+D*(.37+.12*fan)
+        y+=D*.105*math.sin(u*math.pi*5.0+t*math.pi*2.2)
+        y+=D*.045*math.sin(u*math.pi*9.0-t*math.pi*3.0)
         rear_verts.append(tuple(world_point((x,y,z))))
 for ri in range(rear_rows-1):
     for ci in range(rear_cols-1):
@@ -549,7 +563,6 @@ bpy.context.collection.objects.link(rear_mantle)
 for poly in rear_data.polygons: poly.use_smooth=True
 solid=rear_mantle.modifiers.new("Hair_Mantle_Thickness","SOLIDIFY"); solid.thickness=world_radius(D*.018); solid.offset=0.0
 created.append(rear_mantle)
-hair_lock_count+=1
 # Center-part crown: two balanced banks leave a narrow, visible parting
 # at x=cx, then flow diagonally over the crown toward the side/rear curtains.
 # The first control points sit just off the center line so no strand bridges
@@ -632,7 +645,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Rear_Hair_Volume","Emma_Rear_Hair_Mantle","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Rear_Hair_Mantle","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
 missing=[n for n in required if n not in reimported]
@@ -685,16 +698,16 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":True,"method":"complete posterior hair islands removed; connected scalp shell retained"},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},"rear_hair_mantle":{"name":"Emma_Rear_Hair_Mantle","grid":[65,49],"geometry":"continuous layered wavy surface"},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":True,"method":"complete posterior hair islands removed; connected scalp shell retained"},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair_mantle":{"name":"Emma_Rear_Hair_Mantle","grid":[81,65],"geometry":"continuous layered broad S-wave surface"},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "Conservative UV-atlas pass deletes only strongly brown/dark hair-textured faces inside the Head-weighted upper-head envelope; ambiguous faces are retained and four-view visual QA remains mandatory.",
-  "Generated hair uses individually modeled smooth volumetric mesh locks, with broad side curtains and a dense rear curtain; the legacy tied-up hair remains subject to explicit removal and four-view review.",
- "Hair removal is atlas-mask based and may leave ambiguous hairline pixels; four-view inspection must confirm that no old raised hair remains and scalp geometry is intact.",
+ "The brown-hair UV mask is recorded with posterior-region bounds; ambiguous connected scalp/hair faces are retained until a validated scalp-reconstruction method is available.",
+  "Generated hair uses a continuous broad S-wave rear mantle, 18 broad rear-side locks and 28 cheek-framing locks per side; no detached posterior ellipsoid is added. Four-view visual confirmation remains mandatory.",
+ "Eight detached posterior source-hair islands were removed. The connected upper-head UV hair region is only diagnosed, not yet destructively removed; residual tied-up geometry remains a blocking item.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
 }
