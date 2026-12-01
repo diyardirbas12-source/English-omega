@@ -431,7 +431,7 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":hair_removed_vertex_count>0 and hair_removed_face_count>0,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False},
+ "legacy_hair_removal":{"passed":hair_removed_face_count>0 and head_face_count>=100,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False},
  "facial_surface_integration":{"passed":False,"reason":"Eye lids, nose and lips are still separate feature objects; no watertight union or robust intersection/gap test has been completed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
