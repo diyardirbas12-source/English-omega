@@ -6,7 +6,7 @@ meshes/curves parented to the Head bone where available. Coordinates are inferre
 the measured Head vertex-group bounds and the four-view landmark guide.
 """
 import bpy, os, json, math
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 SRC=os.environ.get("EMMA_GLB","app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb")
 OUT=os.environ.get("EMMA_OUT","docs/emma-assets")
