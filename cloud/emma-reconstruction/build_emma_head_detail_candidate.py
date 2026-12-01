@@ -447,19 +447,22 @@ for side,label in [(-1,"L"),(1,"R")]:
         created.append(hair_lock_mesh(name,pts,W*.016,D*.020,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
-# Add a dense, softly wavy rear curtain so the back silhouette has volume rather
-# than a sparse set of wires. All of these curves are behind the skull.
-for i in range(48):
-    u=-.44+.88*i/47
+# The former 48-strand planar rear curtain produced a rigid rectangular sheet.
+# Replace it with a smaller arched set whose depth follows the back of the skull.
+for i in range(12):
+    u=-.88+.176*i
+    x0=cx+u*W*.43
+    arc=math.sqrt(max(0.0,1.0-u*u))
+    y0=hi.y+D*(.045+.13*arc)
     pts=[]
-    for j in range(7):
-        t=j/6
-        z=lo.z+H*(.94-t*1.08)
-        x=cx+u*W+math.sin(t*math.pi*3+i*.37)*W*.018
-        y=hi.y+D*.10+math.sin(t*math.pi*2+i*.42)*D*.018
-        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
+    for j in range(11):
+        t=j/10
+        z=lo.z+H*(.94-t*1.18)
+        x=x0+math.sin(t*math.pi*2+i*.51)*W*.022
+        y=y0+math.sin(t*math.pi*2+i*.37)*D*.018
+        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Rear_Hair_Lock_%02d"%i
-    created.append(hair_lock_mesh(name,pts,W*.013,D*.018,hairhi if i%5==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,W*.030,D*.030,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 # Center-part crown: two balanced banks leave a narrow, visible parting
@@ -523,9 +526,9 @@ center.z-=world_head_height*.28
 size=max(size,world_head_height*1.65)
 for o in [o for o in scene.objects if o.type in {"LIGHT","CAMERA"}]:
     bpy.data.objects.remove(o,do_unlink=True)
-for loc,power in [(center+Vector((-2,-3,2)),1000),(center+Vector((2,-2,1)),600),(center+Vector((0,2,1)),450)]:
+for loc,power in [(center+Vector((-2,-3,2)),360),(center+Vector((2,-2,1)),220),(center+Vector((0,2,1)),150)]:
     bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object
-    l.data.energy=power; l.data.shape="DISK"; l.data.size=2
+    l.data.energy=power; l.data.shape="DISK"; l.data.size=3.5
     l.rotation_euler=(center-l.location).to_track_quat("-Z","Y").to_euler()
 bpy.ops.object.camera_add(location=center+Vector((0,-1,0))*max(size*3,1))
 cam=bpy.context.object; cam.data.type="ORTHO"; cam.data.ortho_scale=size*1.35
