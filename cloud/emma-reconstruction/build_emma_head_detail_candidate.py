@@ -544,7 +544,10 @@ for ri in range(rear_rows):
     for ci in range(rear_cols):
         u=-1.0+2.0*ci/(rear_cols-1)
         fan=math.sqrt(max(0.0,1.0-u*u))
-        x=cx+u*W*(.56+.20*t)
+        # Taper the crown and lower tips so the rear silhouette follows
+        # a long layered hairstyle instead of a rectangular curtain.
+        width_profile=.43+.23*math.sin(math.pi*min(1.0,t/.94))
+        x=cx+u*W*width_profile
         z=lo.z+H*(.985-t*(1.88+.16*math.sin(u*math.pi*3.0)))
         # Keep the crown edge smooth: large high-frequency ripples read as
         # spikes rather than natural hair in the front and profile renders.
