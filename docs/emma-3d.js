@@ -106,14 +106,22 @@
       face.dataset.emmaModelStatus="loading";
       if(!T.GLTFLoader){face.dataset.emmaModelStatus="loader-missing";return;}
       const loader=new T.GLTFLoader();
-      loader.load("./emma-assets/emma-head-detail-candidate.glb",gltf=>{
+      const loadAsset=(assetPath,fallback=false)=>loader.load(assetPath,gltf=>{
         if(disposed)return;
         const model=gltf.scene;
         model.updateMatrixWorld(true);
         const bounds=new T.Box3().setFromObject(model);
         const size=bounds.getSize(new T.Vector3());
         const center=bounds.getCenter(new T.Vector3());
-        if(!size.y||!Number.isFinite(size.y)){face.dataset.emmaModelStatus="invalid-bounds";return;}
+        if(!size.y||!Number.isFinite(size.y)){
+          if(!fallback){
+            face.dataset.emmaModelStatus="production-model-invalid";
+            loadAsset("./emma-assets/emma-base-rigged.glb",true);
+            return;
+          }
+          face.dataset.emmaModelStatus="invalid-bounds";
+          return;
+        }
         let headBone=null;
         model.traverse(object=>{if(object.isBone&&/head/i.test(object.name)&&!headBone)headBone=object;});
         const headAnchor=new T.Vector3();
@@ -139,20 +147,28 @@
         const hasUsableFacialRig=supportedShapes.includes("open")&&supportedShapes.includes("closed")&&(supportedShapes.includes("round")||supportedShapes.includes("wide"));
         modelLoaded=true;
         modelRoot.visible=true;
-        // The accepted head-detail candidate is shown even without imported visemes.
+        // Only an approved production GLB is loaded; otherwise the base rig remains the safe fallback.
         // Procedural geometry remains the fallback only when GLB loading fails.
         root.visible=false;
         face.dataset.emmaModelStatus=hasUsableFacialRig?"loaded":"loaded-static-no-visemes";
-        face.dataset.emmaModelReason=hasUsableFacialRig?"":"Head-detail GLB is visible; mouth morphs are not available, so phoneme-driven lip sync is not active on this mesh.";
+        face.dataset.emmaModelReason=hasUsableFacialRig?"":"Model is visible; mouth morphs are not available, so phoneme-driven lip sync is not active on this mesh.";
         face.dataset.emmaAnimationClips=gltf.animations.map(clip=>clip.name).join(",");
         face.dataset.emmaMorphTargets=String(modelMorphTargets.reduce((n,item)=>n+Object.keys(item.names).length,0));
         face.dataset.emmaSupportedVisemes=supportedShapes.join(",");
         applyModelViseme(state.viseme);
         renderer.render(scene,camera);
       },undefined,error=>{
+        if(!fallback){
+          face.dataset.emmaModelStatus="production-model-unavailable";
+          console.warn("Approved Emma production GLB unavailable; loading untouched base rig.",error);
+          loadAsset("./emma-assets/emma-base-rigged.glb",true);
+          return;
+        }
         face.dataset.emmaModelStatus="load-failed";
-        console.warn("Emma GLB load failed; keeping procedural fallback.",error);
+        console.warn("Emma base GLB load failed; keeping procedural fallback.",error);
       });
+    };
+    loadAsset("./emma-assets/emma-production.glb");
     }
     loadBaseModel();
     function canRun(){return !disposed&&!contextLost&&!document.hidden&&inView&&!reduced;}

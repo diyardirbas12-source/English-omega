@@ -18,8 +18,8 @@ const threeRuntime = read(resolve(docsDir, 'vendor/three.min.js'));
 const gltfLoader = read(resolve(docsDir, 'vendor/gltf-loader.js'));
 const emmaGlbDocsPath = resolve(docsDir, 'emma-assets/emma-base-rigged.glb');
 const emmaGlbAndroidPath = resolve(androidPwaDir, 'emma-assets/emma-base-rigged.glb');
-const emmaDetailGlbDocsPath = resolve(docsDir, 'emma-assets/emma-head-detail-candidate.glb');
-const emmaDetailGlbAndroidPath = resolve(androidPwaDir, 'emma-assets/emma-head-detail-candidate.glb');
+const emmaProductionGlbAndroidPath = resolve(androidPwaDir, 'emma-assets/emma-production.glb');
+const emmaUnapprovedCandidatePath = resolve(androidPwaDir, 'emma-assets/emma-head-detail-candidate.glb');
 
 // Compare large GLB assets incrementally. Loading several full character meshes into
 // Node buffers at once caused unnecessary peak memory use in CI.
@@ -51,14 +51,11 @@ function readGlbJson(path, label) {
   }
 }
 await assertSameFile(emmaGlbAndroidPath, emmaGlbDocsPath, 'Android embedded PWA and GitHub Pages must ship the same original Emma fallback GLB');
-await assertSameFile(emmaDetailGlbAndroidPath, emmaDetailGlbDocsPath, 'Android embedded PWA and GitHub Pages must ship the same Emma head-detail candidate GLB');
-const emmaDetailHeader = Buffer.alloc(12);
-const emmaDetailFd = openSync(emmaDetailGlbDocsPath, 'r');
-try { assert.equal(readSync(emmaDetailFd, emmaDetailHeader, 0, 12, 0), 12); }
-finally { closeSync(emmaDetailFd); }
-assert.equal(emmaDetailHeader.toString('ascii', 0, 4), 'glTF', 'Emma head-detail candidate has a GLB container header');
-assert.equal(emmaDetailHeader.readUInt32LE(4), 2, 'Emma head-detail candidate uses glTF 2.0');
-assert.equal(emmaDetailHeader.readUInt32LE(8), statSync(emmaDetailGlbDocsPath).size, 'Emma head-detail candidate declared byte length matches its actual size');
+assert.ok(!existsSync(emmaUnapprovedCandidatePath), 'Unapproved Emma candidate must never ship in Android production assets');
+if (existsSync(emmaProductionGlbAndroidPath)) {
+  const productionJson = readGlbJson(emmaProductionGlbAndroidPath, 'Approved Emma production asset');
+  assert.ok(productionJson.skins?.length, 'Approved Emma production GLB includes a skin');
+}
 const emmaJson = readGlbJson(emmaGlbDocsPath, 'Emma base asset');
 assert.ok(emmaJson.skins?.length, 'Emma base GLB includes a skin');
 assert.deepEqual((emmaJson.animations || []).map(a => a.name).sort(), ['run', 'walk'], 'Emma base GLB includes run and walk animation clips');
@@ -76,12 +73,12 @@ assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Lo
 assert.ok(gltfLoader.includes('THREE.GLTFLoader = GLTFLoader') && gltfLoader.includes('material.map.colorSpace = THREE.SRGBColorSpace'), 'Offline GLTFLoader is present and patched for the local Three.js color-space API');
 assert.ok(html.indexOf('./vendor/gltf-loader.js') < html.indexOf('./emma-3d.js'), 'GLTFLoader is loaded before Emma avatar initialization');
 assert.ok(sw.includes('./vendor/gltf-loader.js'), 'Service worker caches the local GLTFLoader');
-assert.ok(emma3d.includes('loader.load("./emma-assets/emma-head-detail-candidate.glb"') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma displays the integrated head-detail GLB candidate even when imported viseme morphs are unavailable');
+assert.ok(emma3d.includes('loadAsset("./emma-assets/emma-production.glb")') && emma3d.includes('loadAsset("./emma-assets/emma-base-rigged.glb",true)') && emma3d.includes('modelRoot.visible=true') && emma3d.includes('root.visible=false'), 'Emma loads only an approved production GLB and safely falls back to the untouched rig');
 assert.ok(emma3d.includes('headBone') && emma3d.includes('const scale=4.4/size.y'), 'Emma GLB is framed around the head and upper body rather than the full-body A-pose');
 assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('morphTargetDictionary'), 'Emma sends viseme weights to matching GLB morph targets when present');
 assert.ok(emma3d.includes('loaded-static-no-visemes') && emma3d.includes('phoneme-driven lip sync is not active'), 'Emma reports static head-detail mode honestly when facial viseme morphs are unavailable');
 assert.ok(emma3d.includes('morphTargetCount') && emma3d.includes('animationClips') && emma3d.includes('modelStatus'), 'Emma exposes model, morph-target and animation diagnostics');
-assert.ok(emma3d.includes('load-failed') && emma3d.includes('keeping procedural fallback'), 'Emma retains the procedural fallback if GLB loading fails');
+assert.ok(emma3d.includes('production-model-unavailable') && emma3d.includes('Emma base GLB load failed; keeping procedural fallback'), 'Emma falls back to the untouched rig and then the procedural avatar if loading fails');
 assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
 new Script(gltfLoader, { filename: 'docs/vendor/gltf-loader.js' });
