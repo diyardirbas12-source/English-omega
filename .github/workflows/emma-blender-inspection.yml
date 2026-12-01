@@ -133,3 +133,17 @@ jobs:
           git add -A docs/emma-assets cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
           if [ -f app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb ]; then git add app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb; fi
           if git diff --cached --quiet; then echo "No inspection outputs changed."; else git commit -m "Preserve Emma inspection diagnostics and renders"; git push origin "HEAD:${{ github.ref_name }}"; fi
+
+      - name: Upload Emma diagnostics even when acceptance fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emma-inspection-diagnostics
+          path: |
+            docs/emma-assets/*.json
+            docs/emma-assets/*.png
+            docs/emma-assets/*.glb
+            cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          if-no-files-found: warn
+          retention-days: 14
+
