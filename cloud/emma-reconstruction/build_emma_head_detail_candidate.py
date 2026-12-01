@@ -293,6 +293,18 @@ for v in head_mesh.data.vertices:
     if delta.length>1e-8:
         v.co+=delta; sculpted+=1; max_delta=max(max_delta,delta.length)
 
+# All landmark measurements above are in char1 mesh-local units, while
+# Blender primitive operators create objects in world space. Convert every
+# generated feature/strand through the mesh transform before parenting to Head.
+head_local_to_world=head_mesh.matrix_world.copy()
+head_world_scale=head_local_to_world.to_scale()
+def world_point(local_xyz):
+    return head_local_to_world @ Vector(local_xyz)
+def world_size(local_xyz):
+    return tuple(abs(head_world_scale[i])*float(local_xyz[i]) for i in range(3))
+def world_radius(local_radius):
+    return float(local_radius)*sum(abs(v) for v in head_world_scale)/3.0
+
 # Materials
 def mat(name,color,rough=.45,metal=0):
     m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
@@ -310,16 +322,16 @@ pupil=mat("Emma_Pupil",(0.012,.018,.02),.2)
 lipmat=mat("Emma_Rose_Lips",(.55,.16,.22),.34)
 dark=mat("Emma_Eyelid_Lashline",(.12,.055,.05),.38)
 def uv(name,loc,scale,material,seg=40,rings=24):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg,ring_count=rings,radius=1,location=loc)
-    o=bpy.context.object; o.name=name; o.scale=scale; o.data.materials.append(material)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg,ring_count=rings,radius=1,location=world_point(loc))
+    o=bpy.context.object; o.name=name; o.scale=world_size(scale); o.data.materials.append(material)
     for p in o.data.polygons:p.use_smooth=True
     return o
 def curve(name,points,radius,material):
     c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.resolution_u=16
-    c.bevel_depth=radius; c.bevel_resolution=4
+    c.bevel_depth=world_radius(radius); c.bevel_resolution=4
     s=c.splines.new("BEZIER"); s.bezier_points.add(len(points)-1)
     for b,pt in zip(s.bezier_points,points):
-        b.co=pt; b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
+        b.co=world_point(pt); b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
     o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
     return o
 # Facial feature placement in local mesh coordinates; negative Y is the face.
@@ -368,10 +380,10 @@ for side,label in [(-1,"L"),(1,"R")]:
 # Keep the upper-front shell for a clean hairline, but cut the lower-front sector
 # so the cap cannot cover the forehead, eyes, ears or face.
 mid_y=(lo.y+hi.y)*.5
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=56,radius=1,location=(cx,mid_y+D*.14,lo.z+H*.73))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=56,radius=1,location=world_point((cx,mid_y+D*.14,lo.z+H*.73)))
 haircap=bpy.context.object
 haircap.name="Emma_Hair_ScalpCap"
-haircap.scale=(W*.66,D*.88,H*.68)
+haircap.scale=world_size((W*.66,D*.88,H*.68))
 haircap.data.materials.append(hairmat)
 bpy.ops.object.mode_set(mode="EDIT")
 import bmesh
