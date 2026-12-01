@@ -293,6 +293,58 @@ for v in head_mesh.data.vertices:
     if delta.length>1e-8:
         v.co+=delta; sculpted+=1; max_delta=max(max_delta,delta.length)
 
+# Integrate eyelid rims, nasal relief and lips directly into the original head surface.
+# No detached skin-coloured lid/lip curves are used; optical eyeball meshes remain separate.
+integrated_surface_metrics={"upper_lids":0,"lower_lids":0,"lip_relief":0,"nose_bridge_tip":0,"cheek_jaw":sculpted}
+integrated_surface_max_delta=0.0
+def front_weight(v):
+    try: hw=vg.weight(v.index)
+    except RuntimeError: return 0.0
+    depth=max(0.0,min(1.0,1.0-(v.co.y-front)/(D*.43)))
+    return hw*depth*depth
+eye_z_local=lo.z+H*.69
+eye_dx_local=W*.18
+for v in head_mesh.data.vertices:
+    w=front_weight(v)
+    if w<.04: continue
+    x,z=v.co.x,v.co.z
+    delta_y=0.0
+    for side in (-1,1):
+        ex=cx+side*eye_dx_local
+        u=(x-ex)/(W*.083)
+        if abs(u)<=1.18:
+            taper=max(0.0,1.0-u*u)
+            upper_z=eye_z_local+H*.021*taper
+            lower_z=eye_z_local-H*.016*taper
+            upper=math.exp(-.5*((z-upper_z)/(H*.010))**2)*math.exp(-.5*(u/.94)**6)
+            lower=math.exp(-.5*((z-lower_z)/(H*.010))**2)*math.exp(-.5*(u/.94)**6)
+            socket=math.exp(-.5*((x-ex)/(W*.105))**2-.5*((z-eye_z_local)/(H*.075))**2)
+            delta_y += D*.006*socket-D*.010*upper-D*.007*lower
+            if upper>.22: integrated_surface_metrics["upper_lids"]+=1
+            if lower>.22: integrated_surface_metrics["lower_lids"]+=1
+    bridge=math.exp(-.5*((x-cx)/(W*.050))**2-.5*((z-(lo.z+H*.565))/(H*.18))**2)
+    tip=math.exp(-.5*((x-cx)/(W*.070))**2-.5*((z-(lo.z+H*.49))/(H*.050))**2)
+    delta_y -= D*(.010*bridge+.014*tip)
+    if bridge>.2 or tip>.2: integrated_surface_metrics["nose_bridge_tip"]+=1
+    mz=lo.z+H*.39
+    mouth_x=(x-cx)/(W*.13)
+    if abs(mouth_x)<1.25:
+        width_gate=math.exp(-.5*(mouth_x/.82)**4)
+        upper_line=mz+H*(.010+.006*math.exp(-.5*(mouth_x/.22)**2))*(1-.18*abs(mouth_x))
+        lower_line=mz-H*(.010+.010*max(0.0,1-abs(mouth_x)))
+        upper_lip=math.exp(-.5*((z-upper_line)/(H*.012))**2)*width_gate
+        lower_lip=math.exp(-.5*((z-lower_line)/(H*.014))**2)*width_gate
+        delta_y -= D*(.009*upper_lip+.012*lower_lip)
+        if upper_lip>.18 or lower_lip>.18: integrated_surface_metrics["lip_relief"]+=1
+    if abs(delta_y)>1e-8:
+        v.co.y += delta_y*w
+        integrated_surface_max_delta=max(integrated_surface_max_delta,abs(delta_y*w))
+integrated_surface_passed=(integrated_surface_metrics["upper_lids"]>=8 and
+    integrated_surface_metrics["lower_lids"]>=8 and integrated_surface_metrics["lip_relief"]>=8 and
+    integrated_surface_metrics["nose_bridge_tip"]>=8)
+if not integrated_surface_passed:
+    raise RuntimeError("Integrated facial surface sculpt did not affect enough head vertices: "+str(integrated_surface_metrics))
+
 # All landmark measurements above are in char1 mesh-local units, while
 # Blender primitive operators create objects in world space. Convert every
 # generated feature/strand through the mesh transform before parenting to Head.
@@ -369,15 +421,6 @@ for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Eyeball_"+label,(ex,eye_y,eye_z),(W*.073,D*.045,H*.034),white))
     created.append(uv("Emma_Iris_"+label,(ex,eye_y-D*.040,eye_z),(W*.027,D*.009,H*.026),iris,32,20))
     created.append(uv("Emma_Pupil_"+label,(ex,eye_y-D*.049,eye_z),(W*.012,D*.006,H*.016),pupil,28,16))
-    # Curved upper/lower eyelid rims.
-    for upper in (True,False):
-        pts=[]
-        for t in range(7):
-            u=-1+2*t/6
-            x=ex+u*W*.078
-            z=eye_z+(1-u*u)*(H*(.022 if upper else -.017))
-            pts.append((x,eye_y-D*.047,z))
-        created.append(curve("Emma_"+("Upper" if upper else "Lower")+"Lid_"+label,pts,W*.0045,dark if upper else skin))
 # Nose shape is integrated into the original head mesh by the permanent
 # vertex sculpt above. Do not add detached skin-coloured nose primitives.
 # Lips as two shaped curves; center fuller lower lip.
@@ -387,8 +430,6 @@ for t in range(9):
     u=-1+2*t/8; x=cx+u*W*.105
     upper.append((x,my-D*.004,mz+H*(.010+0.010*(1-abs(u)))*(1-0.18*abs(u))))
     lower.append((x,my-D*.004,mz-H*.010-H*.012*(1-abs(u))))
-created.append(curve("Emma_Upper_Lip",upper,W*.012,lipmat))
-created.append(curve("Emma_Lower_Lip",lower,W*.014,lipmat))
 # Ears: subtle side ellipsoids, positioned within head width.
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
@@ -592,7 +633,7 @@ roundtrip={
 }
 acceptance={
  "legacy_hair_removal":{"passed":hair_removed_face_count>0 and head_face_count>=100,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False},
- "facial_surface_integration":{"passed":False,"reason":"Eye lids, nose and lips are still separate feature objects; no watertight union or robust intersection/gap test has been completed."},
+ "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
 }
@@ -600,10 +641,10 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
- "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
+ "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
