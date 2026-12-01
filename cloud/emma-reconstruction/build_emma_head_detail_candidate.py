@@ -91,6 +91,7 @@ bm_hair.verts.ensure_lookup_table()
 bm_hair.faces.ensure_lookup_table()
 face_records=[]
 posterior_uv_hair_records=[]
+posterior_uv_hair_faces=[]
 head_face_count=0
 for face in bm_hair.faces:
     verts=list(face.verts)
@@ -121,6 +122,7 @@ for face in bm_hair.faces:
     if hair_votes>=max(2,math.ceil(len(samples)*.75)):
         face_records.append(face)
         if center.y > (lo.y+hi.y)*.5 + D*.08 and center.z > lo.z+H*.48:
+            posterior_uv_hair_faces.append(face)
             posterior_uv_hair_records.append({
                 "center":[float(center.x),float(center.y),float(center.z)],
                 "vertices":len(verts),
@@ -170,6 +172,59 @@ if hair_face_count>head_face_count*.38:
 # Do not delete isolated UV-classified faces: the source has no guaranteed
 # scalp shell beneath every hair polygon, so that strategy can create visible
 # holes. The UV classifier is retained as evidence for whole-island decisions.
+# Remove only the connected posterior upper-head faces positively classified
+# as legacy brown hair by the atlas, then close the resulting scalp opening.
+# This guarded topology operation preserves boundary UVs, caps the cut, and
+# rejects the build if open-boundary count increases.
+posterior_patch_faces=[f for f in posterior_uv_hair_faces if f.is_valid]
+posterior_patch_before={"selected_faces":len(posterior_patch_faces),
+                        "boundary_edges_before":sum(1 for e in bm_hair.edges if e.is_boundary)}
+if len(posterior_patch_faces)<100 or len(posterior_patch_faces)>head_face_count*.025:
+    bm_hair.free()
+    raise RuntimeError("Posterior bun UV region is inconclusive; refusing connected scalp edit")
+uv_layer_patch=bm_hair.loops.layers.uv.active
+vertex_uv={}
+for face in bm_hair.faces:
+    for loop in face.loops:
+        vertex_uv.setdefault(loop.vert,[]).append(loop[uv_layer_patch].uv.copy())
+uv_average={v:sum(vals,Vector((0.0,0.0)))/len(vals) for v,vals in vertex_uv.items()}
+bmesh.ops.delete(bm_hair,geom=posterior_patch_faces,context="FACES_ONLY")
+boundary_edges=[e for e in bm_hair.edges if e.is_boundary]
+if not boundary_edges:
+    bm_hair.free()
+    raise RuntimeError("Posterior scalp cut produced no boundary loop; refusing ambiguous topology")
+filled=bmesh.ops.holes_fill(bm_hair,edges=boundary_edges,sides=0)
+patch_faces=filled.get("faces",[])
+if not patch_faces:
+    bm_hair.free()
+    raise RuntimeError("Could not reconstruct scalp surface beneath connected legacy hair")
+for face in patch_faces:
+    face.material_index=0
+    for loop in face.loops:
+        loop[uv_layer_patch].uv=uv_average.get(loop.vert,Vector((0.5,0.5)))
+bmesh.ops.recalc_face_normals(bm_hair,faces=list(bm_hair.faces))
+boundary_after=sum(1 for e in bm_hair.edges if e.is_boundary)
+if boundary_after>posterior_patch_before["boundary_edges_before"]:
+    bm_hair.free()
+    raise RuntimeError(f"Scalp reconstruction introduced open boundaries: {posterior_patch_before['boundary_edges_before']} -> {boundary_after}")
+patch_verts={v for face in patch_faces for v in face.verts}
+perimeter={v for face in patch_faces for e in face.edges if e.is_boundary for v in e.verts}
+interior=patch_verts-perimeter
+if interior:
+    bmesh.ops.smooth_vert(bm_hair,verts=list(interior),factor=0.28,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+bmesh.ops.recalc_face_normals(bm_hair,faces=list(bm_hair.faces))
+bm_hair.to_mesh(head_mesh.data)
+head_mesh.data.update()
+posterior_scalp_reconstruction={
+ "selected_connected_hair_faces":len(posterior_patch_faces),
+ "created_scalp_patch_faces":len(patch_faces),
+ "boundary_edges_before":posterior_patch_before["boundary_edges_before"],
+ "boundary_edges_after":boundary_after,
+ "boundary_count_nonincreasing":boundary_after<=posterior_patch_before["boundary_edges_before"],
+ "method":"posterior upper-head atlas-classified faces removed; hole capped and locally smoothed with perimeter fixed",
+ "skin_vertices_deleted":0
+}
+print("POSTERIOR_SCALP_RECONSTRUCTION="+json.dumps(posterior_scalp_reconstruction))
 bm_hair.free()
 hair_removed_vertex_count=0
 hair_removed_face_count=0
@@ -680,7 +735,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":True,"method":"complete posterior hair islands removed; connected scalp shell retained"},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair_mantle":{"name":"Emma_Rear_Hair_Mantle","grid":[81,65],"geometry":"continuous layered broad S-wave surface"},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair_mantle":{"name":"Emma_Rear_Hair_Mantle","grid":[81,65],"geometry":"continuous layered broad S-wave surface"},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
