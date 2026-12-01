@@ -520,27 +520,36 @@ for side,label in [(-1,"L"),(1,"R")]:
         created.append(hair_lock_mesh(name,pts,W*.016,D*.020,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
-# The former 48-strand planar rear curtain produced a rigid rectangular sheet.
-# Replace it with a smaller arched set whose depth follows the back of the skull.
-for i in range(24):
-    u=-.94+1.88*i/23
-    x0=cx+u*W*.43
-    arc=math.sqrt(max(0.0,1.0-u*u))
-    y0=mid_y+D*(.34+.16*arc)
-    pts=[]
-    phase=i*.79
-    end_factor=1.38+0.20*(0.5+0.5*math.sin(i*1.37))
-    for j in range(15):
-        t=j/14
-        # A cascading S-wave, with staggered ends and a slight outward fan.
-        z=lo.z+H*(.985-t*end_factor)
-        x=x0+math.sin(t*math.pi*2.7+phase)*W*.135 + u*W*.045*t
-        y=y0+math.sin(t*math.pi*2.2+phase*.7)*D*.105 + D*.035*t
-        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
-    name="Emma_Rear_Hair_Lock_%02d"%i
-    created.append(hair_lock_mesh(name,pts,W*.021,D*.030,hairhi if i%5==0 else hairmat))
-    hair_lock_names.append(name)
-    hair_lock_count+=1
+# Build a continuous, layered rear-hair mantle instead of thin tube-like rods.
+# A structured wavy surface gives the back silhouette real coverage and broad
+# S-shaped folds; staggered lower edges avoid a rectangular curtain.
+rear_verts=[]; rear_faces=[]
+rear_cols=65; rear_rows=49
+for ri in range(rear_rows):
+    t=ri/(rear_rows-1)
+    for ci in range(rear_cols):
+        u=-1.0+2.0*ci/(rear_cols-1)
+        fan=math.sqrt(max(0.0,1.0-u*u))
+        x=cx+u*W*(.54+.12*t)
+        z=lo.z+H*(.985-t*(1.60+.12*math.sin(u*math.pi*3.0)))
+        z+=H*.018*math.sin(u*math.pi*5.0+t*math.pi*2.0)
+        # Rear hemisphere offset: broad alternating folds, not cylindrical locks.
+        y=mid_y+D*(.39+.10*fan)
+        y+=D*.055*math.sin(u*math.pi*7.0+t*math.pi*2.4)
+        y+=D*.025*math.sin(u*math.pi*13.0-t*math.pi*3.1)
+        rear_verts.append(tuple(world_point((x,y,z))))
+for ri in range(rear_rows-1):
+    for ci in range(rear_cols-1):
+        a=ri*rear_cols+ci; b=a+1
+        rear_faces.append((a,b,b+rear_cols,a+rear_cols))
+rear_data=bpy.data.meshes.new("Emma_Rear_Hair_Mantle_Mesh")
+rear_data.from_pydata(rear_verts,[],rear_faces); rear_data.materials.append(hairmat); rear_data.update()
+rear_mantle=bpy.data.objects.new("Emma_Rear_Hair_Mantle",rear_data)
+bpy.context.collection.objects.link(rear_mantle)
+for poly in rear_data.polygons: poly.use_smooth=True
+solid=rear_mantle.modifiers.new("Hair_Mantle_Thickness","SOLIDIFY"); solid.thickness=world_radius(D*.018); solid.offset=0.0
+created.append(rear_mantle)
+hair_lock_count+=1
 # Center-part crown: two balanced banks leave a narrow, visible parting
 # at x=cx, then flow diagonally over the crown toward the side/rear curtains.
 # The first control points sit just off the center line so no strand bridges
@@ -623,7 +632,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Rear_Hair_Volume","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Rear_Hair_Volume","Emma_Rear_Hair_Mantle","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
 missing=[n for n in required if n not in reimported]
@@ -661,7 +670,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"rear_hair_lock_count":24,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
+ "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"rear_hair_geometry":"continuous_wavy_mantle","rear_hair_lock_count":1,"rear_hair_geometry":"continuous_wavy_mantle","hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
@@ -676,7 +685,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":True,"method":"complete posterior hair islands removed; connected scalp shell retained"},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":True,"method":"complete posterior hair islands removed; connected scalp shell retained"},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},"rear_hair_mantle":{"name":"Emma_Rear_Hair_Mantle","grid":[65,49],"geometry":"continuous layered wavy surface"},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
