@@ -7,6 +7,7 @@ on:
       - ".github/workflows/emma-blender-inspection.yml"
       - "cloud/emma-reconstruction/inspect_and_render.py"
       - "cloud/emma-reconstruction/build_facial_rig_candidate.py"
+      - "cloud/emma-reconstruction/build_emma_likeness_candidate.py"
       - "cloud/emma-reconstruction/build_emma_head_detail_candidate.py"
       - "cloud/emma-reconstruction/emma-reference-landmarks.json"
       - "cloud/emma-reconstruction/EMMA_REFERENCE_AND_ACCEPTANCE_SPEC.md"
