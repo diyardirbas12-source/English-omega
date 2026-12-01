@@ -167,8 +167,7 @@
         face.dataset.emmaModelStatus="load-failed";
         console.warn("Emma base GLB load failed; keeping procedural fallback.",error);
       });
-    };
-    loadAsset("./emma-assets/emma-production.glb");
+      loadAsset("./emma-assets/emma-production.glb");
     }
     loadBaseModel();
     function canRun(){return !disposed&&!contextLost&&!document.hidden&&inView&&!reduced;}
