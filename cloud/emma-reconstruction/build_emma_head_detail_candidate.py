@@ -376,14 +376,14 @@ for side,label in [(-1,"L"),(1,"R")]:
 # Custom long chestnut hairstyle: fitted scalp shell plus layered wavy locks.
 # Build a rear/top half-shell only: the front hemisphere is deleted so it cannot
 # cover the face or eyes. Negative local Y is the facial/front direction.
-# A broad top-and-rear scalp shell deliberately overlays the legacy bun.
-# Keep the upper-front shell for a clean hairline, but cut the lower-front sector
-# so the cap cannot cover the forehead, eyes, ears or face.
+# Fitted scalp shell: the previous oversized ellipsoid floated outside the
+# skull and dominated every view. Match the head's half-width/depth and keep
+# the crown inside the original head silhouette while retaining rear coverage.
 mid_y=(lo.y+hi.y)*.5
-bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=56,radius=1,location=world_point((cx,mid_y+D*.14,lo.z+H*.73)))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=56,radius=1,location=world_point((cx,mid_y+D*.04,lo.z+H*.70)))
 haircap=bpy.context.object
 haircap.name="Emma_Hair_ScalpCap"
-haircap.scale=world_size((W*.66,D*.88,H*.68))
+haircap.scale=world_size((W*.48,D*.46,H*.28))
 haircap.data.materials.append(hairmat)
 bpy.ops.object.mode_set(mode="EDIT")
 import bmesh
