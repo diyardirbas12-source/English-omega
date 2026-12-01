@@ -290,13 +290,20 @@ legacy_hair_geometry_diagnostics={
 # UVs, weights and face indices remain intact, so it cannot create open scalp holes.
 bun_vertices_projected=0
 bun_max_displacement=0.0
+# The first projection experiment exposed a coordinate outlier (1.81 local units)
+# and visibly damaged the candidate. Keep this correction strictly local and bounded:
+# only the outermost posterior vertices are nudged, never more than 2.5% of head height.
+max_bun_step=H*.025
 for idx,q,p in legacy_hair_region:
-    if q>1.0:
-        target=bun_center+(p-bun_center)*(0.995/q)
+    if q>1.02:
+        target=bun_center+(p-bun_center)*(1.0/q)
         delta=target-p
+        if delta.length>max_bun_step:
+            delta.normalize(); delta*=max_bun_step
+            target=p+delta
         head_mesh.data.vertices[idx].co=target
         bun_vertices_projected+=1
-        bun_max_displacement=max(bun_max_displacement,delta.length)
+        bun_max_displacement=max(bun_max_displacement,(target-p).length)
 # Re-measure the posterior envelope after the destructive-to-shape (but
 # topology-preserving) correction. A zero residual above q=1.01 is required.
 bun_residual_q=[]
@@ -539,20 +546,20 @@ for side,label in [(-1,"L"),(1,"R")]:
         hair_lock_count+=1
 # The former 48-strand planar rear curtain produced a rigid rectangular sheet.
 # Replace it with a smaller arched set whose depth follows the back of the skull.
-for i in range(48):
-    u=-.94+1.88*i/47
+for i in range(36):
+    u=-.94+1.88*i/35
     x0=cx+u*W*.43
     arc=math.sqrt(max(0.0,1.0-u*u))
-    y0=hi.y+D*(.045+.13*arc)
+    y0=hi.y+D*(.025+.075*arc)
     pts=[]
     for j in range(11):
         t=j/10
-        z=lo.z+H*(.96-t*(1.02+0.22*(0.5+0.5*math.sin(i*1.71))))
-        x=x0+math.sin(t*math.pi*2.7+i*.51)*W*.045 + u*W*.018*t
-        y=y0+math.sin(t*math.pi*2.2+i*.37)*D*.035
+        z=lo.z+H*(.96-t*(2.15+0.28*(0.5+0.5*math.sin(i*1.71))))
+        x=x0+math.sin(t*math.pi*2.4+i*.51)*W*.085 + u*W*.025*t
+        y=y0+math.sin(t*math.pi*2.1+i*.37)*D*.070
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Rear_Hair_Lock_%02d"%i
-    created.append(hair_lock_mesh(name,pts,W*.022,D*.026,hairhi if i%5==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,W*.034,D*.034,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 # Center-part crown: two balanced banks leave a narrow, visible parting
@@ -675,13 +682,13 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"rear_hair_lock_count":48,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
+ "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"rear_hair_lock_count":36,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":bun_vertices_projected>0 and sum(1 for q in bun_residual_q if q>1.01)==0,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"bun_vertices_projected":bun_vertices_projected,"bun_max_displacement":bun_max_displacement,"residual_outliers_q_gt_1_01":sum(1 for q in bun_residual_q if q>1.01),"head_faces_tested":head_face_count,"four_view_visual_confirmation":False},
+ "legacy_hair_removal":{"passed":bun_vertices_projected>0 and sum(1 for q in bun_residual_q if q>1.01)==0,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"bun_vertices_projected":bun_vertices_projected,"bun_max_displacement":bun_max_displacement,"max_bun_step_allowed":max_bun_step,"residual_outliers_q_gt_1_01":sum(1 for q in bun_residual_q if q>1.01),"head_faces_tested":head_face_count,"four_view_visual_confirmation":False},
  "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
