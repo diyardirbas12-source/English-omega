@@ -124,10 +124,11 @@ jobs:
               print("Candidate generation passed; production promotion remains blocked by explicit quality gates.")
           PY
           if grep -qx "APPROVED" docs/emma-assets/production-approval-status.txt; then
-            install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
-            test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-head-detail-candidate.glb
+            install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb
+            test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb
           else
-            echo "Production asset unchanged: Emma candidate is not approved."
+            rm -f app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb
+            echo "Production asset removed/absent: candidate has not passed all approval gates."
           fi
 
       - name: Write inspection status summary
