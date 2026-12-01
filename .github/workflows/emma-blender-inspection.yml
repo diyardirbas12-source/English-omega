@@ -40,6 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          mkdir -p docs/emma-assets
+          rm -f docs/emma-assets/emma-*.png docs/emma-assets/emma-*.json docs/emma-assets/emma-*.glb docs/emma-assets/production-approval-status.txt
           blender --background --factory-startup --python cloud/emma-reconstruction/inspect_and_render.py
           for VIEW in front rear left right head-front head-rear head-left head-right; do test -s "docs/emma-assets/emma-base-${VIEW}-preview.png"; done
           test -s docs/emma-assets/emma-blender-inspection.json
@@ -100,8 +102,9 @@ jobs:
           assert len(d["four_view_renders"]) == 4
           assert d["hair_lock_count"] >= 55, d.get("hair_lock_count")
           g=d["glb_roundtrip_validation"]
-          assert g["front_face_occlusion_strands"] == 0
-          assert g["feature_bounds_within_character"], "Facial geometry escaped the character's world-space bounds"
+          assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
+          assert g.get("front_face_occlusion_strands") == 0, f"Hair strands occlude the face: {g}"
+          assert g.get("feature_bounds_within_character") is True, f"Facial geometry escaped character bounds: {g}"
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
           # A generated candidate is not the same as a production-approved model.
