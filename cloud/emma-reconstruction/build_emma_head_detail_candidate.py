@@ -524,8 +524,31 @@ for n in required:
     obj=reimported[n]
     if obj.type=="MESH" and (len(obj.data.vertices)<100 or len(obj.data.polygons)<100):
         raise RuntimeError(f"Feature mesh {n} has insufficient geometry after re-import")
+# Validate that imported facial pieces and the scalp shell occupy the
+# character's actual world-space bounds. Object-existence checks alone cannot
+# detect a local/world coordinate-space mismatch.
+body_obj=reimported.get("char1")
+if body_obj is None:
+    raise RuntimeError("GLB round-trip lost the skinned character mesh")
+body_corners=[body_obj.matrix_world @ Vector(corner) for corner in body_obj.bound_box]
+body_min=Vector([min(p[k] for p in body_corners) for k in range(3)])
+body_max=Vector([max(p[k] for p in body_corners) for k in range(3)])
+body_margin=max((body_max-body_min))*0.15
+feature_world_bounds={}
+for name in required:
+    obj=reimported[name]
+    corners=[obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+    fmin=Vector([min(p[k] for p in corners) for k in range(3)])
+    fmax=Vector([max(p[k] for p in corners) for k in range(3)])
+    outside=any(fmax[k]<body_min[k]-body_margin or fmin[k]>body_max[k]+body_margin for k in range(3))
+    if outside:
+        raise RuntimeError("Feature object is outside the character world-space bounds: "+name)
+    feature_world_bounds[name]={"min":list(fmin),"max":list(fmax)}
 roundtrip={
  "passed":True,
+ "feature_bounds_within_character":True,
+ "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
+ "feature_world_bounds":feature_world_bounds,
  "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,

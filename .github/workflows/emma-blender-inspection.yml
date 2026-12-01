@@ -101,6 +101,7 @@ jobs:
           assert d["hair_lock_count"] >= 55, d.get("hair_lock_count")
           g=d["glb_roundtrip_validation"]
           assert g["front_face_occlusion_strands"] == 0
+          assert g["feature_bounds_within_character"], "Facial geometry escaped the character's world-space bounds"
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
           # A generated candidate is not the same as a production-approved model.
