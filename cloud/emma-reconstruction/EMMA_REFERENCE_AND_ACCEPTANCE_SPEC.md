@@ -13,6 +13,29 @@ The supplied 1536 x 864 reference is a four-view portrait sheet: frontal, three-
 - Clothing visible in the reference: plain fitted black short-sleeve top with a modest rounded neckline.
 - Reference limitations: only head, neck, shoulders, upper torso, and hair are visible. Lower body, full-body proportions, shoes, and back clothing construction are not specified and must not be presented as reference-derived.
 
+### Exact source-sheet panel geometry
+
+The supplied source is 1536 x 864 px and its four panels are not equal-width. Use these left-inclusive/right-exclusive x ranges:
+- Front: 0–408 (408 x 864 px)
+- Three-quarter: 408–802 (394 x 864 px)
+- Profile: 802–1174 (372 x 864 px)
+- Rear: 1174–1536 (362 x 864 px)
+
+Prepare the views with:
+`python prepare_views.py --input emma-four-views.png --output ./prepared --panel-boundaries 408,802,1174`
+
+Do not use equal-quarter splitting for this reference. The panel edges are measured from the supplied composite; the camera azimuths and FOV remain provisional and still require calibration.
+
+### Hair and face reconstruction notes
+
+- Hairline/part: natural center-to-slightly-offset part; no slicked-back crest, bun, ponytail, or raised rear knot.
+- Crown: soft rounded volume with visible root direction radiating from the part; avoid a hard cap or helmet silhouette.
+- Front framing: loose layered waves sweep beside the temples and cheeks without crossing or covering the eyes, nose, or mouth.
+- Sides: broad, overlapping chestnut waves with alternating darker lowlights and restrained warm-brown highlights; avoid thin uniform rods or repeated identical tubes.
+- Length: long waves continue over the shoulders and down the upper back; the rear view has a continuous, dense silhouette with irregular tapered ends.
+- Face: soft oval outline, gently narrowed lower third, rounded chin, moderate cheek fullness, straight/slightly soft nasal bridge, natural medium-full lips, softly arched brows, almond eyes with blue-green irises.
+- Surface quality: retain natural skin roughness and subtle color variation; avoid over-smoothed plastic skin, blown-out highlights, or sharp seams around facial features.
+
 ## Required mesh and rig deliverables
 
 Create a custom head/neck mesh and hair mesh from the four views; do not relabel the generic Grab3D face as Emma. Keep the existing generic GLB as a fallback asset until the custom asset passes inspection.
