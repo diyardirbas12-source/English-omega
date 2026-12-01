@@ -364,16 +364,21 @@ for side,label in [(-1,"L"),(1,"R")]:
 # Custom long chestnut hairstyle: fitted scalp shell plus layered wavy locks.
 # Build a rear/top half-shell only: the front hemisphere is deleted so it cannot
 # cover the face or eyes. Negative local Y is the facial/front direction.
-bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=40,radius=1,location=(cx,(lo.y+hi.y)*.5+D*.10,lo.z+H*.72))
+# A broad top-and-rear scalp shell deliberately overlays the legacy bun.
+# Keep the upper-front shell for a clean hairline, but cut the lower-front sector
+# so the cap cannot cover the forehead, eyes, ears or face.
+mid_y=(lo.y+hi.y)*.5
+bpy.ops.mesh.primitive_uv_sphere_add(segments=96,ring_count=56,radius=1,location=(cx,mid_y+D*.14,lo.z+H*.73))
 haircap=bpy.context.object
 haircap.name="Emma_Hair_ScalpCap"
-haircap.scale=(W*.565,D*.57,H*.62)
+haircap.scale=(W*.66,D*.88,H*.68)
 haircap.data.materials.append(hairmat)
 bpy.ops.object.mode_set(mode="EDIT")
 import bmesh
 bm=bmesh.from_edit_mesh(haircap.data)
 bm.faces.ensure_lookup_table()
-bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.calc_center_median().y < -0.02],context="FACES")
+bmesh.ops.delete(bm,geom=[f for f in bm.faces
+    if f.calc_center_median().y < -0.16 and f.calc_center_median().z < 0.30],context="FACES")
 bmesh.update_edit_mesh(haircap.data)
 bpy.ops.object.mode_set(mode="OBJECT")
 for p in haircap.data.polygons:p.use_smooth=True
@@ -404,6 +409,25 @@ for i in range(44):
     created.append(curve(name,pts,W*(.019 if i%3 else .023),hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
+# Add visible side curtains that frame the cheeks and continue below the
+# shoulders. Their Y offset remains behind the facial exclusion plane.
+for side,label in [(-1,"L"),(1,"R")]:
+    for i in range(12):
+        u=i/11
+        x0=cx+side*W*.52
+        y0=mid_y-D*.10+u*D*.35
+        z0=lo.z+H*.94
+        pts=[]; phase=i*.73+(0 if side<0 else 1.4)
+        for j in range(9):
+            t=j/8
+            z=z0-t*(H*1.72)
+            x=x0+math.sin(t*math.pi*3+phase)*W*.035+side*W*.045*t
+            y=y0+math.sin(t*math.pi*2+phase)*D*.025
+            pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
+        name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
+        created.append(curve(name,pts,W*.022,hairhi if i%4==0 else hairmat))
+        hair_lock_names.append(name)
+        hair_lock_count+=1
 # Add a dense, softly wavy rear curtain so the back silhouette has volume rather
 # than a sparse set of wires. All of these curves are behind the skull.
 for i in range(24):
@@ -512,7 +536,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "Conservative UV-atlas pass deletes only strongly brown/dark hair-textured faces inside the Head-weighted upper-head envelope; ambiguous faces are retained and four-view visual QA remains mandatory.",
-  "Generated hair locks are restricted to lateral and rear head hemispheres; front-face strands were removed to prevent occlusion of eyes, nose and lips.",
+  "Generated hair includes a top/rear scalp shell and cheek-framing side curtains; all strands are kept behind the facial exclusion plane.",
  "Hair removal is atlas-mask based and may leave ambiguous hairline pixels; four-view inspection must confirm that no old raised hair remains and scalp geometry is intact.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
