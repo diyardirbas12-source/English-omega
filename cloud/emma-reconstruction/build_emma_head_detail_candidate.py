@@ -546,11 +546,14 @@ for ri in range(rear_rows):
         fan=math.sqrt(max(0.0,1.0-u*u))
         x=cx+u*W*(.56+.20*t)
         z=lo.z+H*(.985-t*(1.88+.16*math.sin(u*math.pi*3.0)))
-        z+=H*.035*math.sin(u*math.pi*4.0+t*math.pi*2.0)
-        # Broad alternating S-folds in depth and silhouette.
-        y=mid_y+D*(.37+.12*fan)
-        y+=D*.105*math.sin(u*math.pi*5.0+t*math.pi*2.2)
-        y+=D*.045*math.sin(u*math.pi*9.0-t*math.pi*3.0)
+        # Keep the crown edge smooth: large high-frequency ripples read as
+        # spikes rather than natural hair in the front and profile renders.
+        z+=H*.008*math.sin(u*math.pi*3.0+t*math.pi*1.5)
+        # Broad, low-amplitude S-folds give the rear mantle layered depth
+        # without turning it into a corrugated rectangular sheet.
+        y=mid_y+D*(.39+.10*fan)
+        y+=D*.052*math.sin(u*math.pi*4.0+t*math.pi*1.8)
+        y+=D*.018*math.sin(u*math.pi*7.0-t*math.pi*2.0)
         rear_verts.append(tuple(world_point((x,y,z))))
 for ri in range(rear_rows-1):
     for ci in range(rear_cols-1):
@@ -563,30 +566,10 @@ bpy.context.collection.objects.link(rear_mantle)
 for poly in rear_data.polygons: poly.use_smooth=True
 solid=rear_mantle.modifiers.new("Hair_Mantle_Thickness","SOLIDIFY"); solid.thickness=world_radius(D*.018); solid.offset=0.0
 created.append(rear_mantle)
-# Center-part crown: two balanced banks leave a narrow, visible parting
-# at x=cx, then flow diagonally over the crown toward the side/rear curtains.
-# The first control points sit just off the center line so no strand bridges
-# the part or creates a solid cap over the scalp.
-for side,label in [(-1,"L"),(1,"R")]:
-    for i in range(28):
-        u=i/27
-        pts=[]
-        for j in range(11):
-            t=j/10
-            x=cx+side*W*(.012+.405*u*(.35+.65*t))
-            y=front+D*(.12+.92*t)
-            z=lo.z+H*(.955-.018*u-.022*t
-                +math.sin(t*math.pi*2+i*.31+side*.4)*.004)
-            x+=side*math.sin(t*math.pi*2+i*.23)*W*.009
-            pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
-        name="Emma_CenterPart_Crown_Lock_%s_%02d"%(label,i)
-        created.append(hair_lock_mesh(name,pts,W*.0105,D*.014,
-            hairhi if i%6==0 else hairmat))
-        hair_lock_names.append(name)
-        hair_lock_count+=1
-# Crown-part strands are intentionally placed over the scalp above the forehead.
-# Exclude them from the facial-plane clearance test: their Y position is closer
-# to the front by design, while their Z remains above the eye/brow band.
+# The imported scalp already carries the swept-back root texture. Do not
+# generate artificial crown rods: the previous Y-axis-spanning strands formed
+# a detached horizontal comb in profile and spikes above the forehead in front.
+# Preserve the natural scalp surface and let the rear/side locks provide length.
 # Measure the cheek/side/rear curtains, which could cross the eyes, nose or mouth.
 hair_front_clearance=face_hair_y_min-front
 if not math.isfinite(hair_front_clearance):
