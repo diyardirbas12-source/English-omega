@@ -112,6 +112,33 @@ for face in bm_hair.faces:
     if hair_votes>=max(2,math.ceil(len(samples)*.75)):
         face_records.append(face)
 hair_face_count=len(face_records)
+# Persist a forensic UV/material report before any destructive operation. This
+# makes a bad atlas selection diagnosable without weakening the deletion guard.
+uv_values=[loop[uv_layer].uv for face in bm_hair.faces for loop in face.loops]
+uv_min=[min((uv[k] for uv in uv_values),default=0.0) for k in range(2)]
+uv_max=[max((uv[k] for uv in uv_values),default=0.0) for k in range(2)]
+sample_step=max(1,(img_w*img_h)//50000)
+sampled_pixels=[(pixels[i],pixels[i+1],pixels[i+2]) for i in range(0,len(pixels)-2,4*sample_step)]
+def channel_stats(index):
+    values=sorted(float(p[index]) for p in sampled_pixels)
+    if not values: return {}
+    return {"min":values[0],"p10":values[len(values)//10],"median":values[len(values)//2],
+            "p90":values[(len(values)*9)//10],"max":values[-1]}
+uv_debug={
+    "image_name":base_image.name,"image_size":[img_w,img_h],
+    "image_color_space":getattr(base_image.colorspace_settings,"name","unknown"),
+    "uv_bounds":{"min":uv_min,"max":uv_max},
+    "atlas_channel_stats":{"red":channel_stats(0),"green":channel_stats(1),"blue":channel_stats(2)},
+    "head_faces_tested":head_face_count,"hair_faces_classified":hair_face_count,
+    "hair_face_ratio":(hair_face_count/head_face_count if head_face_count else 0.0),
+    "classifier":{"sample_offsets":[-2,0,2],"per_sample_votes_required":0.62,
+                  "face_vote_fraction":0.75,"red_green_ratio":1.22,"red_blue_ratio":1.38,
+                  "green_max":0.30,"blue_max":0.23,"red_max":0.58},
+    "safety":"No mesh faces have been deleted in this diagnostic pass."
+}
+with open(os.path.join(OUT,"emma-uv-hair-mask-diagnostics.json"),"w") as f:
+    json.dump(uv_debug,f,indent=2)
+print("UV_HAIR_MASK_DIAGNOSTICS="+json.dumps(uv_debug))
 # Refuse implausibly broad selections. A correct atlas mask should select a
 # minority of the head surface; this guard prevents accidental scalp/face loss.
 if head_face_count<100 or hair_face_count<50:
