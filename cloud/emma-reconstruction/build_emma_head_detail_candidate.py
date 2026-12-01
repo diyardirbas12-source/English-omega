@@ -18,31 +18,116 @@ if not head_mesh or head_mesh.type!="MESH": raise RuntimeError("char1 mesh not f
 vg=head_mesh.vertex_groups.get("Head")
 if not vg: raise RuntimeError("Head vertex group not found")
 head_ids=[v.index for v in head_mesh.data.vertices if any(g.group==vg.index and g.weight>=.35 for g in v.groups)]
-# Identify disconnected source-mesh islands before attempting hair removal.
-# The licensed base combines skin and hair in one mesh object/material, so object-level
-# deletion is unsafe. Connected-component bounds are recorded for conservative removal.
+# Detect and remove legacy hair faces from the shared skinned mesh using its
+# embedded base-color UV atlas. The source has one material, so object/material
+# separation cannot work. We classify UV samples only inside the upper-head
+# spatial envelope and require strong hair-colour agreement across each face.
+# This is intentionally conservative: uncertain faces are retained.
 import bmesh
-bm_src=bmesh.new()
-bm_src.from_mesh(head_mesh.data)
-remaining=set(bm_src.verts)
-components=[]
-while remaining:
-    seed=remaining.pop()
-    stack=[seed]; comp=[seed]
-    while stack:
-        cur=stack.pop()
-        for edge in cur.link_edges:
-            other=edge.other_vert(cur)
-            if other in remaining:
-                remaining.remove(other); stack.append(other); comp.append(other)
-    if len(comp)>=12:
-        coords=[v.co for v in comp]
-        cmn=[min(p[k] for p in coords) for k in range(3)]
-        cmx=[max(p[k] for p in coords) for k in range(3)]
-        head_component_count=sum(1 for v in comp if any(g.group==vg.index and g.weight>=.10 for g in head_mesh.data.vertices[v.index].groups))
-        components.append({"verts":len(comp),"head_weighted_verts":head_component_count,
-          "min":cmn,"max":cmx,"center":[(cmn[k]+cmx[k])*.5 for k in range(3)]})
-bm_src.free()
+base_image=None
+for mat_slot in head_mesh.data.materials:
+    if not mat_slot or not mat_slot.use_nodes: continue
+    for node in mat_slot.node_tree.nodes:
+        if node.type=="TEX_IMAGE" and node.image and node.image.name.lower().find("basecolor")>=0:
+            base_image=node.image
+            break
+    if base_image: break
+if base_image is None:
+    # Blender's GLB importer may assign a generic image name; use the image
+    # connected to Principled Base Color only when it is unambiguous.
+    candidates=[]
+    for mat_slot in head_mesh.data.materials:
+        if not mat_slot or not mat_slot.use_nodes: continue
+        for node in mat_slot.node_tree.nodes:
+            if node.type=="TEX_IMAGE" and node.image:
+                candidates.append(node.image)
+    if len(candidates)==1: base_image=candidates[0]
+if base_image is None:
+    raise RuntimeError("Cannot locate the unique embedded base-colour atlas; refusing destructive hair deletion")
+if not base_image.has_data:
+    base_image.pixels[0]
+img_w,img_h=base_image.size
+pixels=base_image.pixels[:]
+def atlas_hair(uv):
+    # Sample a small neighbourhood to avoid JPEG seams and single-pixel noise.
+    x=max(0,min(img_w-1,int(uv.x*(img_w-1))))
+    y=max(0,min(img_h-1,int(uv.y*(img_h-1))))
+    votes=0; total=0
+    for oy in (-2,0,2):
+        for ox in (-2,0,2):
+            xx=max(0,min(img_w-1,x+ox)); yy=max(0,min(img_h-1,y+oy))
+            k=(yy*img_w+xx)*4
+            rr,gg,bb=pixels[k],pixels[k+1],pixels[k+2]
+            # Chestnut/dark-brown hair atlas texels; grey clothing, skin,
+            # eyes and neutral shadow texels do not satisfy this chroma test.
+            if rr>gg*1.22 and rr>bb*1.38 and gg<0.30 and bb<0.23 and rr<0.58:
+                votes+=1
+            total+=1
+    return votes/total>=0.62
+bm_hair=bmesh.new()
+bm_hair.from_mesh(head_mesh.data)
+uv_layer=bm_hair.loops.layers.uv.active
+if uv_layer is None:
+    bm_hair.free()
+    raise RuntimeError("Source head mesh has no active UV layer; refusing hair deletion")
+bm_hair.verts.ensure_lookup_table()
+bm_hair.faces.ensure_lookup_table()
+face_records=[]
+head_face_count=0
+for face in bm_hair.faces:
+    verts=list(face.verts)
+    if len(verts)<3: continue
+    center=face.calc_center_median()
+    # Restrict classification to the head and hairline envelope. Never touch
+    # neck/body/clothing polygons, even if their atlas texels are dark.
+    if not (lo.z+H*.43 <= center.z <= hi.z+H*1.35): continue
+    if abs(center.x-cx)>W*.92: continue
+    if center.y<lo.y-D*.45 or center.y>hi.y+D*.45: continue
+    weights=[]
+    for v in verts:
+        src_v=head_mesh.data.vertices[v.index]
+        try: weights.append(vg.weight(v.index))
+        except RuntimeError: weights.append(0.0)
+    if sum(1 for w in weights if w>=.10)<max(2,int(len(verts)*.70)): continue
+    head_face_count+=1
+    loops=list(face.loops)
+    # Three barycentric samples plus the face UV centroid. Sampling the
+    # interpolated atlas rather than only vertex UVs reduces seam mislabels.
+    uv_points=[loop[uv_layer].uv.copy() for loop in loops]
+    samples=[]
+    samples.append(sum(uv_points,Vector((0,0)))/len(uv_points))
+    if len(uv_points)>=3:
+        samples.append((uv_points[0]+uv_points[1]+uv_points[2])/3)
+        samples.append((uv_points[0]+uv_points[-1]+uv_points[-2])/3)
+    hair_votes=sum(1 for uv in samples if atlas_hair(uv))
+    if hair_votes>=max(2,math.ceil(len(samples)*.75)):
+        face_records.append(face)
+hair_face_count=len(face_records)
+# Refuse implausibly broad selections. A correct atlas mask should select a
+# minority of the head surface; this guard prevents accidental scalp/face loss.
+if head_face_count<100 or hair_face_count<50:
+    bm_hair.free()
+    raise RuntimeError(f"UV hair mask is inconclusive: {hair_face_count} candidate faces from {head_face_count} head faces")
+if hair_face_count>head_face_count*.38:
+    bm_hair.free()
+    raise RuntimeError(f"UV hair mask is too broad ({hair_face_count}/{head_face_count}); refusing destructive deletion")
+bmesh.ops.delete(bm_hair,geom=face_records,context="FACES")
+loose=[v for v in bm_hair.verts if not v.link_faces]
+removed_vertex_count=len(loose)
+if loose: bmesh.ops.delete(bm_hair,geom=loose,context="VERTS")
+bmesh.ops.recalc_face_normals(bm_hair,faces=bm_hair.faces)
+bm_hair.to_mesh(head_mesh.data)
+head_mesh.data.update()
+bm_hair.free()
+hair_removed_vertex_count=removed_vertex_count
+hair_removed_face_count=hair_face_count
+hair_removed_component_count=0
+hair_remove_components=[]
+hair_component_diagnostics=[]
+# BMesh deletion compacts/reorders mesh vertex indices. Rebuild the Head vertex
+# index list and all bounds before any subsequent sculpting or camera framing.
+head_ids=[v.index for v in head_mesh.data.vertices
+          if any(g.group==vg.index and g.weight>=.35 for g in v.groups)]
 if len(head_ids)<1000: raise RuntimeError("Insufficient weighted head vertices")
 co=[head_mesh.data.vertices[i].co.copy() for i in head_ids]
 lo=Vector([min(p[k] for p in co) for k in range(3)])
@@ -346,7 +431,7 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":hair_removed_vertex_count>0,"removed_vertices":hair_removed_vertex_count,"four_view_visual_confirmation":False},
+ "legacy_hair_removal":{"passed":hair_removed_vertex_count>0 and hair_removed_face_count>0,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False},
  "facial_surface_integration":{"passed":False,"reason":"Eye lids, nose and lips are still separate feature objects; no watertight union or robust intersection/gap test has been completed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
@@ -355,15 +440,15 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"components":hair_remove_components,"method":"disconnected unweighted upper-head islands only; ambiguous or head-weighted geometry retained"},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative per-face UV atlas hair-colour classification within weighted upper-head envelope"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "Conservative removal pass deletes only disconnected upper-head islands with zero Head-bone weights; any connected or ambiguous source hair is retained and requires visual QA.",
+ "Conservative UV-atlas pass deletes only strongly brown/dark hair-textured faces inside the Head-weighted upper-head envelope; ambiguous faces are retained and four-view visual QA remains mandatory.",
   "Generated hair locks are restricted to lateral and rear head hemispheres; front-face strands were removed to prevent occlusion of eyes, nose and lips.",
- "Hair removal is partial by design: connected or ambiguous source hair is retained to protect scalp geometry; four-view inspection must confirm whether any source hair remains.",
+ "Hair removal is atlas-mask based and may leave ambiguous hairline pixels; four-view inspection must confirm that no old raised hair remains and scalp geometry is intact.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
 }
