@@ -264,6 +264,27 @@ W=hi.x-lo.x; H=hi.z-lo.z; D=hi.y-lo.y; cx=(lo.x+hi.x)/2
 if min(W,H,D)<=1e-5:
     raise RuntimeError("Recomputed head bounds are degenerate after hair removal")
 front=lo.y
+# Quantify the raised rear bun geometry before attempting any destructive edit.
+# This diagnostic separates genuine posterior outliers from the normal skull envelope.
+legacy_hair_region=[]
+bun_center=Vector((cx,(lo.y+hi.y)*.5,lo.z+H*.66))
+bun_radii=Vector((W*.49,D*.54,H*.39))
+for idx in head_ids:
+    p=head_mesh.data.vertices[idx].co
+    if p.z < lo.z+H*.58 or p.y < (lo.y+hi.y)*.5+D*.05:
+        continue
+    q=math.sqrt(((p.x-bun_center.x)/max(bun_radii.x,1e-6))**2+
+                ((p.y-bun_center.y)/max(bun_radii.y,1e-6))**2+
+                ((p.z-bun_center.z)/max(bun_radii.z,1e-6))**2)
+    legacy_hair_region.append((idx,q,p.copy()))
+legacy_hair_geometry_diagnostics={
+    "posterior_upper_head_vertices":len(legacy_hair_region),
+    "ellipsoid_outliers_q_gt_1_10":sum(1 for _,q,_ in legacy_hair_region if q>1.10),
+    "ellipsoid_outliers_q_gt_1_25":sum(1 for _,q,_ in legacy_hair_region if q>1.25),
+    "ellipsoid_outliers_q_gt_1_50":sum(1 for _,q,_ in legacy_hair_region if q>1.50),
+    "max_q":max((q for _,q,_ in legacy_hair_region),default=0.0),
+    "method":"posterior-upper-head ellipsoid outlier audit only; no vertices moved or deleted"
+}
 def gauss(x,z,px,pz,sx,sz):
     return math.exp(-.5*(((x-px)/sx)**2+((z-pz)/sz)**2))
 def head_weight(v):
@@ -641,7 +662,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"hair_component_diagnostics":hair_component_diagnostics,"rear_hair_volume":{"name":"Emma_Rear_Hair_Volume","relative_radii":[0.36,0.105,0.17],"detached_scalp_dome_removed":True},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
