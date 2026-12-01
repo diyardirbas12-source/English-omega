@@ -334,6 +334,32 @@ def curve(name,points,radius,material):
         b.co=world_point(pt); b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
     o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
     return o
+def hair_lock_mesh(name,points,width,depth,material):
+    """Create a smooth, volumetric tapered lock as real mesh geometry."""
+    centers=[Vector(p) for p in points]
+    verts=[]; faces=[]; sides=10
+    for i,center in enumerate(centers):
+        tangent=(centers[min(i+1,len(centers)-1)]-centers[max(i-1,0)]).normalized()
+        side=tangent.cross(Vector((0,1,0)))
+        if side.length<1e-5: side=tangent.cross(Vector((1,0,0)))
+        side.normalize()
+        normal=tangent.cross(side).normalized()
+        taper=0.76+0.24*math.sin(math.pi*i/max(1,len(centers)-1))
+        for j in range(sides):
+            a=2*math.pi*j/sides
+            p=center+side*(math.cos(a)*width*taper)+normal*(math.sin(a)*depth*taper)
+            verts.append(tuple(world_point(p)))
+    for i in range(len(centers)-1):
+        for j in range(sides):
+            a=i*sides+j; b=i*sides+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces.append(tuple(range(sides-1,-1,-1)))
+    faces.append(tuple((len(centers)-1)*sides+j for j in range(sides)))
+    data=bpy.data.meshes.new(name+"_Mesh")
+    data.from_pydata(verts,[],faces); data.materials.append(material); data.update()
+    obj=bpy.data.objects.new(name,data); bpy.context.collection.objects.link(obj)
+    for poly in data.polygons: poly.use_smooth=True
+    return obj
 # Facial feature placement in local mesh coordinates; negative Y is the face.
 eye_z=lo.z+H*.69; eye_dx=W*.18; eye_y=front+D*.045
 created=[]
@@ -398,7 +424,7 @@ for i in range(72):
         y=y0+D*.025*math.sin(t*math.pi*2+phase)+back*D*.025*t
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Wavy_Hair_Lock_%02d"%i
-    created.append(curve(name,pts,W*(.0065 if i%3 else .008),hairhi if i%4==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,W*(.014 if i%3 else .017),D*.018,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 # Add visible side curtains that frame the cheeks and continue below the
@@ -417,7 +443,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             y=y0+math.sin(t*math.pi*2+phase)*D*.025
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        created.append(curve(name,pts,W*.007,hairhi if i%4==0 else hairmat))
+        created.append(hair_lock_mesh(name,pts,W*.016,D*.020,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
 # Add a dense, softly wavy rear curtain so the back silhouette has volume rather
@@ -432,7 +458,7 @@ for i in range(48):
         y=hi.y+D*.10+math.sin(t*math.pi*2+i*.42)*D*.018
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Rear_Hair_Lock_%02d"%i
-    created.append(curve(name,pts,W*.006,hairhi if i%5==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,W*.013,D*.018,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 # Fine crown strands follow the upper skull from the safe hairline region
@@ -447,7 +473,7 @@ for i in range(41):
         x=cx+u*W+math.sin(t*math.pi*2+i*.21)*W*.008
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
     name="Emma_Crown_Swept_Lock_%02d"%i
-    created.append(curve(name,pts,W*.0048,hairhi if i%5==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,W*.011,D*.015,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
     hair_lock_count+=1
 hair_front_clearance=hair_y_min-front
@@ -566,7 +592,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "Conservative UV-atlas pass deletes only strongly brown/dark hair-textured faces inside the Head-weighted upper-head envelope; ambiguous faces are retained and four-view visual QA remains mandatory.",
-  "Generated hair includes a top/rear scalp shell and cheek-framing side curtains; all strands are kept behind the facial exclusion plane.",
+  "Generated hair uses individually modeled smooth volumetric mesh locks, with broad side curtains and a dense rear curtain; the legacy tied-up hair remains subject to explicit removal and four-view review.",
  "Hair removal is atlas-mask based and may leave ambiguous hairline pixels; four-view inspection must confirm that no old raised hair remains and scalp geometry is intact.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
