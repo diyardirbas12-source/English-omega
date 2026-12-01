@@ -1,4 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, openSync, readSync, closeSync, createReadStream } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -15,20 +16,50 @@ const sw = read(resolve(docsDir, 'sw.js'));
 const emma3d = read(resolve(docsDir, 'emma-3d.js'));
 const threeRuntime = read(resolve(docsDir, 'vendor/three.min.js'));
 const gltfLoader = read(resolve(docsDir, 'vendor/gltf-loader.js'));
-const emmaGlbDocs = readFileSync(resolve(docsDir, 'emma-assets/emma-base-rigged.glb'));
-const emmaGlbAndroid = readFileSync(resolve(androidPwaDir, 'emma-assets/emma-base-rigged.glb'));
-const emmaDetailGlbDocs = readFileSync(resolve(docsDir, 'emma-assets/emma-head-detail-candidate.glb'));
-const emmaDetailGlbAndroid = readFileSync(resolve(androidPwaDir, 'emma-assets/emma-head-detail-candidate.glb'));
-assert.deepEqual(emmaGlbAndroid, emmaGlbDocs, 'Android embedded PWA and GitHub Pages must ship the same original Emma fallback GLB');
-assert.deepEqual(emmaDetailGlbAndroid, emmaDetailGlbDocs, 'Android embedded PWA and GitHub Pages must ship the same Emma head-detail candidate GLB');
-assert.equal(emmaDetailGlbDocs.toString('ascii', 0, 4), 'glTF', 'Emma head-detail candidate has a GLB container header');
-assert.equal(emmaDetailGlbDocs.readUInt32LE(4), 2, 'Emma head-detail candidate uses glTF 2.0');
-assert.equal(emmaDetailGlbDocs.readUInt32LE(8), emmaDetailGlbDocs.length, 'Emma head-detail candidate declared byte length matches its actual size');
-assert.equal(emmaGlbDocs.toString('ascii', 0, 4), 'glTF', 'Emma base asset has a GLB container header');
-assert.equal(emmaGlbDocs.readUInt32LE(4), 2, 'Emma base asset uses glTF 2.0');
-assert.equal(emmaGlbDocs.readUInt32LE(8), emmaGlbDocs.length, 'Emma GLB declared byte length matches its actual size');
-let emmaJsonLength = emmaGlbDocs.readUInt32LE(12);
-let emmaJson = JSON.parse(emmaGlbDocs.toString('utf8', 20, 20 + emmaJsonLength));
+const emmaGlbDocsPath = resolve(docsDir, 'emma-assets/emma-base-rigged.glb');
+const emmaGlbAndroidPath = resolve(androidPwaDir, 'emma-assets/emma-base-rigged.glb');
+const emmaDetailGlbDocsPath = resolve(docsDir, 'emma-assets/emma-head-detail-candidate.glb');
+const emmaDetailGlbAndroidPath = resolve(androidPwaDir, 'emma-assets/emma-head-detail-candidate.glb');
+
+// Compare large GLB assets incrementally. Loading several full character meshes into
+// Node buffers at once caused unnecessary peak memory use in CI.
+async function sha256File(path) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
+async function assertSameFile(left, right, message) {
+  assert.equal(statSync(left).size, statSync(right).size, message + ' (size)');
+  assert.equal(await sha256File(left), await sha256File(right), message + ' (SHA-256)');
+}
+function readGlbJson(path, label) {
+  const fd = openSync(path, 'r');
+  try {
+    const header = Buffer.alloc(20);
+    assert.equal(readSync(fd, header, 0, 20, 0), 20, label + ' has a complete GLB header');
+    assert.equal(header.toString('ascii', 0, 4), 'glTF', label + ' has a GLB container header');
+    assert.equal(header.readUInt32LE(4), 2, label + ' uses glTF 2.0');
+    const declaredLength = header.readUInt32LE(8);
+    assert.equal(declaredLength, statSync(path).size, label + ' declared byte length matches its actual size');
+    const jsonLength = header.readUInt32LE(12);
+    assert.ok(jsonLength > 0 && jsonLength <= declaredLength - 20, label + ' JSON chunk length is valid');
+    const jsonBytes = Buffer.alloc(jsonLength);
+    assert.equal(readSync(fd, jsonBytes, 0, jsonLength, 20), jsonLength, label + ' JSON chunk is complete');
+    return JSON.parse(jsonBytes.toString('utf8').replace(/\\0+$/g, '').trim());
+  } finally {
+    closeSync(fd);
+  }
+}
+await assertSameFile(emmaGlbAndroidPath, emmaGlbDocsPath, 'Android embedded PWA and GitHub Pages must ship the same original Emma fallback GLB');
+await assertSameFile(emmaDetailGlbAndroidPath, emmaDetailGlbDocsPath, 'Android embedded PWA and GitHub Pages must ship the same Emma head-detail candidate GLB');
+const emmaDetailHeader = Buffer.alloc(12);
+const emmaDetailFd = openSync(emmaDetailGlbDocsPath, 'r');
+try { assert.equal(readSync(emmaDetailFd, emmaDetailHeader, 0, 12, 0), 12); }
+finally { closeSync(emmaDetailFd); }
+assert.equal(emmaDetailHeader.toString('ascii', 0, 4), 'glTF', 'Emma head-detail candidate has a GLB container header');
+assert.equal(emmaDetailHeader.readUInt32LE(4), 2, 'Emma head-detail candidate uses glTF 2.0');
+assert.equal(emmaDetailHeader.readUInt32LE(8), statSync(emmaDetailGlbDocsPath).size, 'Emma head-detail candidate declared byte length matches its actual size');
+const emmaJson = readGlbJson(emmaGlbDocsPath, 'Emma base asset');
 assert.ok(emmaJson.skins?.length, 'Emma base GLB includes a skin');
 assert.deepEqual((emmaJson.animations || []).map(a => a.name).sort(), ['run', 'walk'], 'Emma base GLB includes run and walk animation clips');
 
