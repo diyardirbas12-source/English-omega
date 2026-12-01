@@ -407,6 +407,7 @@ created.append(rear_volume)
 hair_lock_count=0
 hair_lock_names=[]
 hair_y_min=float("inf")
+face_hair_y_min=float("inf")
 mid_y=(lo.y+hi.y)*.5
 for i in range(72):
     a=-1.52+(3.04*i/71)
@@ -422,7 +423,7 @@ for i in range(72):
         x=x0+wave+side*W*.055*t
         # The strand stays on the lateral/rear hemisphere, never on the face plane.
         y=y0+D*.025*math.sin(t*math.pi*2+phase)+back*D*.025*t
-        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
+        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
     name="Emma_Wavy_Hair_Lock_%02d"%i
     created.append(hair_lock_mesh(name,pts,W*(.014 if i%3 else .017),D*.018,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name)
@@ -441,7 +442,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             z=z0-t*(H*1.72)
             x=x0+math.sin(t*math.pi*3+phase)*W*.035+side*W*.045*t
             y=y0+math.sin(t*math.pi*2+phase)*D*.025
-            pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
+            pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
         created.append(hair_lock_mesh(name,pts,W*.016,D*.020,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
@@ -456,7 +457,7 @@ for i in range(48):
         z=lo.z+H*(.94-t*1.08)
         x=cx+u*W+math.sin(t*math.pi*3+i*.37)*W*.018
         y=hi.y+D*.10+math.sin(t*math.pi*2+i*.42)*D*.018
-        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y)
+        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
     name="Emma_Rear_Hair_Lock_%02d"%i
     created.append(hair_lock_mesh(name,pts,W*.013,D*.018,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name)
@@ -482,9 +483,15 @@ for side,label in [(-1,"L"),(1,"R")]:
             hairhi if i%6==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
-hair_front_clearance=hair_y_min-front
+# Crown-part strands are intentionally placed over the scalp above the forehead.
+# Exclude them from the facial-plane clearance test: their Y position is closer
+# to the front by design, while their Z remains above the eye/brow band.
+# Measure the cheek/side/rear curtains, which could cross the eyes, nose or mouth.
+hair_front_clearance=face_hair_y_min-front
+if not math.isfinite(hair_front_clearance):
+    raise RuntimeError("No side/rear hair strands were generated for facial-clearance validation")
 if hair_front_clearance <= D*.35:
-    raise RuntimeError(f"Generated hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}")
+    raise RuntimeError(f"Side/rear hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}; threshold={D*.35:.5f}")
 
 # Parent facial detail pieces to armature Head bone if present.
 # Keep the prototype feature meshes in character world space for GLB
@@ -575,7 +582,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,
+ "required_feature_objects":len(required),"hair_lock_count":hair_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
