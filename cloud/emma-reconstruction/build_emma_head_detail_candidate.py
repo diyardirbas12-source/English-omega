@@ -194,6 +194,7 @@ boundary_edges=[e for e in bm_hair.edges if e.is_boundary and e not in original_
 if not boundary_edges:
     bm_hair.free()
     raise RuntimeError("Posterior scalp cut produced no boundary loop; refusing ambiguous topology")
+cut_perimeter={v for e in boundary_edges for v in e.verts}
 filled=bmesh.ops.holes_fill(bm_hair,edges=boundary_edges,sides=0)
 patch_faces=filled.get("faces",[])
 if not patch_faces:
@@ -209,8 +210,7 @@ if boundary_after>posterior_patch_before["boundary_edges_before"]:
     bm_hair.free()
     raise RuntimeError(f"Scalp reconstruction introduced open boundaries: {posterior_patch_before['boundary_edges_before']} -> {boundary_after}")
 patch_verts={v for face in patch_faces for v in face.verts}
-perimeter={v for face in patch_faces for e in face.edges if e.is_boundary for v in e.verts}
-interior=patch_verts-perimeter
+interior=patch_verts-cut_perimeter
 if interior:
     bmesh.ops.smooth_vert(bm_hair,verts=list(interior),factor=0.28,use_axis_x=True,use_axis_y=True,use_axis_z=True)
 bmesh.ops.recalc_face_normals(bm_hair,faces=list(bm_hair.faces))
