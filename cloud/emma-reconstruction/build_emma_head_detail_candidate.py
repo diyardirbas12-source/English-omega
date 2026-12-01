@@ -155,16 +155,12 @@ if head_face_count<100 or hair_face_count<50:
 if hair_face_count>head_face_count*.38:
     bm_hair.free()
     raise RuntimeError(f"UV hair mask is too broad ({hair_face_count}/{head_face_count}); refusing destructive deletion")
-bmesh.ops.delete(bm_hair,geom=face_records,context="FACES")
-loose=[v for v in bm_hair.verts if not v.link_faces]
-removed_vertex_count=len(loose)
-if loose: bmesh.ops.delete(bm_hair,geom=loose,context="VERTS")
-bmesh.ops.recalc_face_normals(bm_hair,faces=bm_hair.faces)
-bm_hair.to_mesh(head_mesh.data)
-head_mesh.data.update()
+# Do not delete isolated UV-classified faces: the source has no guaranteed
+# scalp shell beneath every hair polygon, so that strategy can create visible
+# holes. The UV classifier is retained as evidence for whole-island decisions.
 bm_hair.free()
-hair_removed_vertex_count=removed_vertex_count
-hair_removed_face_count=hair_face_count
+hair_removed_vertex_count=0
+hair_removed_face_count=0
 hair_removed_component_count=0
 hair_remove_components=[]
 hair_component_diagnostics=[]
@@ -185,10 +181,15 @@ bm_hair=bmesh.new()
 bm_hair.from_mesh(head_mesh.data)
 bm_hair.verts.ensure_lookup_table()
 bm_hair.verts.index_update()
+component_uv_layer=bm_hair.loops.layers.uv.active
+if component_uv_layer is None:
+    bm_hair.free()
+    raise RuntimeError("UV layer missing during connected hair-island audit")
 remaining_h=set(bm_hair.verts)
 hair_remove_verts=[]
 hair_remove_components=[]
 hair_component_diagnostics=[]
+hair_removed_face_count=0
 head_center_y=(lo.y+hi.y)*.5
 while remaining_h:
     seed=remaining_h.pop()
@@ -210,18 +211,38 @@ while remaining_h:
     zmean=sum(p[2] for p in coords)/len(coords)
     rises_above_skull=cmx[2]>=lo.z+H*.82
     mostly_upper_head=zmean>=lo.z+H*.60
+    comp_faces={face for v in comp for face in v.link_faces}
+    hair_uv_faces=0
+    for face in comp_faces:
+        loops=list(face.loops)
+        if not loops: continue
+        uv_points=[loop[component_uv_layer].uv.copy() for loop in loops]
+        samples=[sum(uv_points,Vector((0,0)))/len(uv_points)]
+        if len(uv_points)>=3:
+            samples.extend([(uv_points[0]+uv_points[1]+uv_points[2])/3,
+                            (uv_points[0]+uv_points[-1]+uv_points[-2])/3])
+        if sum(1 for uv in samples if atlas_hair(uv))>=max(2,math.ceil(len(samples)*.75)):
+            hair_uv_faces+=1
+    hair_uv_ratio=(hair_uv_faces/len(comp_faces) if comp_faces else 0.0)
     # Keep a complete audit trail for every detached island near the skull.
-    # This reveals whether the original hair is split into islands or welded
-    # into the weighted head surface, without deleting ambiguous geometry.
+    # Whole-island removal is safer than deleting scattered UV-selected faces:
+    # it preserves the underlying head surface and avoids pinhole damage.
     near_skull=(cmx[0]>=cx-W*1.8 and cmn[0]<=cx+W*1.8 and
                 cmx[1]>=head_center_y-D*2.5 and cmn[1]<=head_center_y+D*2.5 and
                 cmx[2]>=lo.z+H*.15 and zmean>=lo.z+H*.10)
+    strict_hair=(hair_uv_ratio>=0.78 and hair_uv_faces>=12 and
+                 overlaps_head_xy and rises_above_skull and mostly_upper_head)
     if near_skull:
-        hair_component_diagnostics.append({"vertices":len(comp),"head_weighted_vertices":head_weighted,
-          "min":cmn,"max":cmx,"mean_z":zmean,"existing_strict_candidate":bool(head_weighted==0 and overlaps_head_xy and rises_above_skull and mostly_upper_head)})
-    if head_weighted==0 and overlaps_head_xy and rises_above_skull and mostly_upper_head:
+        hair_component_diagnostics.append({"vertices":len(comp),"faces":len(comp_faces),
+          "hair_uv_faces":hair_uv_faces,"hair_uv_ratio":hair_uv_ratio,
+          "head_weighted_vertices":head_weighted,"min":cmn,"max":cmx,"mean_z":zmean,
+          "existing_strict_candidate":bool(strict_hair)})
+    if strict_hair:
         hair_remove_verts.extend(comp)
-        hair_remove_components.append({"vertices":len(comp),"min":cmn,"max":cmx,"head_weighted_vertices":head_weighted})
+        hair_removed_face_count+=len(comp_faces)
+        hair_remove_components.append({"vertices":len(comp),"faces":len(comp_faces),
+          "hair_uv_faces":hair_uv_faces,"hair_uv_ratio":hair_uv_ratio,
+          "min":cmn,"max":cmx,"head_weighted_vertices":head_weighted})
 if hair_remove_verts:
     bmesh.ops.delete(bm_hair,geom=hair_remove_verts,context="VERTS")
     bmesh.ops.recalc_face_normals(bm_hair,faces=bm_hair.faces)
@@ -484,7 +505,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative per-face UV atlas hair-colour classification within weighted upper-head envelope; linear image pixels converted to sRGB before thresholding"},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
