@@ -517,8 +517,8 @@ for i in range(18):
 # Add visible side curtains that frame the cheeks and continue below the
 # shoulders. Their Y offset remains behind the facial exclusion plane.
 for side,label in [(-1,"L"),(1,"R")]:
-    for i in range(14):
-        u=i/13
+    for i in range(9):
+        u=i/8
         x0=cx+side*W*.52
         y0=mid_y+D*.015+u*D*.35
         z0=lo.z+H*.96
@@ -531,7 +531,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             y=y0+math.sin(t*math.pi*2.2+phase)*D*.045
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        created.append(hair_lock_mesh(name,pts,W*.027,D*.030,hairhi if i%4==0 else hairmat))
+        created.append(hair_lock_mesh(name,pts,W*(.024+.007*(.5+.5*math.sin(i*1.6+side))),D*.026,hairhi if i%4==0 else hairmat))
         hair_lock_names.append(name)
         hair_lock_count+=1
 # Build the rear hairstyle from individually tapered, overlapping locks.
