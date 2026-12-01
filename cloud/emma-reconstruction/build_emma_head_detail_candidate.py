@@ -57,8 +57,14 @@ if not base_image.has_data:
     base_image.pixels[0]
 img_w,img_h=base_image.size
 pixels=base_image.pixels[:]
+def _linear_to_srgb(value):
+    value=max(0.0,float(value))
+    return 12.92*value if value<=0.0031308 else 1.055*(value**(1.0/2.4))-0.055
+
 def atlas_hair(uv):
-    # Sample a small neighbourhood to avoid JPEG seams and single-pixel noise.
+    # Blender exposes decoded image pixels in linear-light space. The atlas
+    # thresholds below are authored in sRGB, so convert before classifying.
+    # Without this conversion, terracotta atlas padding is mistaken for hair.
     x=max(0,min(img_w-1,int(uv.x*(img_w-1))))
     y=max(0,min(img_h-1,int(uv.y*(img_h-1))))
     votes=0; total=0
@@ -66,9 +72,11 @@ def atlas_hair(uv):
         for ox in (-2,0,2):
             xx=max(0,min(img_w-1,x+ox)); yy=max(0,min(img_h-1,y+oy))
             k=(yy*img_w+xx)*4
-            rr,gg,bb=pixels[k],pixels[k+1],pixels[k+2]
-            # Chestnut/dark-brown hair atlas texels; grey clothing, skin,
-            # eyes and neutral shadow texels do not satisfy this chroma test.
+            rr,gg,bb=(_linear_to_srgb(pixels[k]),
+                      _linear_to_srgb(pixels[k+1]),
+                      _linear_to_srgb(pixels[k+2]))
+            # Chestnut/dark-brown hair atlas texels; reject salmon/terracotta
+            # UV padding, skin, eyes, clothing and neutral shadow texels.
             if rr>gg*1.22 and rr>bb*1.38 and gg<0.30 and bb<0.23 and rr<0.58:
                 votes+=1
             total+=1
@@ -131,7 +139,7 @@ uv_debug={
     "atlas_channel_stats":{"red":channel_stats(0),"green":channel_stats(1),"blue":channel_stats(2)},
     "head_faces_tested":head_face_count,"hair_faces_classified":hair_face_count,
     "hair_face_ratio":(hair_face_count/head_face_count if head_face_count else 0.0),
-    "classifier":{"sample_offsets":[-2,0,2],"per_sample_votes_required":0.62,
+    "classifier":{"input_color_space":"sRGB (converted from Blender linear pixels)","sample_offsets":[-2,0,2],"per_sample_votes_required":0.62,
                   "face_vote_fraction":0.75,"red_green_ratio":1.22,"red_blue_ratio":1.38,
                   "green_max":0.30,"blue_max":0.23,"red_max":0.58},
     "safety":"No mesh faces have been deleted in this diagnostic pass."
@@ -476,7 +484,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative per-face UV atlas hair-colour classification within weighted upper-head envelope"},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative per-face UV atlas hair-colour classification within weighted upper-head envelope; linear image pixels converted to sRGB before thresholding"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
