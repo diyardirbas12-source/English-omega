@@ -536,7 +536,7 @@ for name in required:
     fmax=Vector([max(p[k] for p in corners) for k in range(3)])
     outside=any(fmax[k]<body_min[k]-body_margin or fmin[k]>body_max[k]+body_margin for k in range(3))
     if outside:
-        raise RuntimeError("Feature object is outside the character world-space bounds: "+name)
+        raise RuntimeError("Feature object is outside the character world-space bounds: "+name+"; feature_min="+str(list(fmin))+"; feature_max="+str(list(fmax))+"; body_min="+str(list(body_min))+"; body_max="+str(list(body_max))+"; body_margin="+str(body_margin))
     feature_world_bounds[name]={"min":list(fmin),"max":list(fmax)}
 roundtrip={
  "passed":True,
