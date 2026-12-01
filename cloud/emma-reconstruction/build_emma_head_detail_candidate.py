@@ -177,8 +177,9 @@ if hair_face_count>head_face_count*.38:
 # This guarded topology operation preserves boundary UVs, caps the cut, and
 # rejects the build if open-boundary count increases.
 posterior_patch_faces=[f for f in posterior_uv_hair_faces if f.is_valid]
+original_boundary_edges={e for e in bm_hair.edges if e.is_boundary}
 posterior_patch_before={"selected_faces":len(posterior_patch_faces),
-                        "boundary_edges_before":sum(1 for e in bm_hair.edges if e.is_boundary)}
+                        "boundary_edges_before":len(original_boundary_edges)}
 if len(posterior_patch_faces)<100 or len(posterior_patch_faces)>head_face_count*.025:
     bm_hair.free()
     raise RuntimeError("Posterior bun UV region is inconclusive; refusing connected scalp edit")
@@ -189,7 +190,7 @@ for face in bm_hair.faces:
         vertex_uv.setdefault(loop.vert,[]).append(loop[uv_layer_patch].uv.copy())
 uv_average={v:sum(vals,Vector((0.0,0.0)))/len(vals) for v,vals in vertex_uv.items()}
 bmesh.ops.delete(bm_hair,geom=posterior_patch_faces,context="FACES_ONLY")
-boundary_edges=[e for e in bm_hair.edges if e.is_boundary]
+boundary_edges=[e for e in bm_hair.edges if e.is_boundary and e not in original_boundary_edges]
 if not boundary_edges:
     bm_hair.free()
     raise RuntimeError("Posterior scalp cut produced no boundary loop; refusing ambiguous topology")
