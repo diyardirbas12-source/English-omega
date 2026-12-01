@@ -105,7 +105,9 @@ jobs:
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
           # Never publish a visually unverified candidate as the production Emma model.
           a=d["acceptance"]
-          assert a["legacy_hair_removal"]["passed"], "BLOCKED: no legacy hair vertices were removed"
+          assert a["legacy_hair_removal"]["passed"], "BLOCKED: no legacy hair faces were removed"
+          assert a["legacy_hair_removal"]["removed_faces"] >= 50, a["legacy_hair_removal"]
+          assert a["legacy_hair_removal"]["head_faces_tested"] >= 100, a["legacy_hair_removal"]
           assert a["legacy_hair_removal"]["four_view_visual_confirmation"], "BLOCKED: scalp not visually cleared in four views"
           assert a["facial_surface_integration"]["passed"], "BLOCKED: facial feature surfaces are not integrated"
           assert a["reference_likeness"]["passed"], "BLOCKED: Emma likeness not calibrated against reference"
