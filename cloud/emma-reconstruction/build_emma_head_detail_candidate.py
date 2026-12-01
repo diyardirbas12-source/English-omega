@@ -18,6 +18,15 @@ if not head_mesh or head_mesh.type!="MESH": raise RuntimeError("char1 mesh not f
 vg=head_mesh.vertex_groups.get("Head")
 if not vg: raise RuntimeError("Head vertex group not found")
 head_ids=[v.index for v in head_mesh.data.vertices if any(g.group==vg.index and g.weight>=.35 for g in v.groups)]
+# Establish the initial head envelope before UV classification. These bounds
+# are required to constrain the first destructive pass; they are recomputed
+# after BMesh deletion because vertex indices and topology may change.
+if len(head_ids)<1000: raise RuntimeError("Insufficient weighted head vertices before hair classification")
+_initial_head_co=[head_mesh.data.vertices[i].co.copy() for i in head_ids]
+lo=Vector([min(p[k] for p in _initial_head_co) for k in range(3)])
+hi=Vector([max(p[k] for p in _initial_head_co) for k in range(3)])
+W=hi.x-lo.x; H=hi.z-lo.z; D=hi.y-lo.y; cx=(lo.x+hi.x)/2
+if min(W,H,D)<=1e-5: raise RuntimeError("Degenerate initial head bounds")
 # Detect and remove legacy hair faces from the shared skinned mesh using its
 # embedded base-color UV atlas. The source has one material, so object/material
 # separation cannot work. We classify UV samples only inside the upper-head
@@ -440,7 +449,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_hair_removal_facial_surface_integration_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"source_mesh_connected_components":components,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative per-face UV atlas hair-colour classification within weighted upper-head envelope"},
+ "head_vertices_permanently_sculpted":sculpted,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"hair_component_diagnostics":hair_component_diagnostics,"original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative per-face UV atlas hair-colour classification within weighted upper-head envelope"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"hair_lock_count":hair_lock_count,
  "features":["eye socket refinement","separate eyeballs and irises","upper/lower eyelid curves","nasal bridge and tip","nostril wings","upper/lower lip curves","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
