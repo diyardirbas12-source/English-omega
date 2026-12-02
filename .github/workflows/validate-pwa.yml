@@ -12,13 +12,20 @@ on:
       - "app/src/main/assets/english_omega_pwa/**"
       - ".github/workflows/validate-pwa.yml"
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Inspect and render Emma GLB"]
+    types: [completed]
+    branches: [emma-cloud-pipeline]
 permissions:
   contents: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_branch || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
