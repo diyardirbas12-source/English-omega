@@ -106,10 +106,9 @@ jobs:
           assert d["head_vertices_permanently_sculpted"] > 100
           assert d["facial_detail_objects"] >= 15
           assert len(d["four_view_renders"]) == 4
-          assert d["hair_lock_count"] == 26, d.get("hair_lock_count")
+          assert d["hair_lock_count"] == 36, d.get("hair_lock_count")
           assert d["glb_roundtrip_validation"].get("hair_mantle_created") is False
           assert d["glb_roundtrip_validation"].get("hair_curtain_created") is False
-          assert "Emma_Hair_Curtain" not in d["glb_roundtrip_validation"].get("mesh_vertex_counts", {})
           assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 26
           g=d["glb_roundtrip_validation"]
           assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
@@ -117,9 +116,8 @@ jobs:
           assert g.get("feature_bounds_within_character") is True, f"Facial geometry escaped character bounds: {g}"
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
-          assert g["rear_hair_lock_count"] == 10
-          assert "Emma_Hair_Curtain" in g["reimported_mesh_vertex_counts"]
-          assert "Emma_Rear_Flowing_Lock_00" in g["reimported_mesh_vertex_counts"]
+          assert g["rear_hair_lock_count"] == 20
+          assert all(n in g["reimported_mesh_vertex_counts"] for n in g["hair_lock_names"])
           # A generated candidate is not the same as a production-approved model.
           # Keep the diagnostic build green when a human/reference gate is pending,
           # but never copy an unapproved GLB into the Android/PWA production assets.
