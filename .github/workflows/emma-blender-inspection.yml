@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: emma-blender-inspection-final
@@ -164,6 +164,25 @@ jobs:
 
           The candidate also generates a curved posterior replacement hair shell with 36 integrated wave ridges. This remains a geometry candidate: four-view human review and reference-image landmark verification are required before production promotion.
           EOF
+
+      - name: Publish original front-head portrait into the app
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="docs/emma-assets/emma-base-head-front-preview.png"
+          TARGET="app/src/main/assets/english_omega_pwa/emma-assets/emma-original-head-front.png"
+          test -s "$SOURCE"
+          install -D -m 0644 "$SOURCE" "$TARGET"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$TARGET"
+          if ! git diff --cached --quiet; then
+            git commit -m "Add original Emma front-head portrait to app assets"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Original frontal head asset is already current."
+          fi
 
       - name: Upload Emma diagnostics even when acceptance fails
         if: always()
