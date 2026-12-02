@@ -645,9 +645,10 @@ for row in range(hair_cap_grid_rows):
     below=max(0.0,min(1.0,(cap_nape_z-z)/(H*.46)))
     for col in range(hair_cap_grid_cols):
         u=-1.0+2.0*col/(hair_cap_grid_cols-1)
-        width_factor=.44-.10*t+.012*math.sin(math.pi*t)
+        # Narrow the posterior silhouette to avoid missed edge rays and folded sheets.
+        width_factor=.31-.075*t+.006*math.sin(math.pi*t)
         x=cx+u*W*width_factor
-        x+=math.sin(t*math.pi*2.1+u*2.7)*W*.006
+        x+=math.sin(t*math.pi*2.1+u*2.7)*W*.002
         if z>=cap_nape_z:
             # Cast from outside the posterior silhouette toward the face.
             # A nearest-point query can jump to an ear, temple, or neck and
@@ -664,7 +665,7 @@ for row in range(hair_cap_grid_rows):
                         found=(trial,rx); break
                 if found is None:
                     raise RuntimeError(f"Posterior scalp ray missed at row={row}, col={col}, z={z:.4f}")
-                hit, x=found
+                hit, _inner_x=found
             surface=hit[0]; normal=hit[1].normalized()
             if normal.y<0: normal.negate()
             # Keep the replacement shell close to the scalp; avoid inflated
@@ -791,7 +792,7 @@ if hair_surface_clearance_min<D*.014:
 if not math.isfinite(hair_front_clearance):
     raise RuntimeError("Posterior hair shell has invalid front clearance")
 if hair_front_clearance <= D*.35:
-    raise RuntimeError(f"Posterior hair shell entered facial exclusion zone: clearance={hair_front_clearance:.5f}; threshold={D*.35:.5f}")
+    raise RuntimeError(f"Posterior hair shell entered facial exclusion zone: clearance={hair_front_clearance:.5f}; threshold={D*.35:.5f}; head_front={front:.5f}; head_depth={D:.5f}")
 if rear_lock_count!=20:
     raise RuntimeError("Posterior flowing hair ridges are incomplete")
 scalp_bm.free()
