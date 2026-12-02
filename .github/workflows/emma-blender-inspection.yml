@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: emma-blender-inspection
+  group: emma-blender-inspection-final
   cancel-in-progress: false
 
 jobs:
@@ -152,9 +152,9 @@ jobs:
 
           Reports and four-view renders are uploaded as the `emma-inspection-diagnostics` workflow artifact, including when production acceptance is blocked.
 
-          The original Grab3D source combines skin and hair in a single skinned mesh and material. The conservative topology pass does not remove ambiguous or head-weighted vertices. A zero-removal result blocks production promotion rather than risking scalp damage.
+          The source character combines skin and legacy hair in one skinned mesh. Eight detached hair islands are removed; the connected posterior scalp is preserved beneath a continuous draped hair mantle. Physical deletion of the connected patch remains blocked until a fitted scalp reconstruction passes topology and skin-continuity checks.
 
-          Facial feature meshes remain a prototype until watertight surface integration, collision/gap validation, calibrated four-view reference comparison, and visual review pass.
+          The new rear mantle and 26 volumetric wave ribbons require four-view visual review. Facial landmarks are guided by the saved reference sheet, but image-space likeness and skin-to-feature zero-intersection validation are not yet proven.
           EOF
 
       - name: Upload Emma diagnostics even when acceptance fails
