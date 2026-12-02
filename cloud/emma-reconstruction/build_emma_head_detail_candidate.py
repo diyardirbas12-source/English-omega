@@ -974,7 +974,7 @@ for side,label in [(-1,"L"),(1,"R")]:
         phase=i*.78; spread=(i-1.5)*.022; pts=[]
         for t in [0,.14,.30,.46,.62,.78,.92,1.0]:
             z=lo.z+H*(.875-1.22*t)
-            lateral=.315+.19*t+spread+.018*math.sin(t*math.pi*2.15+phase)
+            lateral=.34+.17*t+spread+.018*math.sin(t*math.pi*2.15+phase)
             x=cx+side*W*lateral
             y=front+D*(.075+.13*t)+D*.012*math.sin(t*math.pi*2.0+phase)
             pts.append(Vector((x,y,z)))
