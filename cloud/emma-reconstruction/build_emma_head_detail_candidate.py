@@ -23,6 +23,25 @@ for stray in list(bpy.data.objects):
         and len(stray.data.materials)==0):
         bpy.data.objects.remove(stray,do_unlink=True)
 head_mesh=bpy.data.objects.get("char1")
+# Capture the original GLB mesh inventory before any edits. This exposes
+# hair geometry stored outside char1, which cannot be fixed by scalp-face edits.
+source_mesh_object_inventory=[]
+for source_obj in bpy.data.objects:
+    if source_obj.type!="MESH":
+        continue
+    world_corners=[source_obj.matrix_world @ Vector(corner) for corner in source_obj.bound_box]
+    source_min=[min(p[k] for p in world_corners) for k in range(3)]
+    source_max=[max(p[k] for p in world_corners) for k in range(3)]
+    source_mesh_object_inventory.append({
+        "name":source_obj.name,
+        "vertices":len(source_obj.data.vertices),
+        "faces":len(source_obj.data.polygons),
+        "parent":source_obj.parent.name if source_obj.parent else None,
+        "vertex_groups":[group.name for group in source_obj.vertex_groups],
+        "materials":[mat.name if mat else None for mat in source_obj.data.materials],
+        "world_bounds_min":source_min,
+        "world_bounds_max":source_max
+    })
 if not head_mesh or head_mesh.type!="MESH": raise RuntimeError("char1 mesh not found")
 vg=head_mesh.vertex_groups.get("Head")
 if not vg: raise RuntimeError("Head vertex group not found")
@@ -1138,7 +1157,7 @@ acceptance={
 report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
- "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
+ "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),"source_mesh_object_inventory":source_mesh_object_inventory,
  "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 BVH-projected overlapping S-wave clumps fitted to the connected scalp/bun surface",
  "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,
  "legacy_bun_occlusion_candidate":hair_cap_created,"curved_replacement_cap_created":hair_cap_created,"cap_vertices":hair_cap_vertex_count,
