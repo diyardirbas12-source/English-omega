@@ -204,7 +204,10 @@
         face.dataset.emmaModelStatus="load-failed";
         console.warn("Emma base GLB load failed; keeping procedural fallback.",error);
       });
-      loadAsset("./emma-assets/emma-production.glb");
+      // The reference-matched production GLB is not approved/packaged yet.
+      // Load the verified 12.9 MB base rig directly; never request a missing asset.
+      face.dataset.emmaModelSource="emma-base-rigged.glb";
+      loadAsset("./emma-assets/emma-base-rigged.glb",true);
     }
     loadBaseModel();
     function canRun(){return !disposed&&!contextLost&&!document.hidden&&inView&&!reduced;}
