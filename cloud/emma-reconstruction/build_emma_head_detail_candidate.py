@@ -645,12 +645,16 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Rear_Hair_Mantle","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
 missing=[n for n in required if n not in reimported]
 if missing:
     raise RuntimeError("GLB round-trip lost required feature objects: "+", ".join(missing))
+# Verify every generated lock survived export/import, not merely the first rear lock.
+missing_hair_locks=[n for n in hair_lock_names if n not in reimported or reimported[n].type!="MESH"]
+if missing_hair_locks:
+    raise RuntimeError("GLB round-trip lost generated hair locks: "+", ".join(missing_hair_locks[:12]))
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
 if len(mesh_features)<9:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
