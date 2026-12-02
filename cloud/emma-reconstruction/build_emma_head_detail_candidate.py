@@ -223,20 +223,62 @@ def _face_components(face_set):
         comps.append(comp)
     return sorted(comps,key=len,reverse=True)
 seed_faces=set(patch_faces)&all_region_faces
+best_patch_candidate=set()
+best_patch_metrics=None
 for rings in range(4):
     comps=_face_components(seed_faces)
     largest=comps[0] if comps else set()
-    edge_set={e for face in largest for e in face.edges
-              if not all(adj in largest for adj in e.link_faces)}
-    degrees={}
-    for edge in edge_set:
-        for vert in edge.verts: degrees[vert]=degrees.get(vert,0)+1
-    loop_ok=bool(edge_set) and all(v==2 for v in degrees.values())
+    stage_candidates=[]
+    for component in comps:
+        edge_set={e for face in component for e in face.edges
+                  if not all(adj in component for adj in e.link_faces)}
+        degrees={}
+        adjacency={}
+        for edge in edge_set:
+            a,b=edge.verts
+            degrees[a]=degrees.get(a,0)+1
+            degrees[b]=degrees.get(b,0)+1
+            adjacency.setdefault(a,set()).add(b)
+            adjacency.setdefault(b,set()).add(a)
+        loop_ok=bool(edge_set) and all(v==2 for v in degrees.values())
+        boundary_components=0
+        unseen=set(degrees)
+        while unseen:
+            boundary_components+=1
+            todo=[unseen.pop()]
+            while todo:
+                vertex=todo.pop()
+                for neighbour in adjacency.get(vertex,()):
+                    if neighbour in unseen:
+                        unseen.remove(neighbour); todo.append(neighbour)
+        manifold_boundary=bool(edge_set) and all(len(edge.link_faces)==2 for edge in edge_set)
+        ratio=len(component)/max(1,head_face_count)
+        valid=(len(component)>=50 and ratio<=0.22 and loop_ok
+               and boundary_components==1 and manifold_boundary)
+        if valid:
+            stage_candidates.append((component, {
+                "dilation_rings":rings,"faces":len(component),"face_ratio":ratio,
+                "boundary_edges":len(edge_set),"boundary_loops":boundary_components,
+                "closed_manifold_boundary":True
+            }))
+    if stage_candidates:
+        candidate,metrics=max(stage_candidates,key=lambda item:item[1]["faces"])
+        if best_patch_metrics is None or metrics["faces"]>best_patch_metrics["faces"]:
+            best_patch_candidate=set(candidate)
+            best_patch_metrics=metrics
+    largest_edges={e for face in largest for e in face.edges
+                   if not all(adj in largest for adj in e.link_faces)}
+    largest_degrees={}
+    for edge in largest_edges:
+        for vert in edge.verts:
+            largest_degrees[vert]=largest_degrees.get(vert,0)+1
+    largest_loop_ok=bool(largest_edges) and all(v==2 for v in largest_degrees.values())
     posterior_region_diagnostics["stages"].append({
         "dilation_rings":rings,"region_faces":len(seed_faces),
         "component_count":len(comps),"largest_component_faces":len(largest),
         "largest_component_ratio":len(largest)/max(1,head_face_count),
-        "boundary_edges":len(edge_set),"single_closed_boundary":loop_ok
+        "boundary_edges":len(largest_edges),"single_closed_boundary":largest_loop_ok,
+        "valid_reconstruction_components":len(stage_candidates)
     })
     if rings==3: break
     frontier=set()
@@ -246,24 +288,18 @@ for rings in range(4):
                 if adj in all_region_faces and adj not in seed_faces:
                     frontier.add(adj)
     seed_faces.update(frontier)
-# Only promote the dilated region when its largest component is large enough,
-# remains a minority of the head surface, and has one closed boundary loop.
-# Otherwise disable connected-patch deletion entirely; never fall back to the
-# fragmented UV seed, which is not a reliable scalp reconstruction boundary.
-final_stage=posterior_region_diagnostics["stages"][-1] if posterior_region_diagnostics["stages"] else {}
-selected_region=set(largest) if largest else set()
+# Evaluate each connected component independently at every dilation stage.
+# The whole dilated mask may contain many islands; this must not disqualify an
+# individually closed, manifold posterior patch. No thresholds are bypassed.
+selected_region=best_patch_candidate
 selected_ratio=len(selected_region)/max(1,head_face_count)
-region_accepted=(
-    len(selected_region)>=50
-    and selected_ratio<=0.22
-    and final_stage.get("single_closed_boundary") is True
-    and final_stage.get("component_count")==1
-)
+region_accepted=bool(selected_region and best_patch_metrics)
 posterior_region_diagnostics.update({
     "selected_for_reconstruction":region_accepted,
     "selected_faces":len(selected_region) if region_accepted else 0,
     "selected_face_ratio":selected_ratio if region_accepted else 0.0,
-    "selection_rule":"largest geometry-constrained dilated component; >=50 faces; <=22% of tested head faces; one component; one closed boundary"
+    "selected_candidate":best_patch_metrics,
+    "selection_rule":"largest individually connected posterior component across dilation stages; >=50 faces; <=22% of tested head faces; exactly one closed boundary loop; manifold boundary"
 })
 patch_faces=selected_region if region_accepted else set()
 print("POSTERIOR_REGION_DIAGNOSTICS="+json.dumps(posterior_region_diagnostics))
