@@ -87,7 +87,7 @@ def open_mouth(p, hw, fw):
     m=mouth_mask(p)*hw*fw
     upper=gauss(p.x,p.z,cx,mouth_z+sz*.035,sx*.22,sz*.04)
     lower=gauss(p.x,p.z,cx,mouth_z-sz*.035,sx*.22,sz*.04)
-    return (0,-sz*.012*m, sz*.030*lower*m-sz*.022*upper*m)
+    return (0,-sz*.018*m, sz*.075*lower*m-sz*.040*upper*m)
 def close_mouth(p, hw, fw):
     m=mouth_mask(p)*hw*fw
     return (0,-sz*.004*m,0)
@@ -148,6 +148,43 @@ add_shape("browDownRight", brow(1,-1))
 names=[k.name for k in mesh.data.shape_keys.key_blocks[1:]]
 if len(names) < 35 or "jawOpen" not in names:
     raise RuntimeError(f"Expected at least 35 facial keys, got {len(names)}")
+
+# Give the oral cavity the same semantic morph names as the face surface.
+# This creates a visible dark mouth opening instead of relying on tiny skin-only motion.
+cavity=bpy.data.objects.get("Emma_Mouth_Cavity")
+if not cavity or cavity.type!="MESH":
+    raise RuntimeError("Rebuilt head is missing the Emma_Mouth_Cavity mesh")
+if cavity.data.shape_keys is None:
+    cavity.shape_key_add(name="Basis", from_mix=False)
+cavity_morph_specs={
+ "jawOpen":(1.0,1.0,14.0),
+ "mouthOpen":(1.0,1.0,14.0),
+ "mouthClose":(1.0,1.0,.04),
+ "mouthFunnel":(.58,1.0,8.0),
+ "mouthPucker":(.52,1.0,6.0),
+ "viseme_PP":(1.0,1.0,.04),
+ "viseme_FF":(.92,1.0,.65),
+ "viseme_TH":(.96,1.0,2.0),
+ "viseme_aa":(1.0,1.0,12.0),
+ "viseme_E":(1.12,1.0,2.4),
+ "viseme_I":(1.18,1.0,2.0),
+ "viseme_O":(.56,1.0,8.0),
+ "viseme_U":(.50,1.0,7.0)
+}
+cavity_morph_metrics={}
+for morph_name,(scale_x,scale_y,scale_z) in cavity_morph_specs.items():
+    key=cavity.shape_key_add(name=morph_name,from_mix=False)
+    moved=0; max_delta=0.0
+    for i,vertex in enumerate(cavity.data.vertices):
+        original=vertex.co
+        target=Vector((original.x*scale_x,original.y*scale_y,original.z*scale_z))
+        key.data[i].co=target
+        delta=(target-original).length
+        if delta>1e-8: moved+=1
+        max_delta=max(max_delta,delta)
+    if moved==0:
+        raise RuntimeError("Zero-displacement mouth-cavity morph: "+morph_name)
+    cavity_morph_metrics[morph_name]={"moved_vertices":moved,"max_delta":max_delta}
 
 # Measure each morph target: a named key must actually deform the mesh.
 def morph_metrics(key):
@@ -246,6 +283,13 @@ exported_keys = sorted({k.name for o in reimport_meshes for k in o.data.shape_ke
 missing = sorted(set(names) - set(exported_keys))
 if missing:
     raise RuntimeError("Exported GLB lost shape keys: " + ", ".join(missing))
+reimported_cavity=bpy.data.objects.get("Emma_Mouth_Cavity")
+if not reimported_cavity or not reimported_cavity.data.shape_keys:
+    raise RuntimeError("GLB round-trip lost the animated mouth cavity")
+exported_cavity_keys=sorted(k.name for k in reimported_cavity.data.shape_keys.key_blocks[1:])
+missing_cavity_morphs=sorted(set(cavity_morph_specs)-set(exported_cavity_keys))
+if missing_cavity_morphs:
+    raise RuntimeError("GLB round-trip lost mouth-cavity morphs: "+", ".join(missing_cavity_morphs))
 
 report={
  "status":"prototype_only_not_reference_matched",
@@ -256,6 +300,12 @@ report={
  "head_bounds_min":list(lo),
  "head_bounds_max":list(hi),
  "shape_key_count":len(names),
+ "mouth_cavity_morph_count":len(cavity_morph_specs),
+ "mouth_cavity_morphs":sorted(cavity_morph_specs),
+ "mouth_cavity_morph_metrics":cavity_morph_metrics,
+ "mouth_cavity_exported_morphs":exported_cavity_keys,
+ "mouth_cavity_missing_morphs":missing_cavity_morphs,
+ "mouth_cavity_export_validation":"passed",
  "jaw_open_present":"jawOpen" in names,
  "candidate_bytes":os.path.getsize(candidate),
  "shape_keys":names,
@@ -277,7 +327,8 @@ report={
  ],
  "limitations":[
   "Deformations are procedural test controls on the generic base topology.",
-  "They are not a sculpted Emma likeness and are not approved for production display.",
+  "The oral cavity has dedicated open, close and viseme morphs; teeth/tongue detail and animated rig attachment still require review.",
+  "The candidate is not approved for production display until reference likeness and on-device animation are verified.",
   "Eye closure, lip contact, and viseme quality require visual review and on-device testing."
  ]
 }
