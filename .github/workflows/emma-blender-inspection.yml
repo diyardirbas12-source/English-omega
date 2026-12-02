@@ -121,6 +121,12 @@ jobs:
           # A generated candidate is not the same as a production-approved model.
           # Keep the diagnostic build green when a human/reference gate is pending,
           # but never copy an unapproved GLB into the Android/PWA production assets.
+          scalp=d["connected_scalp_reconstruction"]
+          assert scalp.get("skin_vertices_deleted") == 0
+          if scalp.get("attempted"):
+              assert scalp.get("passed") is True, scalp
+              assert scalp.get("created_scalp_faces", 0) > 0, scalp
+              assert scalp.get("boundary_loop_count") == 1, scalp
           a=d["acceptance"]
           approved=(
             a["legacy_hair_removal"]["passed"]
@@ -154,9 +160,9 @@ jobs:
 
           Reports and four-view renders are uploaded as the `emma-inspection-diagnostics` workflow artifact, including when production acceptance is blocked.
 
-          The source character combines skin and legacy hair in one skinned mesh. Detached hair islands are removed; the connected posterior scalp is preserved. Physical deletion of the connected bun surface remains blocked until a fitted scalp reconstruction passes topology and skin-continuity checks.
+          The source character combines skin and legacy hair in one skinned mesh. The candidate removes a connected posterior bun patch only when the UV classifier finds one compact posterior component with a single closed manifold boundary. It fills the opening and verifies that no skin vertices were deleted and every boundary edge is manifold. If any guard fails, the connected patch is retained and the JSON report records why.
 
-          The candidate generates a curved posterior hair shell with 36 integrated wave ridges. This is a geometry candidate only: the connected scalp/bun has not been physically reconstructed, and the current four-view renders require visual correction before acceptance. Reference-image landmark likeness is not certified.
+          The candidate also generates a curved posterior replacement hair shell with 36 integrated wave ridges. This remains a geometry candidate: four-view human review and reference-image landmark verification are required before production promotion.
           EOF
 
       - name: Upload Emma diagnostics even when acceptance fails
