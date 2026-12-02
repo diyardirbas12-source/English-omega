@@ -197,6 +197,8 @@ jobs:
           git add "$APP_TARGET" "$DOCS_TARGET"
           if ! git diff --cached --quiet; then
             git commit -m "Add original Emma front-head portrait to app assets"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
             echo "Original frontal head asset is already current."
