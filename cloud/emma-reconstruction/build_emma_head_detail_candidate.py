@@ -634,7 +634,7 @@ hair_cap_grid_cols=41
 hair_cap_grid=[]
 cap_top_z=lo.z+H*.985
 cap_nape_z=lo.z+H*.18
-cap_bottom_z=lo.z-H*.28
+cap_bottom_z=lo.z+H*.08
 
 # Sample the posterior scalp from crown to nape. The lower portion leaves the
 # skull at the nape and falls behind the neck toward the shoulders.
@@ -645,9 +645,9 @@ for row in range(hair_cap_grid_rows):
     below=max(0.0,min(1.0,(cap_nape_z-z)/(H*.46)))
     for col in range(hair_cap_grid_cols):
         u=-1.0+2.0*col/(hair_cap_grid_cols-1)
-        width_factor=.405+.105*t+.025*math.sin(math.pi*t)
+        width_factor=.50+.12*t+.018*math.sin(math.pi*t)
         x=cx+u*W*width_factor
-        x+=math.sin(t*math.pi*2.1+u*2.7)*W*.012
+        x+=math.sin(t*math.pi*2.1+u*2.7)*W*.006
         if z>=cap_nape_z:
             query=Vector((x,hi.y+D*.72,z))
             hit=scalp_bvh.find_nearest(query)
@@ -657,8 +657,8 @@ for row in range(hair_cap_grid_rows):
             if normal.y<0: normal.negate()
             # Extra smooth volume over the old tied-up patch ensures it is
             # hidden beneath the replacement hair surface.
-            bun_cover=D*.028 + D*.035*math.exp(-((u/.42)**2)-(((z-(lo.z+H*.73))/(H*.24))**2))
-            wave=D*.006*math.sin(u*math.pi*10.0+t*math.pi*3.0)
+            bun_cover=D*.075 + D*.085*math.exp(-((u/.52)**2)-(((z-(lo.z+H*.73))/(H*.27))**2))
+            wave=D*.0025*math.sin(u*math.pi*8.0+t*math.pi*2.0)
             point=surface+normal*(bun_cover+wave)
         else:
             anchor_x=cx+u*W*.405
@@ -668,10 +668,10 @@ for row in range(hair_cap_grid_rows):
                 raise RuntimeError("Posterior hair shell could not find nape anchor")
             anchor=hit[0]; normal=hit[1].normalized()
             if normal.y<0: normal.negate()
-            flare=u*W*.105*below
+            flare=u*W*.045*below
             wave_x=math.sin(t*math.pi*2.2+u*2.4)*W*.012
             point=Vector((anchor.x+flare+wave_x,
-                          anchor.y+D*(.035+.17*below)+D*.006*math.sin(u*math.pi*10+t*3),
+                          anchor.y+D*(.018+.055*below)+D*.003*math.sin(u*math.pi*8+t*2),
                           z))
         row_points.append(point)
     hair_cap_grid.append(row_points)
@@ -887,7 +887,7 @@ roundtrip={
 acceptance={
  "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and
  (posterior_scalp_reconstruction["connected_patch_removed"] or posterior_scalp_reconstruction["connected_patch_reconstructed"] or hair_cap_created),"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
- "connected_bun_surface_occluded_by_replacement_mantle":hair_cap_created,
+ "connected_bun_surface_occluded_by_replacement_mantle":False,
  "connected_bun_surface_occlusion_candidate_created":hair_cap_created,
  "connected_scalp_patch_reconstructed":posterior_scalp_reconstruction["connected_patch_reconstructed"],"curved_replacement_hair_cap_created":hair_cap_created},
  "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
