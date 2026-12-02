@@ -84,6 +84,7 @@
     const visemePresets={rest:[0,1],neutral:[0,1],open:[.62,.96],wide:[.12,1.32],round:[.42,.72],closed:[0,.82],teeth:[.2,1.02]};
     let modelLoaded=false,modelMixer=null,modelMorphTargets=[];
     const modelClock=new T.Clock();
+    let modelHeadBone=null,modelJawBone=null,modelEyeBones=[];
     const morphAliases={open:["jawopen","mouthopen","visemeaa","aa"],wide:["mouthwide","mouthsmile","visemei"],round:["mouthfunnel","mouthpucker","visemeo"],closed:["mouthclose","visemepp","pp"],teeth:["visemeff","visemeth","mouthteeth"]};
     function applyModelViseme(shape){
       if(!modelLoaded)return;
@@ -123,7 +124,14 @@
           return;
         }
         let headBone=null;
-        model.traverse(object=>{if(object.isBone&&/head/i.test(object.name)&&!headBone)headBone=object;});
+        modelJawBone=null; modelEyeBones=[];
+        model.traverse(object=>{
+          if(!object.isBone)return;
+          if(/head/i.test(object.name)&&!headBone)headBone=object;
+          if(/jaw|mandible/i.test(object.name)&&!modelJawBone)modelJawBone=object;
+          if(/eye/i.test(object.name))modelEyeBones.push({bone:object,side:/left|\.l$/i.test(object.name)?-1:1});
+        });
+        modelHeadBone=headBone;
         const headAnchor=new T.Vector3();
         if(headBone)headBone.getWorldPosition(headAnchor);
         const focusY=headBone?headAnchor.y:bounds.min.y+size.y*.9;
@@ -179,6 +187,16 @@
       root.rotation.x+=(Math.sin(state.t*.65)*.018-root.rotation.x)*.04;
       root.position.y=Math.sin(state.t*1.1)*.018+(talking?Math.sin(state.t*7)*.008:0);
       modelRoot.rotation.y=root.rotation.y; modelRoot.rotation.x=root.rotation.x; modelRoot.position.y=root.position.y;
+      // Animate the actual GLB head/eyes when the source skeleton exposes those bones.
+      if(modelHeadBone){
+        modelHeadBone.rotation.y=Math.sin(state.t*.42)*.045+(listening?.055:0)+(thinking?-.035:0);
+        modelHeadBone.rotation.x=Math.sin(state.t*.7)*.018+(talking?Math.sin(state.t*2.8)*.012:0);
+      }
+      if(modelJawBone)modelJawBone.rotation.x=-clamp(state.mouth)*.18;
+      for(const eye of modelEyeBones){
+        eye.bone.rotation.y=Math.sin(state.t*.65)*.025*eye.side;
+        eye.bone.rotation.x=Math.sin(state.t*.5)*.012;
+      }
       if(modelMixer)modelMixer.update(modelClock.getDelta());
       const preset=visemePresets[state.viseme]||visemePresets.neutral;
       const o=state.viseme==="closed"?Math.min(state.mouth,.025):clamp(Math.max(state.mouth,preset[0]));
@@ -220,7 +238,7 @@
     setExpression(v){instances.forEach(x=>x.setExpression(v));},
     blink(){instances.forEach(x=>x.blink());},
     destroy(){[...instances.values()].forEach(x=>x.destroy());},
-    status(){const faces=[...instances.keys()];return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:faces.some(face=>["loaded","loaded-static-no-visemes"].includes(face.dataset.emmaModelStatus)),modelVisible:faces.some(face=>["loaded","loaded-static-no-visemes"].includes(face.dataset.emmaModelStatus)),modelStatus:faces.map(face=>face.dataset.emmaModelStatus||"unknown"),morphTargetCount:faces.reduce((n,face)=>n+Number(face.dataset.emmaMorphTargets||0),0),animationClips:faces.map(face=>face.dataset.emmaAnimationClips||"").filter(Boolean),facialRig:faces.map(face=>face.dataset.emmaModelStatus==="loaded"?"GLB visemes active":face.dataset.emmaModelStatus==="loaded-static-no-visemes"?"Head-detail GLB visible; phoneme morphs unavailable":"procedural fallback")};}
+    status(){const faces=[...instances.keys()];return{available:!!window.THREE,loaderAvailable:!!window.THREE?.GLTFLoader,active:instances.size,modelLoaded:faces.some(face=>["loaded","loaded-static-no-visemes"].includes(face.dataset.emmaModelStatus)),modelVisible:faces.some(face=>["loaded","loaded-static-no-visemes"].includes(face.dataset.emmaModelStatus)),modelStatus:faces.map(face=>face.dataset.emmaModelStatus||"unknown"),headBoneAvailable:!!modelHeadBone,jawBoneAvailable:!!modelJawBone,eyeBoneCount:modelEyeBones.length,morphTargetCount:faces.reduce((n,face)=>n+Number(face.dataset.emmaMorphTargets||0),0),animationClips:faces.map(face=>face.dataset.emmaAnimationClips||"").filter(Boolean),facialRig:faces.map(face=>face.dataset.emmaModelStatus==="loaded"?"GLB visemes active":face.dataset.emmaModelStatus==="loaded-static-no-visemes"?"Head-detail GLB visible; phoneme morphs unavailable":"procedural fallback")};}
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
   window.addEventListener("load",init,{once:true});
