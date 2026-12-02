@@ -533,44 +533,38 @@ for t in range(9):
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
-# Rebuild Emma's hairstyle as a continuous posterior scalp cap plus broad,
-# flattened S-wave locks. The cap sits over the old tied-up rear silhouette so
-# the bun cannot remain visible; the original skinned scalp topology is retained
-# underneath to avoid cutting through skin or opening the head mesh.
+# Rebuild Emma's hairstyle as a continuous posterior hair mantle.
+# Unlike the rejected ellipsoid cap, this surface follows a downward drape from
+# the crown and stays behind the face; it forms the continuous long-hair mass.
 mid_y=(lo.y+hi.y)*.5
-hair_cap_center=Vector((cx,mid_y+D*.02,lo.z+H*.60))
-cap_rx=W*.54; cap_ry=D*.50; cap_rz=H*.45
-cap_rows=22; cap_cols=56
-cap_verts=[]; cap_faces=[]
-for ri in range(cap_rows+1):
-    polar=0.055+(1.52-0.055)*ri/cap_rows
-    for ci in range(cap_cols+1):
-        azimuth=-2.38+4.76*ci/cap_cols
-        local=(
-            hair_cap_center.x+cap_rx*math.sin(polar)*math.sin(azimuth),
-            hair_cap_center.y+cap_ry*math.sin(polar)*math.cos(azimuth),
-            hair_cap_center.z+cap_rz*math.cos(polar)
-        )
-        cap_verts.append(tuple(world_point(local)))
-for ri in range(cap_rows):
-    for ci in range(cap_cols):
-        a=ri*(cap_cols+1)+ci
+mantle_rows=48; mantle_cols=56
+mantle_verts=[]; mantle_faces=[]
+for ri in range(mantle_rows+1):
+    t=ri/mantle_rows
+    for ci in range(mantle_cols+1):
+        u=-1.0+2.0*ci/mantle_cols
+        x=cx+u*W*.54+math.sin(t*math.pi*2.0+u*2.8)*W*.020
+        z=lo.z+H*.99-t*(H*1.58)+H*.012*math.sin(u*math.pi)*math.sin(t*math.pi)
+        y=mid_y+D*(.08+.50*(1.0-math.exp(-t*12.0)))+D*.025*math.sin(t*math.pi*2.0+u*4.0)
+        mantle_verts.append(tuple(world_point((x,y,z))))
+for ri in range(mantle_rows):
+    for ci in range(mantle_cols):
+        a=ri*(mantle_cols+1)+ci
         b=a+1
-        c=a+(cap_cols+1)+1
-        d=a+(cap_cols+1)
-        cap_faces.append((a,b,c,d))
-cap_mesh=bpy.data.meshes.new("Emma_Hair_Cap_Mesh")
-cap_mesh.from_pydata(cap_verts,[],cap_faces)
-cap_mesh.materials.append(hairmat)
-cap_mesh.update()
-hair_cap=bpy.data.objects.new("Emma_Hair_Cap",cap_mesh)
-bpy.context.collection.objects.link(hair_cap)
-for poly in cap_mesh.polygons: poly.use_smooth=True
-cap_solid=hair_cap.modifiers.new("HairCap_Thin_Shell","SOLIDIFY")
-cap_solid.thickness=world_radius(D*.009)
-cap_solid.offset=0.0
-created.append(hair_cap)
-
+        c=a+(mantle_cols+1)+1
+        d=a+(mantle_cols+1)
+        mantle_faces.append((a,d,c,b))
+mantle_mesh=bpy.data.meshes.new("Emma_Hair_Mantle_Mesh")
+mantle_mesh.from_pydata(mantle_verts,[],mantle_faces)
+mantle_mesh.materials.append(hairmat)
+mantle_mesh.update()
+hair_mantle=bpy.data.objects.new("Emma_Hair_Mantle",mantle_mesh)
+bpy.context.collection.objects.link(hair_mantle)
+for poly in mantle_mesh.polygons: poly.use_smooth=True
+mantle_solid=hair_mantle.modifiers.new("HairMantle_Thin_Shell","SOLIDIFY")
+mantle_solid.thickness=world_radius(D*.015)
+mantle_solid.offset=0.0
+created.append(hair_mantle)
 hair_lock_count=0
 hair_lock_names=[]
 hair_y_min=float("inf")
@@ -596,7 +590,7 @@ for i in range(8):
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
     name="Emma_Rear_Side_Wave_%02d"%i
     width=W*(.058+.010*(.5+.5*math.sin(i*1.37)))
-    created.append(hair_lock_mesh(name,pts,width,width*.20,hairhi if i%4==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name); hair_lock_count+=1
 
 # Four layered face-framing ribbons per side, starting behind the temples and
@@ -617,7 +611,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
         width=W*(.055+.012*(.5+.5*math.sin(i*1.4+side)))
-        created.append(hair_lock_mesh(name,pts,width,width*.19,hairhi if i==2 else hairmat))
+        created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i==2 else hairmat))
         hair_lock_names.append(name); hair_lock_count+=1
 
 # Ten broad, overlapping rear ribbons create one continuous mass with varied
@@ -642,7 +636,7 @@ for i in range(10):
         pts.append((x,y,z))
     name="Emma_Rear_Flowing_Lock_%02d"%i
     width=W*(.070+.018*(.5+.5*math.sin(i*1.7)))
-    created.append(hair_lock_mesh(name,pts,width,width*.18,hairhi if i%4==0 else hairmat))
+    created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name); hair_lock_count+=1; rear_lock_count+=1
 
 # Validate that generated locks stay behind the face and that the cap exists.
@@ -651,8 +645,8 @@ if not math.isfinite(hair_front_clearance):
     raise RuntimeError("No side/rear hair strands were generated for facial-clearance validation")
 if hair_front_clearance <= D*.35:
     raise RuntimeError(f"Generated hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}; threshold={D*.35:.5f}")
-if len(hair_cap.data.vertices)<500 or len(hair_cap.data.polygons)<500:
-    raise RuntimeError("Continuous posterior hair cap is incomplete")
+if len(hair_mantle.data.vertices)<2000 or len(hair_mantle.data.polygons)<2000:
+    raise RuntimeError("Continuous posterior hair mantle is incomplete")
 # Parent facial detail pieces to armature Head bone if present.
 # Keep the prototype feature meshes in character world space for GLB
 # round-trip inspection. Blender bone parenting currently exports a non-identity
@@ -704,7 +698,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Hair_Cap","Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Hair_Mantle","Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
 missing=[n for n in required if n not in reimported]
@@ -746,13 +740,13 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_cap_created":True,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"10_broad_flattened_overlapping_s_wave_ribbons","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
+ "required_feature_objects":len(required),"hair_mantle_created":True,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"10_broad_flattened_overlapping_s_wave_ribbons","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and posterior_scalp_reconstruction["connected_patch_removed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,"connected_bun_surface_occluded_by_replacement_cap":True},
+ "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and posterior_scalp_reconstruction["connected_patch_removed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,"connected_bun_surface_occluded_by_replacement_mantle":True},
  "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
@@ -761,7 +755,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"10 broad flattened overlapping S-wave ribbons over a continuous posterior cap","rear_lock_count":rear_lock_count,"cap_created":True,"legacy_bun_occluded":True},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"10 broad flattened overlapping S-wave ribbons over a continuous posterior cap","rear_lock_count":rear_lock_count,"mantle_created":True,"legacy_bun_occluded":True},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*.33,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","image_space_rmse":None,"status":"proportional_landmark_guidance_only_not_pixel_verified"},
@@ -769,8 +763,8 @@ report={
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "The old connected scalp/hair surface is retained under a continuous replacement cap to protect the skin topology; the visible bun must be confirmed fully occluded in four rendered views before approval.",
-  "Generated hair uses a continuous posterior cap, 8 rear-side waves, 8 side-framing ribbons (4 per side), and 10 broad rear-flowing ribbons, for 26 generated locks total. Four-view visual confirmation remains mandatory.",
+ "The old connected scalp/hair surface is retained under a continuous draped replacement mantle to protect the skin topology; the visible bun must be confirmed fully occluded in four rendered views before approval.",
+  "Generated hair uses a continuous posterior mantle, 8 rear-side waves, 8 side-framing ribbons (4 per side), and 10 broad rear-flowing ribbons, for 26 generated locks total. Four-view visual confirmation remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior scalp patch remains beneath the replacement cap and is not claimed to be physically deleted.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
