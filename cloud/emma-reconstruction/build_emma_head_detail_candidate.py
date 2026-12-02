@@ -447,6 +447,32 @@ def uv(name,loc,scale,material,seg=40,rings=24):
     o=bpy.context.object; o.name=name; o.scale=world_size(scale); o.data.materials.append(material)
     for p in o.data.polygons:p.use_smooth=True
     return o
+
+def almond_eye(name,center,half_width,half_height,depth,outer_sign,material):
+    """Closed almond-shaped eye volume with tapered inner/outer corners."""
+    longitudinal=28; radial=16
+    verts=[]; faces=[]
+    for i in range(longitudinal+1):
+        u=-1.0+2.0*i/longitudinal
+        taper=max(0.0001,1.0-u*u)**0.62
+        center_z=center[2]+H*.003*(u*outer_sign)
+        for j in range(radial):
+            a=2.0*math.pi*j/radial
+            z=center_z+half_height*taper*math.sin(a)*(1.0+0.08*math.cos(a))
+            y=center[1]-depth*taper*math.cos(a)
+            x=center[0]+half_width*u
+            verts.append(tuple(world_point((x,y,z))))
+    for i in range(longitudinal):
+        for j in range(radial):
+            a=i*radial+j; b=i*radial+(j+1)%radial
+            faces.append((a,a+radial,b+radial,b))
+    faces.append(tuple(range(radial-1,-1,-1)))
+    faces.append(tuple(longitudinal*radial+j for j in range(radial)))
+    mesh=bpy.data.meshes.new(name+"_Mesh")
+    mesh.from_pydata(verts,[],faces); mesh.materials.append(material); mesh.update()
+    obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
+    for poly in mesh.polygons: poly.use_smooth=True
+    return obj
 def curve(name,points,radius,material):
     c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.resolution_u=16
     c.bevel_depth=world_radius(radius); c.bevel_resolution=4
@@ -486,14 +512,14 @@ def hair_lock_mesh(name,points,width,depth,material):
     for poly in data.polygons: poly.use_smooth=True
     return obj
 # Facial feature placement in local mesh coordinates; negative Y is the face.
-eye_z=lo.z+H*.69; eye_dx=W*.165; eye_y=front+D*.045
+eye_z=lo.z+H*.69; eye_dx=W*.165; eye_y=front+D*.022
 created=[]
 for side,label in [(-1,"L"),(1,"R")]:
     ex=cx+side*eye_dx
     # Almond-like eyeball base and iris/pupil disks facing forward.
-    created.append(uv("Emma_Eyeball_"+label,(ex,eye_y,eye_z),(W*.068,D*.036,H*.030),white))
-    created.append(uv("Emma_Iris_"+label,(ex,eye_y-D*.040,eye_z),(W*.025,D*.007,H*.024),iris,32,20))
-    created.append(uv("Emma_Pupil_"+label,(ex,eye_y-D*.049,eye_z),(W*.011,D*.005,H*.015),pupil,28,16))
+    created.append(almond_eye("Emma_Eyeball_"+label,(ex,eye_y,eye_z),W*.070,H*.027,D*.030,side,white))
+    created.append(uv("Emma_Iris_"+label,(ex,eye_y-D*.024,eye_z),(W*.022,D*.005,H*.021),iris,32,20))
+    created.append(uv("Emma_Pupil_"+label,(ex,eye_y-D*.030,eye_z),(W*.009,D*.003,H*.014),pupil,28,16))
 # Nose shape is integrated into the original head mesh by the permanent
 # vertex sculpt above. Do not add detached skin-coloured nose primitives.
 # Lips as two shaped curves; center fuller lower lip.
@@ -513,7 +539,7 @@ for side,label in [(-1,"L"),(1,"R")]:
 # underneath to avoid cutting through skin or opening the head mesh.
 mid_y=(lo.y+hi.y)*.5
 hair_cap_center=Vector((cx,mid_y+D*.02,lo.z+H*.60))
-cap_rx=W*.54; cap_ry=D*.57; cap_rz=H*.45
+cap_rx=W*.54; cap_ry=D*.50; cap_rz=H*.45
 cap_rows=22; cap_cols=56
 cap_verts=[]; cap_faces=[]
 for ri in range(cap_rows+1):
@@ -738,6 +764,7 @@ report={
  "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"10 broad flattened overlapping S-wave ribbons over a continuous posterior cap","rear_lock_count":rear_lock_count,"cap_created":True,"legacy_bun_occluded":True},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
+ "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*.33,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","image_space_rmse":None,"status":"proportional_landmark_guidance_only_not_pixel_verified"},
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
