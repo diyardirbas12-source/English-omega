@@ -104,20 +104,13 @@ assert.ok(kokoroSpeaker.includes('Duration-weighted grapheme timeline') && kokor
 assert.ok(modelInstaller.includes('kokoro-en-v0_19.previous') && modelInstaller.includes('if (!temp.renameTo(output))'), 'Model updates preserve the previous working model if replacement fails');
 assert.ok(modelInstaller.includes('StatFs(appFilesDir.absolutePath)') && modelInstaller.includes('ensureFreeSpace(8L * 1024 * 1024)'), 'Model downloads and archive extraction reserve free device storage');
 assert.ok(androidWorkflow.includes('installed on demand in-app') && !androidWorkflow.includes('Download and bundle offline AI models'), 'Android build does not package large model weights');
-assert.ok(html.includes('.emma-avatar.emma-3d-ready::after{display:none}') && html.trimEnd().endsWith('</html>'), 'Emma WebGL mouth fallback rule stays inside the document style and HTML closes cleanly');
-assert.ok(emma3d.includes('new T.WebGLRenderer') && emma3d.includes('PerspectiveCamera'), 'Emma 3D renderer and perspective camera exist');
-assert.ok(emma3d.includes('setState') && emma3d.includes('setMouth'), 'Emma 3D rig accepts conversation and mouth states');
-assert.ok(emma3d.includes('headGeo') && emma3d.includes('SphereGeometry'), 'Emma has independent 3D head geometry');
-assert.ok(emma3d.includes('const eyes=[]') && emma3d.includes('const jaw=new T.Group()') && emma3d.includes('eyes.push({eye,lid,brow,side})'), 'Emma has independently rigged eyes, brows and jaw');
-assert.ok(emma3d.includes('setViseme') && emma3d.includes('state.blink') && html.includes('window.Emma3D?.setViseme(shape)'), 'Emma supports visemes and eyelid animation connected to PWA');
-assert.ok(emma3d.includes('visemePresets') && emma3d.includes('state.viseme==="closed"') && emma3d.includes('teeth.scale.set'), 'Emma visemes change mouth aperture, width, closed lips and visible teeth geometry');
-assert.ok(emma3d.includes('const visemePresets=') && emma3d.includes('const morphAliases='), 'Emma defines procedural and imported-model viseme mappings');
-assert.ok(!emma3d.includes('new T.PlaneGeometry'), 'Emma face is not a flat portrait texture');
-assert.ok(emma3d.includes('visibilitychange') && emma3d.includes('webglcontextlost'), 'Emma renderer pauses in background and handles WebGL loss');
-assert.ok(emma3d.includes('face.classList.add("emma-3d-ready")') && emma3d.includes('webglcontextrestored'), 'Emma restores the 3D canvas after WebGL context recovery');
-assert.ok(emma3d.includes('typeof ResizeObserver!=="undefined"') && emma3d.includes('window.removeEventListener("resize",resize)'), 'Emma handles WebView resize and cleans up listeners');
-assert.ok(emma3d.includes('IntersectionObserver') && emma3d.includes('prefers-reduced-motion'), 'Emma renderer respects visibility and reduced-motion preferences');
-assert.ok(emma3d.includes('renderer.dispose()') && emma3d.includes('destroy()'), 'Emma renderer has explicit resource cleanup');
+assert.ok(!html.includes('./emma-3d.js') && !html.includes('./vendor/three.min.js') && !html.includes('./vendor/gltf-loader.js'), 'The retired Emma composite 3D avatar is not loaded by the app');
+assert.ok(html.includes('./emma-assets/emma-original-head-front.png'), 'Emma avatar uses the original frontal head crop');
+assert.ok(html.includes('background-size: cover') && html.includes('background-position: center 24%'), 'Original frontal head is framed inside the circular avatar');
+assert.ok(html.includes('.emma-avatar::after { display: none !important; }'), 'Portrait mode disables the synthetic mouth overlay');
+assert.ok(html.includes('.emma-3d-canvas { display: none !important; }'), 'Portrait mode hides the retired 3D canvas');
+new Script(emma3d, { filename: 'docs/emma-3d.js' });
+new Script(gltfLoader, { filename: 'docs/vendor/gltf-loader.js' });
 
 function validateInlineScript(source, label) {
   const start = source.indexOf('<script>');
@@ -133,8 +126,13 @@ for (const [file, expected] of [
   ['sw.js', sw],
   ['emma-3d.js', emma3d],
   ['vendor/three.min.js', threeRuntime],
-  ['vendor/gltf-loader.js', gltfLoader]
+  ['vendor/gltf-loader.js', gltfLoader],
+  ['emma-assets/emma-original-head-front.png', null]
 ]) {
+  if (file === 'emma-assets/emma-original-head-front.png') {
+    await assertSameFile(resolve(docsDir, file), resolve(androidPwaDir, file), 'Original Emma front-head crop must match in GitHub Pages and Android');
+    continue;
+  }
   const embedded = read(resolve(androidPwaDir, file));
   assert.equal(embedded, expected, 'Android embedded PWA must match docs/' + file);
 }
