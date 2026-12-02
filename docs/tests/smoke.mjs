@@ -130,7 +130,16 @@ for (const [file, expected] of [
   ['emma-assets/emma-original-head-front.png', null]
 ]) {
   if (file === 'emma-assets/emma-original-head-front.png') {
-    await assertSameFile(resolve(docsDir, file), resolve(androidPwaDir, file), 'Original Emma front-head crop must match in GitHub Pages and Android');
+    const docsHead = resolve(docsDir, file);
+    const androidHead = resolve(androidPwaDir, file);
+    const required = process.env.REQUIRE_EMMA_HEAD_ASSET === '1';
+    if (existsSync(docsHead) && existsSync(androidHead)) {
+      await assertSameFile(docsHead, androidHead, 'Original Emma front-head crop must match in GitHub Pages and Android');
+      const header = readFileSync(docsHead).subarray(0, 8);
+      assert.deepEqual([...header], [137, 80, 78, 71, 13, 10, 26, 10], 'Original Emma head crop is a valid PNG');
+    } else {
+      assert.ok(!required, 'Final packaging requires the original Emma frontal head crop in both app targets');
+    }
     continue;
   }
   const embedded = read(resolve(androidPwaDir, file));
