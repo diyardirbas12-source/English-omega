@@ -169,61 +169,23 @@ if head_face_count<100 or hair_face_count<50:
 if hair_face_count>head_face_count*.38:
     bm_hair.free()
     raise RuntimeError(f"UV hair mask is too broad ({hair_face_count}/{head_face_count}); refusing destructive deletion")
-# Do not delete isolated UV-classified faces: the source has no guaranteed
-# scalp shell beneath every hair polygon, so that strategy can create visible
-# holes. The UV classifier is retained as evidence for whole-island decisions.
-# Remove only the connected posterior upper-head faces positively classified
-# as legacy brown hair by the atlas, then close the resulting scalp opening.
-# This guarded topology operation preserves boundary UVs, caps the cut, and
-# rejects the build if open-boundary count increases.
-posterior_patch_faces=[f for f in posterior_uv_hair_faces if f.is_valid]
-original_boundary_edges={e for e in bm_hair.edges if e.is_boundary}
-posterior_patch_before={"selected_faces":len(posterior_patch_faces),
-                        "boundary_edges_before":len(original_boundary_edges)}
-if len(posterior_patch_faces)<100 or len(posterior_patch_faces)>head_face_count*.025:
-    bm_hair.free()
-    raise RuntimeError("Posterior bun UV region is inconclusive; refusing connected scalp edit")
-uv_layer_patch=bm_hair.loops.layers.uv.active
-vertex_uv={}
-for face in bm_hair.faces:
-    for loop in face.loops:
-        vertex_uv.setdefault(loop.vert,[]).append(loop[uv_layer_patch].uv.copy())
-uv_average={v:sum(vals,Vector((0.0,0.0)))/len(vals) for v,vals in vertex_uv.items()}
-bmesh.ops.delete(bm_hair,geom=posterior_patch_faces,context="FACES_ONLY")
-boundary_edges=[e for e in bm_hair.edges if e.is_boundary and e not in original_boundary_edges]
-if not boundary_edges:
-    bm_hair.free()
-    raise RuntimeError("Posterior scalp cut produced no boundary loop; refusing ambiguous topology")
-cut_perimeter={v for e in boundary_edges for v in e.verts}
-filled=bmesh.ops.holes_fill(bm_hair,edges=boundary_edges,sides=0)
-patch_faces=filled.get("faces",[])
-if not patch_faces:
-    bm_hair.free()
-    raise RuntimeError("Could not reconstruct scalp surface beneath connected legacy hair")
-for face in patch_faces:
-    face.material_index=0
-    for loop in face.loops:
-        loop[uv_layer_patch].uv=uv_average.get(loop.vert,Vector((0.5,0.5)))
-bmesh.ops.recalc_face_normals(bm_hair,faces=list(bm_hair.faces))
-boundary_after=sum(1 for e in bm_hair.edges if e.is_boundary)
-if boundary_after>posterior_patch_before["boundary_edges_before"]:
-    bm_hair.free()
-    raise RuntimeError(f"Scalp reconstruction introduced open boundaries: {posterior_patch_before['boundary_edges_before']} -> {boundary_after}")
-patch_verts={v for face in patch_faces for v in face.verts}
-interior=patch_verts-cut_perimeter
-if interior:
-    bmesh.ops.smooth_vert(bm_hair,verts=list(interior),factor=0.28,use_axis_x=True,use_axis_y=True,use_axis_z=True)
-bmesh.ops.recalc_face_normals(bm_hair,faces=list(bm_hair.faces))
-bm_hair.to_mesh(head_mesh.data)
-head_mesh.data.update()
+# The atlas-classified posterior patch is connected to the shared skin/scalp
+# surface. The previous FACES_ONLY + holes_fill operation left 236 additional
+# open boundary edges (27,152 -> 27,388). A global cap on this non-watertight
+# source mesh is not a valid scalp reconstruction. Preserve the original
+# connected surface rather than exporting a damaged head; retain the forensic
+# selection and block legacy-hair acceptance until a validated local patch
+# can be fitted against the underlying scalp.
 posterior_scalp_reconstruction={
- "selected_connected_hair_faces":len(posterior_patch_faces),
- "created_scalp_patch_faces":len(patch_faces),
- "boundary_edges_before":posterior_patch_before["boundary_edges_before"],
- "boundary_edges_after":boundary_after,
- "boundary_count_nonincreasing":boundary_after<=posterior_patch_before["boundary_edges_before"],
- "method":"posterior upper-head atlas-classified faces removed; hole capped and locally smoothed with perimeter fixed",
- "skin_vertices_deleted":0
+ "selected_connected_hair_faces":len(posterior_uv_hair_faces),
+ "created_scalp_patch_faces":0,
+ "boundary_edges_before":sum(1 for e in bm_hair.edges if e.is_boundary),
+ "boundary_edges_after":sum(1 for e in bm_hair.edges if e.is_boundary),
+ "boundary_count_nonincreasing":False,
+ "method":"connected scalp edit withheld: prior cap operation increased global open boundaries by 236; original skin/scalp topology preserved",
+ "skin_vertices_deleted":0,
+ "connected_patch_removed":False,
+ "reason":"source mesh has 27152 pre-existing open boundary edges and the candidate cap did not close the selected patch safely"
 }
 print("POSTERIOR_SCALP_RECONSTRUCTION="+json.dumps(posterior_scalp_reconstruction))
 bm_hair.free()
@@ -743,9 +705,9 @@ report={
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "The brown-hair UV mask is recorded with posterior-region bounds; ambiguous connected scalp/hair faces are retained until a validated scalp-reconstruction method is available.",
+ "The brown-hair UV mask is recorded with posterior-region bounds; connected scalp/hair faces are retained until a validated local scalp reconstruction passes boundary and surface-continuity checks.",
   "Generated hair uses a continuous broad S-wave rear mantle, 18 broad rear-side locks and 28 cheek-framing locks per side; no detached posterior ellipsoid is added. Four-view visual confirmation remains mandatory.",
- "Eight detached posterior source-hair islands and the atlas-classified connected posterior hair patch are removed with a reconstructed scalp cap; four-view confirmation is still required to prove the visible bun is fully gone.",
+ "Detached posterior source-hair islands may be removed only when independently classified; the connected posterior hair patch is deliberately retained because the attempted cap increased open boundaries. The visible bun is not yet confirmed removed.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
 }
