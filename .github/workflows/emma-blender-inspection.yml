@@ -197,8 +197,12 @@ jobs:
           git add "$APP_TARGET" "$DOCS_TARGET"
           if ! git diff --cached --quiet; then
             git commit -m "Add original Emma front-head portrait to app assets"
+            # Blender regenerates tracked inspection renders; keep those temporary
+            # outputs out of the source-asset commit while rebasing on newer pushes.
+            git stash push --include-untracked -m "temporary Emma inspection outputs"
             git fetch origin "${GITHUB_REF_NAME}"
             git rebase "origin/${GITHUB_REF_NAME}"
+            git stash drop || true
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
             echo "Original frontal head asset is already current."
