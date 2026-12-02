@@ -121,7 +121,6 @@ class SherpaKokoroSpeaker(context: Context) {
             // Run local MFA forced alignment on the exact Kokoro waveform and transcript.
             // If installation/alignment fails, preserve speech playback and expose only
             // the clearly-labeled grapheme fallback rather than pretending it is aligned.
-            var alignmentFailure: String? = null
             val measuredPhones = if (alignedPhones.isNotEmpty()) {
                 onAlignmentStatus?.invoke("aligned")
                 alignedPhones
@@ -132,11 +131,12 @@ class SherpaKokoroSpeaker(context: Context) {
                     onAlignmentStatus?.invoke("aligned")
                 }
             } catch (error: Exception) {
-                alignmentFailure = error.message ?: error.javaClass.simpleName
-                onAlignmentStatus?.invoke("fallback:${alignmentFailure?.take(100).orEmpty()}")
+                // Never fabricate synchronization from spelling or elapsed utterance progress.
+                // Keep audio playback available, but hold Emma's mouth at rest unless real
+                // phone intervals were measured against this exact generated waveform.
+                onAlignmentStatus?.invoke("alignment-unavailable:${(error.message ?: error.javaClass.simpleName).take(100)}")
                 emptyList()
             }
-            val visemeTimeline = if (measuredPhones.isEmpty()) buildVisemeTimeline(text) else emptyList()
             val sortedPhones = measuredPhones.sortedBy { it.startSeconds }
             val minBytes = AudioTrack.getMinBufferSize(
                 audio.sampleRate,
@@ -197,8 +197,7 @@ class SherpaKokoroSpeaker(context: Context) {
                     val shape = if (sortedPhones.isNotEmpty()) {
                         aligned?.let { EnglishPhoneVisemeMapper.map(it.phone) } ?: "rest"
                     } else {
-                        val progress = (played.toFloat() / audio.samples.size).coerceIn(0f, 0.999f)
-                        visemeAtProgress(visemeTimeline, progress)
+                        "rest"
                     }
                     onViseme?.invoke(shape)
                     offset += written
@@ -214,54 +213,6 @@ class SherpaKokoroSpeaker(context: Context) {
                 track.release()
             }
         }
-
-    /**
-     * Duration-weighted grapheme timeline. Sherpa/Kokoro currently exposes generated
-     * audio but no phoneme timestamps, so this is a better heuristic, not forced alignment.
-     */
-    private data class VisemeSegment(val endProgress: Float, val shape: String)
-
-    private fun buildVisemeTimeline(text: String): List<VisemeSegment> {
-        val raw = mutableListOf<Pair<String, Float>>()
-        var i = 0
-        while (i < text.length) {
-            val current = text[i].lowercaseChar()
-            val next = text.getOrNull(i + 1)?.lowercaseChar()
-            val pair = if (next != null) "$current$next" else ""
-            val shape: String
-            val weight: Float
-            when {
-                pair == "th" -> { shape = "teeth"; weight = 1.05f; i += 2 }
-                pair in setOf("sh", "ch", "wh") -> { shape = "round"; weight = 1.15f; i += 2 }
-                pair == "ng" -> { shape = "neutral"; weight = .9f; i += 2 }
-                pair in setOf("oo", "ou", "ow", "oa") -> { shape = "round"; weight = 1.35f; i += 2 }
-                pair in setOf("ee", "ea", "ie", "ai", "ay") -> { shape = "wide"; weight = 1.25f; i += 2 }
-                current.isWhitespace() -> { shape = "rest"; weight = .32f; i++ }
-                current in charArrayOf(',', '.', '!', '?', ';', ':') -> { shape = "rest"; weight = 1.55f; i++ }
-                current in charArrayOf('a', 'e', 'i', 'o', 'u', 'y') -> {
-                    shape = when (current) { 'a' -> "open"; 'o', 'u' -> "round"; else -> "wide" }
-                    weight = 1.25f
-                    i++
-                }
-                current in charArrayOf('m', 'b', 'p') -> { shape = "closed"; weight = .95f; i++ }
-                current in charArrayOf('f', 'v') -> { shape = "teeth"; weight = .95f; i++ }
-                else -> { shape = "neutral"; weight = .82f; i++ }
-            }
-            raw.add(shape to weight)
-        }
-        val total = raw.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(.001f)
-        var elapsed = 0f
-        return raw.map { (shape, weight) ->
-            elapsed += weight / total
-            VisemeSegment(elapsed.coerceAtMost(1f), shape)
-        }
-    }
-
-    private fun visemeAtProgress(timeline: List<VisemeSegment>, progress: Float): String {
-        if (timeline.isEmpty()) return "rest"
-        val p = progress.coerceIn(0f, 1f)
-        return timeline.firstOrNull { p <= it.endProgress }?.shape ?: "rest"
-    }
 
     /** Stops the currently playing utterance without waiting for its full duration. */
     fun stopPlayback() {
