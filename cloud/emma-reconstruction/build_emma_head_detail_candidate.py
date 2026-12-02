@@ -996,6 +996,19 @@ for side,label in [(-1,"L"),(1,"R")]:
         cap_ribbon_mesh(name,pts,W*.018,D*.018,hairhi if i==1 else hairmat)
         hair_lock_names.append(name); hair_lock_count+=1
 
+# Eight outer-side waves add layered volume between the face-framing and rear locks.
+for side,label in [(-1,"L"),(1,"R")]:
+    for i in range(4):
+        phase=i*.62; pts=[]
+        for t in [0,.16,.32,.48,.64,.80,1.0]:
+            z=lo.z+H*(.92-1.30*t)
+            x=cx+side*W*(.39+.10*t+.018*math.sin(t*math.pi*2+phase))
+            y=mid_y+D*(.18+.18*t)+D*.014*math.sin(t*math.pi*2.1+phase)
+            pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
+        name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
+        cap_ribbon_mesh(name,pts,W*.017,D*.016,hairhi if i%2==0 else hairmat)
+        hair_lock_names.append(name); hair_lock_count+=1
+
 # Twenty separate tapered rear locks create a rounded, layered S-wave cascade.
 for i in range(20):
     u=-.88+1.76*i/19; phase=i*.43; pts=[]
