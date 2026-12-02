@@ -1011,7 +1011,7 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":False,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":connected_scalp_reconstruction["passed"],
+ "legacy_hair_removal":{"passed":connected_scalp_reconstruction["passed"] and (hair_removed_face_count+connected_scalp_reconstruction["removed_connected_faces"])>=50,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count+connected_scalp_reconstruction["removed_connected_faces"],"removed_components":hair_removed_component_count+(1 if connected_scalp_reconstruction["passed"] else 0),"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":connected_scalp_reconstruction["passed"],
  "connected_bun_surface_occluded_by_replacement_mantle":False,
  "connected_bun_surface_occlusion_candidate_created":hair_cap_created,
  "connected_scalp_patch_reconstructed":connected_scalp_reconstruction["passed"],"connected_scalp_reconstruction":connected_scalp_reconstruction,"curved_replacement_hair_cap_created":hair_cap_created},
