@@ -184,8 +184,8 @@ jobs:
           ]
           image = Image.open(source).convert("RGB")
           width, height = image.size
-          # Keep the complete hairline, face and chin; exclude shoulders and torso.
-          crop = image.crop((160, 110, 560, 510))
+          # Keep the complete hairline, face and chin while excluding shoulders and torso.
+          crop = image.crop((160, 70, 560, 470))
           for target in targets:
               crop.save(target, format="PNG", optimize=True)
           print(f"Published frontal head crop: {crop.size}")
