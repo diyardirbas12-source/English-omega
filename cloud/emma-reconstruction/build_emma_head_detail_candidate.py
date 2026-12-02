@@ -533,6 +533,8 @@ for t in range(9):
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
+# Local-space centerline used by the posterior hair curtain.
+mid_y=(lo.y+hi.y)*0.5
 # A curved posterior hair curtain replaces the rejected flat sheet.
 # Its cross-section wraps around the occipital contour and widens toward the shoulders.
 curtain_rows=52; curtain_cols=64
