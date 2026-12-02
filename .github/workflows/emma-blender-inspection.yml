@@ -128,7 +128,7 @@ jobs:
             and a["production_approved"]
           )
           with open("docs/emma-assets/production-approval-status.txt","w") as f:
-              f.write("APPROVED\\n" if approved else "BLOCKED_PENDING_VALIDATION\\n")
+              f.write("APPROVED\n" if approved else "BLOCKED_PENDING_VALIDATION\n")
           if approved:
               print("Emma production acceptance criteria passed")
           else:
