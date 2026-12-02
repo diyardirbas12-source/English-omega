@@ -226,8 +226,7 @@ remaining_h=set(bm_hair.verts)
 hair_remove_verts=[]
 hair_remove_components=[]
 hair_component_diagnostics=[]
-hair_removed_face_count=0
-head_center_y=(lo.y+hi.y)*.5
+hair_removed_face_count=0head_center_y=(lo.y+hi.y)*.5
 while remaining_h:
     seed=remaining_h.pop()
     stack=[seed]; comp=[seed]
@@ -477,27 +476,26 @@ def curve(name,points,radius,material):
     c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.resolution_u=16
     c.bevel_depth=world_radius(radius); c.bevel_resolution=4
     s=c.splines.new("BEZIER"); s.bezier_points.add(len(points)-1)
-    for b,pt in zip(s.bezier_points,points):
-        b.co=world_point(pt); b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
+    for b,pt in zip(s.bezier_points,points):        b.co=world_point(pt); b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
     o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
     return o
 def hair_lock_mesh(name,points,width,depth,material):
     """Create a flattened, softly ridged hair ribbon instead of a round tube."""
     centers=[Vector(p) for p in points]
-    verts=[]; faces=[]; sides=12
+    verts=[]; faces=[]; sides=16
     for i,center in enumerate(centers):
         tangent=(centers[min(i+1,len(centers)-1)]-centers[max(i-1,0)]).normalized()
         side=tangent.cross(Vector((0,1,0)))
         if side.length<1e-5: side=tangent.cross(Vector((1,0,0)))
         side.normalize()
         normal=tangent.cross(side).normalized()
-        taper=0.16+0.84*(max(0.0,math.sin(math.pi*(i+0.5)/len(centers)))**0.52)
+        taper=0.035+0.965*(max(0.0,math.sin(math.pi*(i+0.5)/len(centers)))**0.34)
         for j in range(sides):
             a=2*math.pi*j/sides
             # The cross-section is intentionally broad and shallow, with a
             # subtle central ridge that catches light like a real hair clump.
             lateral=math.cos(a)*width*taper
-            ridge=math.sin(a)*depth*taper*(1.0+0.16*math.cos(2*a))
+            ridge=math.sin(a)*depth*taper*(1.0+0.10*math.cos(2*a))
             p=center+side*lateral+normal*ridge
             verts.append(tuple(world_point(p)))
     for i in range(len(centers)-1):
@@ -533,84 +531,87 @@ for t in range(9):
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
-# Do not generate a continuous posterior sheet: the previous curtain
-# produced a rigid rectangular slab in rear/profile renders. Preserve the
-# original scalp topology and build the rear volume from separated, tapered
-# S-wave locks only; this avoids a flat panel and keeps visible strand gaps.
+# Build a layered hairstyle that reads as a continuous mass from the rear,
+# while retaining individually modeled broad clumps for natural wave breakup.
+# Roots sit close to the posterior scalp rather than floating behind the head.
 mid_y=(lo.y+hi.y)*0.5
-# No flat posterior sheet: long hair is built from individually shaped, overlapping ribbons.
 hair_lock_count=0
 hair_lock_names=[]
 hair_y_min=float("inf")
 face_hair_y_min=float("inf")
-# Eight broad side/rear waves soften the transition from the crown to the
-# long back layers. Their flattened cross-sections avoid the former rope look.
+
+# Eight transition clumps blend the crown silhouette into the long rear layers.
 for i in range(8):
     u=-.88+1.76*i/7
     side=u
     fan=math.sqrt(max(0.0,1.0-u*u))
-    x0=cx+side*W*.46
-    z0=lo.z+H*(.945-.025*abs(side))
-    y0=mid_y+D*(.43*fan+.12)
-    pts=[]; phase=i*.79
-    end_factor=1.46+.16*(.5+.5*math.sin(i*1.23))
-    for j in range(25):
-        t=j/24
+    x0=cx+side*W*.43
+    z0=lo.z+H*(.905-.018*abs(side))
+    y0=mid_y+D*(.10+.20*fan)
+    pts=[]; phase=i*.73
+    end_factor=1.42+.10*(.5+.5*math.sin(i*1.23))
+    for j in range(33):
+        t=j/32
         z=z0-t*(H*end_factor)
-        x=x0+math.sin(t*math.pi*2.05+phase)*W*.12+side*W*.045*t
+        x=x0+math.sin(t*math.pi*2.25+phase)*W*.15+side*W*.035*t
         local_u=max(-.99,min(.99,(x-cx)/(W*.52)))
         local_fan=math.sqrt(max(0.0,1.0-local_u*local_u))
-        y=mid_y+D*(.43*local_fan+.13)+D*.035*math.sin(t*math.pi*2.0+phase)
-        pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
+        y=mid_y+D*(.09+.20*local_fan)+D*.018*math.sin(t*math.pi*2.0+phase)
+        pts.append((x,y,z))
+        hair_y_min=min(hair_y_min,y)
+        face_hair_y_min=min(face_hair_y_min,y)
     name="Emma_Rear_Side_Wave_%02d"%i
-    width=W*(.038+.006*(.5+.5*math.sin(i*1.37)))
-    created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i%4==0 else hairmat))
+    width=W*(.060+.012*(.5+.5*math.sin(i*1.37)))
+    created.append(hair_lock_mesh(name,pts,width,width*.24,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name); hair_lock_count+=1
 
-# Four layered face-framing ribbons per side, starting behind the temples and
-# falling naturally along the shoulders; no strand enters the facial plane.
+# Four face-framing layers per side follow the temples and shoulders.
+# Their roots are lowered into the hairline so no pointed rods protrude above the crown.
 for side,label in [(-1,"L"),(1,"R")]:
     for i in range(4):
         u=i/3
-        x0=cx+side*W*(.48+.035*u)
-        y0=mid_y+D*(.13+.12*u)
-        z0=lo.z+H*(.94-.025*u)
-        pts=[]; phase=i*.61+(0 if side<0 else 1.2)
-        end_factor=1.52+.13*(.5+.5*math.sin(i*1.31+side))
-        for j in range(25):
-            t=j/24
+        x0=cx+side*W*(.47+.025*u)
+        y0=mid_y+D*(.02+.06*u)
+        z0=lo.z+H*(.900-.018*u)
+        pts=[]; phase=i*.57+(0 if side<0 else 1.15)
+        end_factor=1.48+.10*(.5+.5*math.sin(i*1.31+side))
+        for j in range(33):
+            t=j/32
             z=z0-t*(H*end_factor)
-            x=x0+side*W*.075*t+math.sin(t*math.pi*2.15+phase)*W*.085
-            y=y0+D*.045*math.sin(t*math.pi*2.0+phase)+D*.018*math.sin(t*math.pi*3.0+phase*.4)
-            pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
+            x=x0+side*W*.065*t+math.sin(t*math.pi*2.35+phase)*W*.105
+            y=y0+D*.025*math.sin(t*math.pi*2.0+phase)
+            pts.append((x,y,z))
+            hair_y_min=min(hair_y_min,y)
+            face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        width=W*(.032+.005*(.5+.5*math.sin(i*1.4+side)))
-        created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i==2 else hairmat))
+        width=W*(.050+.008*(.5+.5*math.sin(i*1.4+side)))
+        created.append(hair_lock_mesh(name,pts,width,width*.22,hairhi if i==2 else hairmat))
         hair_lock_names.append(name); hair_lock_count+=1
 
-# Ten broad, overlapping rear ribbons create one continuous mass with varied
-# S-shaped waves and staggered ends below the shoulder blades.
+# Twenty broad rear clumps overlap slightly to form a full, wavy hair curtain
+# without a flat polygon sheet. Wider ribbons, larger lateral S-curves and a
+# shallow scalp offset eliminate the thin-rod / floating-cage appearance.
 rear_lock_count=0
 for i in range(20):
-    u=-.94+1.88*i/19
+    u=-.96+1.92*i/19
     side=u
     fan=math.sqrt(max(0.0,1.0-u*u))
-    x0=cx+u*W*.43
-    z0=lo.z+H*(.945-.025*abs(u))
-    y0=mid_y+D*(.43*fan+.14)
-    pts=[]; phase=i*.91
-    length_factor=1.48+.22*(.5+.5*math.sin(i*1.17))
-    for j in range(29):
-        t=j/28
+    x0=cx+u*W*.42
+    z0=lo.z+H*(.900-.022*abs(u))
+    y0=mid_y+D*(.10+.19*fan)
+    pts=[]; phase=i*.79
+    length_factor=1.42+.14*(.5+.5*math.sin(i*1.11))
+    for j in range(37):
+        t=j/36
         z=z0-t*(H*length_factor)
-        x=x0+math.sin(t*math.pi*2.0+phase)*W*.105+side*W*.055*t
-        local_u=max(-.99,min(.99,(x-cx)/(W*.52)))
+        x=x0+math.sin(t*math.pi*2.45+phase)*W*.17+side*W*.045*t
+        local_u=max(-.99,min(.99,(x-cx)/(W*.54)))
         local_fan=math.sqrt(max(0.0,1.0-local_u*local_u))
-        y=mid_y+D*(.43*local_fan+.15)+D*.045*math.sin(t*math.pi*2.05+phase*.7)
+        y=mid_y+D*(.08+.19*local_fan)+D*.022*math.sin(t*math.pi*2.1+phase*.65)
         pts.append((x,y,z))
     name="Emma_Rear_Flowing_Lock_%02d"%i
-    width=W*(.040+.008*(.5+.5*math.sin(i*1.7)))
-    created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i%4==0 else hairmat))
+    width=W*(.070+.014*(.5+.5*math.sin(i*1.7)))
+    created.append(hair_lock_mesh(name,pts,width,width*.22,hairhi if i%5==0 else hairmat))
     hair_lock_names.append(name); hair_lock_count+=1; rear_lock_count+=1
 
 # Validate that generated locks stay behind the face and that the cap exists.
@@ -714,7 +715,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":False,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"20_narrow_separated_volumetric_s_wave_ribbons_no_sheet","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
+ "required_feature_objects":len(required),"hair_mantle_created":False,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"20_broad_overlapping_scalp_hugging_s_wave_clumps_no_flat_sheet","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
@@ -729,7 +730,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"10 separated flattened overlapping S-wave ribbons; no continuous rear sheet","rear_lock_count":rear_lock_count,"mantle_created":False,"legacy_bun_occlusion_candidate":False},
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 broad overlapping scalp-hugging S-wave clumps; no flat polygon sheet","rear_lock_count":rear_lock_count,"mantle_created":False,"legacy_bun_occlusion_candidate":False},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
  "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*.33,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","image_space_rmse":None,"status":"proportional_landmark_guidance_only_not_pixel_verified"},
@@ -737,8 +738,8 @@ report={
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "The connected scalp/hair patch is retained; a flat replacement mantle was rejected after visual inspection because it obscured the rear head. A ribbon-only hairstyle candidate is under review.",
-  "Generated hair uses 8 side/rear transition waves, 8 face-framing locks, and 20 narrower rear-flowing locks, for 36 generated locks total. No continuous posterior sheet is generated. Four-view visual confirmation remains mandatory.",
+ "The connected scalp/hair patch is retained pending safe fitted reconstruction; the generated rear hairstyle uses broad overlapping scalp-hugging clumps and must pass four-view review.",
+  "Generated hair uses 8 transition waves, 8 face-framing locks, and 20 broad overlapping rear clumps, for 36 generated locks total. No flat polygon sheet is generated. Four-view visual confirmation remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior scalp patch remains beneath the replacement cap and is not claimed to be physically deleted.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
