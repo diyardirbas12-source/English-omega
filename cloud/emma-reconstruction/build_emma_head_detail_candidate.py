@@ -634,7 +634,7 @@ hair_cap_grid_cols=41
 hair_cap_grid=[]
 cap_top_z=lo.z+H*.985
 cap_nape_z=lo.z+H*.18
-cap_bottom_z=lo.z+H*.08
+cap_bottom_z=cap_nape_z
 
 # Sample the posterior scalp from crown to nape. The lower portion leaves the
 # skull at the nape and falls behind the neck toward the shoulders.
@@ -645,20 +645,32 @@ for row in range(hair_cap_grid_rows):
     below=max(0.0,min(1.0,(cap_nape_z-z)/(H*.46)))
     for col in range(hair_cap_grid_cols):
         u=-1.0+2.0*col/(hair_cap_grid_cols-1)
-        width_factor=.50+.12*t+.018*math.sin(math.pi*t)
+        width_factor=.44-.10*t+.012*math.sin(math.pi*t)
         x=cx+u*W*width_factor
         x+=math.sin(t*math.pi*2.1+u*2.7)*W*.006
         if z>=cap_nape_z:
-            query=Vector((x,hi.y+D*.72,z))
-            hit=scalp_bvh.find_nearest(query)
+            # Cast from outside the posterior silhouette toward the face.
+            # A nearest-point query can jump to an ear, temple, or neck and
+            # create detached sheets; a posterior ray keeps samples on the back scalp.
+            ray_origin=Vector((x,hi.y+D*2.0,z))
+            ray_dir=Vector((0,-1,0))
+            hit=scalp_bvh.ray_cast(ray_origin,ray_dir,D*4.0)
             if not hit or hit[0] is None or hit[1] is None:
-                raise RuntimeError("Posterior hair shell could not find scalp surface")
+                found=None
+                for shrink in (.90,.78,.62,.45,.25,0.0):
+                    rx=cx+(x-cx)*shrink
+                    trial=scalp_bvh.ray_cast(Vector((rx,hi.y+D*2.0,z)),ray_dir,D*4.0)
+                    if trial and trial[0] is not None and trial[1] is not None:
+                        found=(trial,rx); break
+                if found is None:
+                    raise RuntimeError(f"Posterior scalp ray missed at row={row}, col={col}, z={z:.4f}")
+                hit, x=found
             surface=hit[0]; normal=hit[1].normalized()
             if normal.y<0: normal.negate()
-            # Extra smooth volume over the old tied-up patch ensures it is
-            # hidden beneath the replacement hair surface.
-            bun_cover=D*.075 + D*.085*math.exp(-((u/.52)**2)-(((z-(lo.z+H*.73))/(H*.27))**2))
-            wave=D*.0025*math.sin(u*math.pi*8.0+t*math.pi*2.0)
+            # Keep the replacement shell close to the scalp; avoid inflated
+            # bun-shaped volume and the lower-neck sheet.
+            bun_cover=D*.022 + D*.008*math.exp(-((u/.52)**2)-(((z-(lo.z+H*.73))/(H*.27))**2))
+            wave=D*.0015*math.sin(u*math.pi*8.0+t*math.pi*2.0)
             point=surface+normal*(bun_cover+wave)
         else:
             anchor_x=cx+u*W*.405
@@ -885,8 +897,7 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and
- (posterior_scalp_reconstruction["connected_patch_removed"] or posterior_scalp_reconstruction["connected_patch_reconstructed"] or hair_cap_created),"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
+ "legacy_hair_removal":{"passed":False,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
  "connected_bun_surface_occluded_by_replacement_mantle":False,
  "connected_bun_surface_occlusion_candidate_created":hair_cap_created,
  "connected_scalp_patch_reconstructed":posterior_scalp_reconstruction["connected_patch_reconstructed"],"curved_replacement_hair_cap_created":hair_cap_created},
