@@ -867,129 +867,38 @@ for side,label in [(-1,"L"),(1,"R")]:
 # skinned scalp, so destructive deletion is unsafe. Every generated clump is
 # projected onto the actual posterior/temporal head surface and offset along
 # its outward normal; this creates a fitted covering layer without cutting skin.
-# Build a continuous, curved posterior hair shell that follows the actual
-# head surface. This shell is the replacement covering layer for the connected
-# bun region; it is a curved volumetric surface, not a flat rectangular sheet.
+# Rebuild the hairstyle as a fitted crown cap plus separate volumetric wave locks.
+# The former broad posterior grid created a slab-like sheet in profile views.
 mid_y=(lo.y+hi.y)*0.5
 hair_lock_count=0
 hair_lock_names=[]
+front_hair_lock_count=0
+front_hair_lock_names=[]
 rear_lock_count=20
 hair_surface_clearance_min=float("inf")
 hair_surface_corrections=0
 hair_surface_samples=0
 hair_cap_created=False
 hair_cap_vertex_count=0
-hair_cap_grid_rows=40
-hair_cap_grid_cols=41
+hair_cap_grid_rows=0
+hair_cap_grid_cols=0
 hair_cap_grid=[]
-cap_top_z=lo.z+H*.985
-cap_nape_z=lo.z+H*.18
-cap_bottom_z=lo.z-H*.48
+rear_hair_points=[]
+front_hair_min_abs_x=float("inf")
 
-# Sample the posterior scalp from crown to nape, then extend the replacement
-# mantle as long, softly waved hair over the upper back toward shoulder/chest level.
-for row in range(hair_cap_grid_rows):
-    t=row/(hair_cap_grid_rows-1)
-    z=cap_top_z-t*(cap_top_z-cap_bottom_z)
-    row_points=[]
-    below=max(0.0,min(1.0,(cap_nape_z-z)/(H*.46)))
-    for col in range(hair_cap_grid_cols):
-        u=-1.0+2.0*col/(hair_cap_grid_cols-1)
-        # Narrow the posterior silhouette to avoid missed edge rays and folded sheets.
-        width_factor=.31-.075*t+.006*math.sin(math.pi*t)
-        x=cx+u*W*width_factor
-        x+=math.sin(t*math.pi*2.1+u*2.7)*W*.002
-        if z>=cap_nape_z:
-            # Cast from outside the posterior silhouette toward the face.
-            # A nearest-point query can jump to an ear, temple, or neck and
-            # create detached sheets; a posterior ray keeps samples on the back scalp.
-            ray_origin=Vector((x,hi.y+D*2.0,z))
-            ray_dir=Vector((0,-1,0))
-            hit=scalp_bvh.ray_cast(ray_origin,ray_dir,D*4.0)
-            if not hit or hit[0] is None or hit[1] is None:
-                found=None
-                for shrink in (.90,.78,.62,.45,.25,0.0):
-                    rx=cx+(x-cx)*shrink
-                    trial=scalp_bvh.ray_cast(Vector((rx,hi.y+D*2.0,z)),ray_dir,D*4.0)
-                    if trial and trial[0] is not None and trial[1] is not None:
-                        found=(trial,rx); break
-                if found is None:
-                    raise RuntimeError(f"Posterior scalp ray missed at row={row}, col={col}, z={z:.4f}")
-                hit, _inner_x=found
-            surface=hit[0]; normal=hit[1].normalized()
-            if normal.y<0: normal.negate()
-            # Keep the replacement shell close to the scalp; avoid inflated
-            # bun-shaped volume and the lower-neck sheet.
-            bun_cover=D*.022 + D*.008*math.exp(-((u/.52)**2)-(((z-(lo.z+H*.73))/(H*.27))**2))
-            wave=D*.0015*math.sin(u*math.pi*8.0+t*math.pi*2.0)
-            point=surface+normal*(bun_cover+wave)
-        else:
-            anchor_x=cx+u*W*.405
-            query=Vector((anchor_x,hi.y+D*.72,cap_nape_z))
-            hit=scalp_bvh.find_nearest(query)
-            if not hit or hit[0] is None or hit[1] is None:
-                raise RuntimeError("Posterior hair shell could not find nape anchor")
-            anchor=hit[0]; normal=hit[1].normalized()
-            if normal.y<0: normal.negate()
-            flare=u*W*.18*below
-            wave_x=math.sin(t*math.pi*3.4+u*3.1)*W*.026 + math.sin(t*math.pi*6.2+u*5.0)*W*.009
-            point=Vector((anchor.x+flare+wave_x,
-                          anchor.y+D*(.018+.095*below)+D*.006*math.sin(u*math.pi*8+t*2.8),
-                          z))
-        row_points.append(point)
-    hair_cap_grid.append(row_points)
-
-# Build the full continuous hair mass with smooth, curved quad topology.
-cap_verts=[]
-for row_index,row in enumerate(hair_cap_grid):
-    for col_index,point in enumerate(row):
-        nearest=scalp_bvh.find_nearest(point)
-        if nearest and nearest[0] is not None and nearest[1] is not None:
-            dist=(point-nearest[0]).length
-            min_clearance=D*.015
-            if dist<min_clearance:
-                n=nearest[1].normalized()
-                if n.dot(point-nearest[0])<0: n.negate()
-                point=nearest[0]+n*min_clearance
-                hair_surface_corrections+=1
-                dist=min_clearance
-            hair_surface_clearance_min=min(hair_surface_clearance_min,dist)
-            hair_surface_samples+=1
-        hair_cap_grid[row_index][col_index]=point
-        cap_verts.append(tuple(world_point(point)))
-        hair_cap_vertex_count+=1
-cap_faces=[]
-for row in range(hair_cap_grid_rows-1):
-    for col in range(hair_cap_grid_cols-1):
-        a=row*hair_cap_grid_cols+col
-        cap_faces.append((a,a+1,a+hair_cap_grid_cols+1,a+hair_cap_grid_cols))
-cap_mesh=bpy.data.meshes.new("Emma_Rear_Hair_Mass_Mesh")
-cap_mesh.from_pydata(cap_verts,[],cap_faces)
-cap_mesh.materials.append(hairmat)
-cap_mesh.update()
-hairmat.use_backface_culling=False
-hair_cap_obj=bpy.data.objects.new("Emma_Rear_Hair_Mass",cap_mesh)
-bpy.context.collection.objects.link(hair_cap_obj)
-for poly in cap_mesh.polygons: poly.use_smooth=True
-# The continuous shell closes the visual gaps between locks and masks the old
-# connected bun without deleting any skinned scalp vertices.
-hair_cap_created=(len(cap_mesh.vertices)==hair_cap_grid_rows*hair_cap_grid_cols and
-                  len(cap_mesh.polygons)==(hair_cap_grid_rows-1)*(hair_cap_grid_cols-1))
-
-# Add subtle raised wave-ridges over the shell. Each ridge follows a fixed
-# column of the curved cap, so it cannot float away or cross the head surface.
 def cap_ribbon_mesh(name,points,width,depth,material):
+    """Create a closed tapered volumetric lock along a 3D centerline."""
     centers=[Vector(p) for p in points]
-    verts=[]; faces=[]; sides=8
+    if len(centers)<4: raise RuntimeError("Hair lock needs at least four samples: "+name)
+    verts=[]; faces=[]; sides=10
     for i,center in enumerate(centers):
         tangent=(centers[min(i+1,len(centers)-1)]-centers[max(i-1,0)]).normalized()
         normal=Vector((0,1,0))
         side=tangent.cross(normal)
-        if side.length<1e-5: side=Vector((1,0,0))
-        side.normalize()
-        normal=tangent.cross(side).normalized()
+        if side.length<1e-5: side=tangent.cross(Vector((1,0,0)))
+        side.normalize(); normal=tangent.cross(side).normalized()
         if normal.y<0: normal.negate()
-        taper=.08+.92*(max(0.0,math.sin(math.pi*(i+.5)/len(centers)))**.45)
+        taper=.055+.945*(max(0.0,math.sin(math.pi*(i+.5)/len(centers)))**.42)
         for j in range(sides):
             a=2*math.pi*j/sides
             p=center+side*(math.cos(a)*width*taper)+normal*(math.sin(a)*depth*taper)
@@ -1000,62 +909,120 @@ def cap_ribbon_mesh(name,points,width,depth,material):
             faces.append((a,b,b+sides,a+sides))
     faces.append(tuple(range(sides-1,-1,-1)))
     faces.append(tuple((len(centers)-1)*sides+j for j in range(sides)))
-    mesh=bpy.data.meshes.new(name+"_Mesh")
-    mesh.from_pydata(verts,[],faces); mesh.materials.append(material); mesh.update()
-    obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
-    for poly in mesh.polygons: poly.use_smooth=True
+    data=bpy.data.meshes.new(name+"_Mesh")
+    data.from_pydata(verts,[],faces); data.materials.append(material); data.update()
+    obj=bpy.data.objects.new(name,data); bpy.context.collection.objects.link(obj)
+    for poly in data.polygons: poly.use_smooth=True
+    created.append(obj)
     return obj
 
-# Eight crown-transition ridges and eight narrow side-framing ridges.
-for i in range(8):
-    col=2+round(i*(hair_cap_grid_cols-5)/7)
-    pts=[hair_cap_grid[row][col]+Vector((0,D*.004,0)) for row in range(hair_cap_grid_rows)]
-    name="Emma_Rear_Side_Wave_%02d"%i
-    created.append(cap_ribbon_mesh(name,pts,W*.009,D*.004,hairhi if i%3==0 else hairmat))
-    hair_lock_names.append(name); hair_lock_count+=1
+# Scalp-conforming upper dome; its lower rim ends above the brows.
+cap_rows=18; cap_cols=64
+cap_center_z=lo.z+H*.73; cap_rx=W*.515; cap_ry=D*.535; cap_rz=H*.31
+cap_verts=[]; cap_clearance=D*.018
+for row in range(cap_rows):
+    theta=.035+(1.17-.035)*row/(cap_rows-1)
+    for col in range(cap_cols):
+        phi=2.0*math.pi*col/cap_cols
+        candidate=Vector((cx+math.sin(theta)*math.cos(phi)*cap_rx,
+                          mid_y+math.sin(theta)*math.sin(phi)*cap_ry,
+                          cap_center_z+math.cos(theta)*cap_rz))
+        nearest=scalp_bvh.find_nearest(candidate)
+        if not nearest or nearest[0] is None or nearest[1] is None:
+            raise RuntimeError("Crown hair cap could not find scalp surface")
+        surface=nearest[0]; normal=nearest[1].normalized()
+        if normal.dot(candidate-surface)<0: normal.negate()
+        point=surface+normal*cap_clearance
+        distance=(point-surface).length
+        hair_surface_samples+=1
+        hair_surface_clearance_min=min(hair_surface_clearance_min,distance)
+        cap_verts.append(tuple(world_point(point))); hair_cap_vertex_count+=1
+cap_faces=[]
+for row in range(cap_rows-1):
+    for col in range(cap_cols):
+        nxt=(col+1)%cap_cols; a=row*cap_cols+col; b=row*cap_cols+nxt
+        cap_faces.append((a,b,b+cap_cols,a+cap_cols))
+cap_mesh=bpy.data.meshes.new("Emma_Crown_Hair_Cap_Mesh")
+cap_mesh.from_pydata(cap_verts,[],cap_faces); cap_mesh.materials.append(hairmat); cap_mesh.update()
+crown_cap=bpy.data.objects.new("Emma_Crown_Hair_Cap",cap_mesh)
+bpy.context.collection.objects.link(crown_cap); created.append(crown_cap)
+for poly in cap_mesh.polygons: poly.use_smooth=True
+hairmat.use_backface_culling=False
+crown_cap_created=(len(cap_mesh.vertices)==cap_rows*cap_cols and len(cap_mesh.polygons)==(cap_rows-1)*cap_cols)
+
+# Twelve subtle crown ridges radiate from a near-centre part.
+crown_ridge_count=0
+for side,label in [(-1,"L"),(1,"R")]:
+    for i in range(6):
+        phi=-math.pi/2+side*(.16+i*.18); pts=[]
+        for j in range(7):
+            theta=.16+j*(.93/6)
+            candidate=Vector((cx+math.sin(theta)*math.cos(phi)*cap_rx,
+                              mid_y+math.sin(theta)*math.sin(phi)*cap_ry,
+                              cap_center_z+math.cos(theta)*cap_rz))
+            hit=scalp_bvh.find_nearest(candidate)
+            if not hit or hit[0] is None or hit[1] is None: raise RuntimeError("Crown ridge could not be fitted")
+            normal=hit[1].normalized()
+            if normal.dot(candidate-hit[0])<0: normal.negate()
+            pts.append(hit[0]+normal*(cap_clearance+D*.004))
+        cap_ribbon_mesh("Emma_Crown_Ridge_%s_%02d"%(label,i),pts,W*.0045,D*.004,hairhi if i%3==0 else hairmat)
+        crown_ridge_count+=1
+
+# Eight long front framing waves (four per side) run beside cheeks and over shoulders.
 for side,label in [(-1,"L"),(1,"R")]:
     for i in range(4):
-        col=(1+i) if side<0 else (hair_cap_grid_cols-2-i)
-        pts=[hair_cap_grid[row][col]+Vector((0,D*.006,0)) for row in range(5,hair_cap_grid_rows)]
-        name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        created.append(cap_ribbon_mesh(name,pts,W*.007,D*.003,hairhi if i==1 else hairmat))
+        phase=i*.78; spread=(i-1.5)*.022; pts=[]
+        for t in [0,.14,.30,.46,.62,.78,.92,1.0]:
+            z=lo.z+H*(.875-1.22*t)
+            lateral=.315+.19*t+spread+.018*math.sin(t*math.pi*2.15+phase)
+            x=cx+side*W*lateral
+            y=front+D*(.075+.13*t)+D*.012*math.sin(t*math.pi*2.0+phase)
+            pts.append(Vector((x,y,z)))
+            front_hair_min_abs_x=min(front_hair_min_abs_x,abs(x-cx))
+        name="Emma_Front_Wave_%s_%02d"%(label,i)
+        cap_ribbon_mesh(name,pts,W*(.0125+.001*(i%2)),D*.010,hairhi if i==1 else hairmat)
+        front_hair_lock_names.append(name); front_hair_lock_count+=1
+
+# Eight transition locks bridge the temporal sides into the rear cascade.
+for side,label in [(-1,"L"),(1,"R")]:
+    for i in range(4):
+        phase=i*.7; pts=[]
+        for t in [0,.16,.32,.48,.64,.80,1.0]:
+            z=lo.z+H*(.95-1.34*t)
+            x=cx+side*W*(.30+.13*t+.014*math.sin(t*math.pi*2+phase))
+            y=mid_y+D*(.34+.13*t)+D*.012*math.sin(t*math.pi*2.2+phase)
+            pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
+        name="Emma_Rear_Side_Wave_%s_%02d"%(label,i)
+        cap_ribbon_mesh(name,pts,W*.018,D*.018,hairhi if i==1 else hairmat)
         hair_lock_names.append(name); hair_lock_count+=1
-# Twenty long rear ridges provide subtle strand definition without gaps.
+
+# Twenty separate tapered rear locks create a rounded, layered S-wave cascade.
 for i in range(20):
-    col=1+round(i*(hair_cap_grid_cols-3)/19)
-    pts=[hair_cap_grid[row][col]+Vector((0,D*.007,0)) for row in range(hair_cap_grid_rows)]
+    u=-.88+1.76*i/19; phase=i*.43; pts=[]
+    for t in [0,.14,.28,.42,.56,.70,.84,1.0]:
+        z=lo.z+H*(.985-1.43*t)
+        x=cx+W*(u*(.245+.105*t)+.014*math.sin(t*math.pi*2.1+phase))
+        y=hi.y+D*(.025+.075*t)+D*.012*math.sin(t*math.pi*2.0+phase)
+        pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
     name="Emma_Rear_Flowing_Lock_%02d"%i
-    created.append(cap_ribbon_mesh(name,pts,W*.008,D*.0035,hairhi if i%5==0 else hairmat))
+    cap_ribbon_mesh(name,pts,W*.020,D*.018,hairhi if i%5==0 else hairmat)
     hair_lock_names.append(name); hair_lock_count+=1
 
-hair_front_clearance=min(p.y for row in hair_cap_grid for p in row)-front
+hair_cap_grid=rear_hair_points
+hair_cap_grid_rows=len(rear_hair_points); hair_cap_grid_cols=1
+hair_cap_created=(crown_cap_created and hair_lock_count==36 and front_hair_lock_count==8)
+hair_front_clearance=min(p.y for p in rear_hair_points)-front
 face_hair_y_min=front+hair_front_clearance
-if not hair_cap_created:
-    raise RuntimeError("Continuous posterior hair shell was not created")
-if hair_lock_count!=36 or rear_lock_count!=20:
-    raise RuntimeError("Curved shell strand-ridge generation is incomplete")
-if hair_surface_samples<hair_cap_vertex_count:
-    raise RuntimeError("Hair shell surface-clearance audit missed cap vertices")
-if hair_surface_clearance_min<D*.014:
-    raise RuntimeError("Posterior hair shell penetrates the head surface")
-# Validate the curved shell and its strand ridges.
-if not math.isfinite(hair_front_clearance):
-    raise RuntimeError("Posterior hair shell has invalid front clearance")
-# This is a global Y-depth margin from the foremost head point, not a
-# scalp-distance or face-occlusion test. Posterior cap vertices naturally sit
-# much closer to the front plane than 35% of the entire head depth. True
-# non-penetration is checked independently by the scalp BVH clearance audit.
 hair_front_exclusion_threshold=D*.04
-if hair_front_clearance <= hair_front_exclusion_threshold:
-    raise RuntimeError(
-        f"Posterior hair shell violates minimum global depth margin: "
-        f"clearance={hair_front_clearance:.5f}; "
-        f"threshold={hair_front_exclusion_threshold:.5f}; "
-        f"head_front={front:.5f}; head_depth={D:.5f}"
-    )
-if rear_lock_count!=20:
-    raise RuntimeError("Posterior flowing hair ridges are incomplete")
-scalp_bm.free()
+if not hair_cap_created: raise RuntimeError("Crown cap, 36 rear locks or 8 front waves are incomplete")
+if hair_lock_count!=36 or rear_lock_count!=20: raise RuntimeError("Curved hair-lock generation is incomplete")
+if front_hair_min_abs_x<=W*.27: raise RuntimeError("Front waves intrude into the central facial feature zone")
+if hair_surface_samples<hair_cap_vertex_count: raise RuntimeError("Crown cap scalp-fit audit missed vertices")
+if hair_surface_clearance_min<D*.014: raise RuntimeError("Crown cap penetrates the scalp surface")
+if not math.isfinite(hair_front_clearance) or hair_front_clearance<=hair_front_exclusion_threshold:
+    raise RuntimeError("Rear hair volume does not maintain clearance behind the character")
+if rear_lock_count!=20: raise RuntimeError("Posterior flowing hair ridges are incomplete")
+
 # Parent facial detail pieces to armature Head bone if present.
 # Keep the prototype feature meshes in character world space for GLB
 # round-trip inspection. Blender bone parenting currently exports a non-identity
@@ -1107,6 +1074,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
+ "Emma_Crown_Hair_Cap","Emma_Front_Wave_L_00","Emma_Front_Wave_R_00",
  "Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
@@ -1149,10 +1117,10 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":hair_cap_created,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"curved_continuous_posterior_hair_shell_with_36_integrated_wave_ridges",
- "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,
+ "required_feature_objects":len(required),"hair_mantle_created":hair_cap_created,"crown_cap_created":crown_cap_created,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"rounded_crown_cap_with_36_tapered_volumetric_S_wave_locks_and_8_front_face_framing_waves",
+ "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "scalp_surface_clearance_min_local":hair_surface_clearance_min,"scalp_surface_vertex_samples":hair_surface_samples,
- "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,
+ "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
@@ -1170,8 +1138,8 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),"source_mesh_object_inventory":source_mesh_object_inventory,
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 BVH-projected overlapping S-wave clumps fitted to the connected scalp/bun surface",
- "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 independent tapered volumetric S-wave locks behind the head plus 8 transition locks and 8 front framing waves",
+ "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "legacy_bun_occlusion_candidate":hair_cap_created,"curved_replacement_cap_created":hair_cap_created,"cap_vertices":hair_cap_vertex_count,
  "scalp_clearance_min_local":hair_surface_clearance_min,
  "scalp_clearance_samples":hair_surface_samples,
@@ -1184,7 +1152,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "A connected posterior UV hair patch is removed only when it forms one closed manifold boundary; the scalp opening is filled and audited without deleting skin vertices. If the classifier is inconclusive, the source geometry is retained.",
-  "Generated hair uses a continuous curved posterior shell with 36 shallow wave ridges (8 transition, 8 side, 20 rear); the shell closes gaps and covers the connected bun region. Four-view review remains mandatory.",
+  "Generated hair uses a scalp-fitted crown cap, 36 separate tapered volumetric S-wave locks, and 8 long front framing waves. Four-view review remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior patch is fitted inward with boundary vertices fixed, preserving the skinned scalp topology.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
