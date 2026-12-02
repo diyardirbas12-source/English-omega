@@ -545,11 +545,11 @@ def hair_lock_mesh(name,points,width,depth,material,approach=(0,1,0)):
             surface=hit[0]; surface_normal=hit[1].normalized()
             if surface_normal.dot(approach_v)<0: surface_normal.negate()
             # Keep the full ribbon outside the scalp, including its lateral edge.
-            clearance=width*.92+depth*1.10+D*.018
+            clearance=max(D*.008,depth*1.30+D*.008)
             centers.append(surface+surface_normal*clearance)
             normals.append(surface_normal)
         else:
-            centers.append(point); normals.append(approach_v)
+            raise RuntimeError("Hair strand could not find the intended head surface")
     verts=[]; faces=[]; sides=16
     for i,center in enumerate(centers):
         tangent=(centers[min(i+1,len(centers)-1)]-centers[max(i-1,0)]).normalized()
