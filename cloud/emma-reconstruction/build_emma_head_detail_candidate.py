@@ -238,6 +238,109 @@ posterior_scalp_reconstruction={
  "reason":"local fitted scalp correction; no face or skin vertex deletion"
 }
 print("POSTERIOR_SCALP_RECONSTRUCTION="+json.dumps(posterior_scalp_reconstruction))
+
+# Remove the connected posterior bun patch only when the UV classifier identifies
+# one compact, fully enclosed posterior component. Rebuild the opening in-place
+# from its boundary; never delete scalp vertices or touch the face/front scalp.
+connected_scalp_reconstruction={
+    "attempted":False,"passed":False,"removed_connected_faces":0,
+    "created_scalp_faces":0,"boundary_edges":0,"boundary_loop_count":0,
+    "skin_vertices_deleted":0,"reason":"no safe connected posterior hair patch"
+}
+if patch_faces:
+    remaining_faces=set(patch_faces)
+    patch_components=[]
+    while remaining_faces:
+        seed=remaining_faces.pop()
+        stack=[seed]; component={seed}
+        while stack:
+            current=stack.pop()
+            for edge in current.edges:
+                for adjacent in edge.link_faces:
+                    if adjacent in remaining_faces:
+                        remaining_faces.remove(adjacent)
+                        component.add(adjacent); stack.append(adjacent)
+        patch_components.append(component)
+    target_patch=max(patch_components,key=len)
+    target_centers=[face.calc_center_median() for face in target_patch]
+    posterior_only=all(
+        center.y > (lo.y+hi.y)*.5 + D*.08 and
+        center.z > lo.z+H*.48
+        for center in target_centers
+    )
+    patch_ratio=len(target_patch)/max(1,head_face_count)
+    boundary_edges={
+        edge for face in target_patch for edge in face.edges
+        if not all(adjacent in target_patch for adjacent in edge.link_faces)
+    }
+    boundary_degree={}
+    boundary_adjacency={}
+    for edge in boundary_edges:
+        a,b=edge.verts
+        boundary_degree[a]=boundary_degree.get(a,0)+1
+        boundary_degree[b]=boundary_degree.get(b,0)+1
+        boundary_adjacency.setdefault(a,set()).add(b)
+        boundary_adjacency.setdefault(b,set()).add(a)
+    boundary_is_closed=bool(boundary_edges) and all(v==2 for v in boundary_degree.values())
+    boundary_components=0
+    unseen=set(boundary_degree)
+    while unseen:
+        boundary_components+=1
+        todo=[unseen.pop()]
+        while todo:
+            vertex=todo.pop()
+            for neighbour in boundary_adjacency.get(vertex,()):
+                if neighbour in unseen:
+                    unseen.remove(neighbour); todo.append(neighbour)
+    manifold_boundary=all(len(edge.link_faces)==2 for edge in boundary_edges)
+    safe_patch=(
+        len(target_patch)>=50 and patch_ratio<=0.22 and posterior_only
+        and len(patch_components)==1 and len(boundary_edges)>=12
+        and boundary_is_closed and boundary_components==1 and manifold_boundary
+    )
+    connected_scalp_reconstruction.update({
+        "attempted":bool(safe_patch),
+        "candidate_faces":len(target_patch),
+        "candidate_component_count":len(patch_components),
+        "candidate_face_ratio":patch_ratio,
+        "boundary_edges":len(boundary_edges),
+        "boundary_loop_count":boundary_components,
+        "posterior_only":posterior_only,
+        "closed_manifold_boundary":bool(boundary_is_closed and manifold_boundary),
+        "reason":"safe enclosed posterior UV hair patch found" if safe_patch
+                 else "candidate failed conservative posterior/manifold/size guards"
+    })
+    if safe_patch:
+        vertex_count_before=len(bm_hair.verts)
+        removed_face_count=len(target_patch)
+        # FACES_ONLY preserves every skinned scalp vertex and the shared boundary.
+        bmesh.ops.delete(bm_hair,geom=list(target_patch),context="FACES_ONLY")
+        fill_result=bmesh.ops.holes_fill(bm_hair,edges=list(boundary_edges),sides=0)
+        fill_faces=[face for face in fill_result.get("faces",[]) if face.is_valid]
+        if not fill_faces:
+            bm_hair.free()
+            raise RuntimeError("Connected bun patch was removed but scalp hole reconstruction returned no faces")
+        bmesh.ops.triangulate(
+            bm_hair,faces=fill_faces,quad_method="BEAUTY",ngon_method="BEAUTY"
+        )
+        bmesh.ops.recalc_face_normals(bm_hair,faces=bm_hair.faces)
+        open_boundary=[edge for edge in boundary_edges if edge.is_valid and len(edge.link_faces)!=2]
+        if open_boundary:
+            bm_hair.free()
+            raise RuntimeError(f"Scalp reconstruction left {len(open_boundary)} open/non-manifold boundary edges")
+        if len(bm_hair.verts)!=vertex_count_before:
+            bm_hair.free()
+            raise RuntimeError("Scalp reconstruction unexpectedly deleted or added skinned boundary vertices")
+        connected_scalp_reconstruction.update({
+            "passed":True,
+            "removed_connected_faces":removed_face_count,
+            "created_scalp_faces":len(fill_faces),
+            "skin_vertices_deleted":0,
+            "reason":"connected posterior bun faces removed; enclosed scalp opening filled and boundary manifold audit passed"
+        })
+        bm_hair.to_mesh(head_mesh.data)
+        head_mesh.data.update()
+print("CONNECTED_SCALP_RECONSTRUCTION="+json.dumps(connected_scalp_reconstruction))
 bm_hair.free()
 hair_removed_vertex_count=0
 hair_removed_face_count=0
@@ -908,10 +1011,10 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":False,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
+ "legacy_hair_removal":{"passed":False,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":connected_scalp_reconstruction["passed"],
  "connected_bun_surface_occluded_by_replacement_mantle":False,
  "connected_bun_surface_occlusion_candidate_created":hair_cap_created,
- "connected_scalp_patch_reconstructed":posterior_scalp_reconstruction["connected_patch_reconstructed"],"curved_replacement_hair_cap_created":hair_cap_created},
+ "connected_scalp_patch_reconstructed":connected_scalp_reconstruction["passed"],"connected_scalp_reconstruction":connected_scalp_reconstruction,"curved_replacement_hair_cap_created":hair_cap_created},
  "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
@@ -920,7 +1023,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 BVH-projected overlapping S-wave clumps fitted to the connected scalp/bun surface",
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 BVH-projected overlapping S-wave clumps fitted to the connected scalp/bun surface",
  "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,
  "legacy_bun_occlusion_candidate":hair_cap_created,"curved_replacement_cap_created":hair_cap_created,"cap_vertices":hair_cap_vertex_count,
  "scalp_clearance_min_local":hair_surface_clearance_min,
@@ -933,7 +1036,7 @@ report={
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
- "The connected scalp patch is covered by a continuous curved posterior hair shell; every shell vertex is checked against the head BVH for non-penetrating clearance.",
+ "A connected posterior UV hair patch is removed only when it forms one closed manifold boundary; the scalp opening is filled and audited without deleting skin vertices. If the classifier is inconclusive, the source geometry is retained.",
   "Generated hair uses a continuous curved posterior shell with 36 shallow wave ridges (8 transition, 8 side, 20 rear); the shell closes gaps and covers the connected bun region. Four-view review remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior patch is fitted inward with boundary vertices fixed, preserving the skinned scalp topology.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
