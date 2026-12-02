@@ -226,7 +226,8 @@ remaining_h=set(bm_hair.verts)
 hair_remove_verts=[]
 hair_remove_components=[]
 hair_component_diagnostics=[]
-hair_removed_face_count=0head_center_y=(lo.y+hi.y)*.5
+hair_removed_face_count=0
+head_center_y=(lo.y+hi.y)*.5
 while remaining_h:
     seed=remaining_h.pop()
     stack=[seed]; comp=[seed]
@@ -476,7 +477,8 @@ def curve(name,points,radius,material):
     c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.resolution_u=16
     c.bevel_depth=world_radius(radius); c.bevel_resolution=4
     s=c.splines.new("BEZIER"); s.bezier_points.add(len(points)-1)
-    for b,pt in zip(s.bezier_points,points):        b.co=world_point(pt); b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
+    for b,pt in zip(s.bezier_points,points):
+        b.co=world_point(pt); b.handle_left_type="AUTO"; b.handle_right_type="AUTO"
     o=bpy.data.objects.new(name,c); bpy.context.collection.objects.link(o); o.data.materials.append(material)
     return o
 def hair_lock_mesh(name,points,width,depth,material):
