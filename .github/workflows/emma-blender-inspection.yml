@@ -109,7 +109,7 @@ jobs:
           assert d["hair_lock_count"] == 36, d.get("hair_lock_count")
           assert d["glb_roundtrip_validation"].get("hair_mantle_created") is False
           assert d["glb_roundtrip_validation"].get("hair_curtain_created") is False
-          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 26
+          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 36
           g=d["glb_roundtrip_validation"]
           assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
           assert g.get("front_face_occlusion_strands") == 0, f"Hair strands occlude the face: {g}"
@@ -154,9 +154,9 @@ jobs:
 
           Reports and four-view renders are uploaded as the `emma-inspection-diagnostics` workflow artifact, including when production acceptance is blocked.
 
-          The source character combines skin and legacy hair in one skinned mesh. Eight detached hair islands are removed; the connected posterior scalp is preserved beneath a continuous draped hair mantle. Physical deletion of the connected patch remains blocked until a fitted scalp reconstruction passes topology and skin-continuity checks.
+          The source character combines skin and legacy hair in one skinned mesh. Detached hair islands are removed; the connected posterior scalp is preserved. Physical deletion of the connected bun surface remains blocked until a fitted scalp reconstruction passes topology and skin-continuity checks.
 
-          The new rear mantle and 26 volumetric wave ribbons require four-view visual review. Facial landmarks are guided by the saved reference sheet, but image-space likeness and skin-to-feature zero-intersection validation are not yet proven.
+          The candidate generates 36 separated hair locks (8 transition waves, 8 face-framing locks, and 20 rear-flowing locks), without a continuous posterior sheet. Four-view visual review remains mandatory. Reference-image landmark likeness and physical connected-bun removal are not yet certified.
           EOF
 
       - name: Upload Emma diagnostics even when acceptance fails
