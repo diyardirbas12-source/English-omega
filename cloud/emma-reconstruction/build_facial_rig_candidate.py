@@ -246,12 +246,16 @@ cam.data.ortho_scale = max(hsize*1.35,0.5)
 scene.camera = cam
 for key in mesh.data.shape_keys.key_blocks:
     key.value = 0.0
+for key in cavity.data.shape_keys.key_blocks:
+    key.value = 0.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-neutral-preview.png")
 bpy.ops.render.render(write_still=True)
 mesh.data.shape_keys.key_blocks["jawOpen"].value = 1.0
+cavity.data.shape_keys.key_blocks["jawOpen"].value = 1.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-jaw-open-preview.png")
 bpy.ops.render.render(write_still=True)
 mesh.data.shape_keys.key_blocks["jawOpen"].value = 0.0
+cavity.data.shape_keys.key_blocks["jawOpen"].value = 0.0
 mesh.data.shape_keys.key_blocks["eyeBlinkLeft"].value = 1.0
 mesh.data.shape_keys.key_blocks["eyeBlinkRight"].value = 1.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-blink-preview.png")
