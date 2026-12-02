@@ -447,6 +447,7 @@ if patch_faces:
     })
     if safe_patch:
         vertex_count_before=len(bm_hair.verts)
+        face_count_before=len(bm_hair.faces)
         removed_face_count=len(target_patch)
         # FACES_ONLY preserves every skinned scalp vertex and the shared boundary.
         bmesh.ops.delete(bm_hair,geom=list(target_patch),context="FACES_ONLY")
@@ -459,6 +460,16 @@ if patch_faces:
             bm_hair,faces=fill_faces,quad_method="BEAUTY",ngon_method="BEAUTY"
         )
         bmesh.ops.recalc_face_normals(bm_hair,faces=bm_hair.faces)
+        created_scalp_face_count=len(bm_hair.faces)-(face_count_before-removed_face_count)
+        # A single large ngon is not a validated scalp reconstruction. The
+        # boundary must be tessellated into a real surface with sufficient faces.
+        minimum_fill_faces=max(3,len(boundary_edges)-2)
+        if created_scalp_face_count<minimum_fill_faces:
+            bm_hair.free()
+            raise RuntimeError(
+                f"Scalp reconstruction is under-tessellated: created={created_scalp_face_count}, "
+                f"required>={minimum_fill_faces}, boundary_edges={len(boundary_edges)}"
+            )
         open_boundary=[edge for edge in boundary_edges if edge.is_valid and len(edge.link_faces)!=2]
         if open_boundary:
             bm_hair.free()
@@ -469,9 +480,10 @@ if patch_faces:
         connected_scalp_reconstruction.update({
             "passed":True,
             "removed_connected_faces":removed_face_count,
-            "created_scalp_faces":len(fill_faces),
+            "created_scalp_faces":created_scalp_face_count,
+            "minimum_required_scalp_faces":minimum_fill_faces,
             "skin_vertices_deleted":0,
-            "reason":"connected posterior bun faces removed; enclosed scalp opening filled and boundary manifold audit passed"
+            "reason":"connected posterior bun faces removed; boundary reconstructed as a tessellated scalp surface and manifold audit passed"
         })
         bm_hair.to_mesh(head_mesh.data)
         head_mesh.data.update()
