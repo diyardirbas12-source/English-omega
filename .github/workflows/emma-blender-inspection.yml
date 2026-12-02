@@ -186,7 +186,12 @@ jobs:
           assert d["export_validation"] == "passed"
           assert not d["zero_displacement_morphs"], d["zero_displacement_morphs"]
           assert d["source"].endswith("emma-head-detail-candidate.glb"), d["source"]
-          assert d["exported_shape_key_count"] == d["shape_key_count"]
+          assert d["exported_shape_key_count"] >= d["shape_key_count"]
+          cavity_required={"jawOpen","mouthOpen","mouthClose","mouthFunnel","mouthPucker","viseme_PP","viseme_aa","viseme_O"}
+          assert cavity_required <= set(d["mouth_cavity_morphs"])
+          assert d["mouth_cavity_export_validation"] == "passed"
+          assert not d["mouth_cavity_missing_morphs"], d["mouth_cavity_missing_morphs"]
+          assert all(m["moved_vertices"] > 0 for m in d["mouth_cavity_morph_metrics"].values())
           print("Rebuilt-head facial morphs and GLB round-trip checks passed")
           PY
 
