@@ -97,7 +97,9 @@ if uv_layer is None:
     bm_hair.free()
     raise RuntimeError("Source head mesh has no active UV layer; refusing hair deletion")
 bm_hair.verts.ensure_lookup_table()
+bm_hair.verts.index_update()
 bm_hair.faces.ensure_lookup_table()
+bm_hair.faces.index_update()
 face_records=[]
 posterior_uv_hair_records=[]
 posterior_uv_hair_faces=[]
@@ -199,7 +201,7 @@ while frontier:
             patch_distance[other]=patch_distance[v]+1
             frontier.append(other)
 posterior_fit_updates=[]
-rx=max(W*.51,1e-5); rz=max(H*.51,1e-5); ry=max(D*.51,1e-5)
+rx=max(W*.51,1e-5); rz=max(H*.51,1e-5); ry=max(D*.43,1e-5)
 for v in patch_verts:
     if v in patch_boundary: continue
     qx=(v.co.x-cx)/rx; qz=(v.co.z-(lo.z+hi.z)*.5)/rz
