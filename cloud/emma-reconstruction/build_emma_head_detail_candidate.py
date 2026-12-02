@@ -678,8 +678,8 @@ for row in range(hair_cap_grid_rows):
 
 # Build the full continuous hair mass with smooth, curved quad topology.
 cap_verts=[]
-for row in hair_cap_grid:
-    for point in row:
+for row_index,row in enumerate(hair_cap_grid):
+    for col_index,point in enumerate(row):
         nearest=scalp_bvh.find_nearest(point)
         if nearest and nearest[0] is not None and nearest[1] is not None:
             dist=(point-nearest[0]).length
@@ -692,6 +692,7 @@ for row in hair_cap_grid:
                 dist=min_clearance
             hair_surface_clearance_min=min(hair_surface_clearance_min,dist)
             hair_surface_samples+=1
+        hair_cap_grid[row_index][col_index]=point
         cap_verts.append(tuple(world_point(point)))
         hair_cap_vertex_count+=1
 cap_faces=[]
@@ -703,6 +704,7 @@ cap_mesh=bpy.data.meshes.new("Emma_Rear_Hair_Mass_Mesh")
 cap_mesh.from_pydata(cap_verts,[],cap_faces)
 cap_mesh.materials.append(hairmat)
 cap_mesh.update()
+hairmat.use_backface_culling=False
 hair_cap_obj=bpy.data.objects.new("Emma_Rear_Hair_Mass",cap_mesh)
 bpy.context.collection.objects.link(hair_cap_obj)
 for poly in cap_mesh.polygons: poly.use_smooth=True
