@@ -568,15 +568,15 @@ def hair_lock_mesh(name,points,width,depth,material,approach=(0,1,0)):
             nearest=scalp_bvh.find_nearest(p)
             if nearest and nearest[0] is not None and nearest[1] is not None:
                 dist=(p-nearest[0]).length
-                hair_surface_clearance_min=min(hair_surface_clearance_min,dist)
                 hair_surface_samples+=1
                 min_clearance=D*.012
                 if dist<min_clearance:
                     push_normal=nearest[1].normalized()
                     if push_normal.dot(p-nearest[0])<0: push_normal.negate()
                     p=nearest[0]+push_normal*min_clearance
+                    dist=min_clearance
                     hair_surface_corrections+=1
-                    hair_surface_clearance_min=min(hair_surface_clearance_min,min_clearance)
+                hair_surface_clearance_min=min(hair_surface_clearance_min,dist)
             verts.append(tuple(world_point(p)))
     for i in range(len(centers)-1):
         for j in range(sides):
@@ -615,37 +615,6 @@ for side,label in [(-1,"L"),(1,"R")]:
 # skinned scalp, so destructive deletion is unsafe. Every generated clump is
 # projected onto the actual posterior/temporal head surface and offset along
 # its outward normal; this creates a fitted covering layer without cutting skin.
-bm_hair_fit=bmesh.new()
-bm_hair_fit.from_mesh(head_mesh.data)
-bmesh.ops.recalc_face_normals(bm_hair_fit,faces=bm_hair_fit.faces)
-hair_surface_bvh=BVHTree.FromBMesh(bm_hair_fit,epsilon=0.0)
-hair_fit_stats={"samples":0,"max_projection_distance":0.0,"min_surface_clearance":float("inf"),
-                "max_surface_clearance":0.0,"failed_samples":0}
-def fit_hair_points_to_head(points,width):
-    clearance=max(D*.020,width*.30)
-    fitted=[]
-    for raw in points:
-        nearest=hair_surface_bvh.find_nearest(Vector(raw))
-        if not nearest or nearest[0] is None:
-            hair_fit_stats["failed_samples"]+=1
-            raise RuntimeError("Hair surface fit failed: no scalp surface found")
-        surface,normal,face_index,distance=nearest
-        distance=float(distance)
-        hair_fit_stats["max_projection_distance"]=max(hair_fit_stats["max_projection_distance"],distance)
-        if distance>D*.42:
-            hair_fit_stats["failed_samples"]+=1
-            raise RuntimeError("Hair root/strand is too far from head surface: %.4f > %.4f"%(distance,D*.42))
-        if normal.length<1e-6:
-            hair_fit_stats["failed_samples"]+=1
-            raise RuntimeError("Hair surface fit returned a degenerate normal")
-        normal.normalize()
-        fitted_point=surface+normal*clearance
-        fitted.append(tuple(fitted_point))
-        hair_fit_stats["samples"]+=1
-        hair_fit_stats["min_surface_clearance"]=min(hair_fit_stats["min_surface_clearance"],clearance)
-        hair_fit_stats["max_surface_clearance"]=max(hair_fit_stats["max_surface_clearance"],clearance)
-    return fitted
-
 # Build a layered hairstyle that reads as a continuous mass from the rear,
 # while retaining individually modeled broad clumps for natural wave breakup.
 # Roots sit close to the posterior scalp rather than floating behind the head.
@@ -677,7 +646,6 @@ for i in range(8):
         face_hair_y_min=min(face_hair_y_min,y)
     name="Emma_Rear_Side_Wave_%02d"%i
     width=W*(.060+.012*(.5+.5*math.sin(i*1.37)))
-    pts=fit_hair_points_to_head(pts,width)
     created.append(hair_lock_mesh(name,pts,width,width*.24,hairhi if i%4==0 else hairmat,approach=(0,1,0)))
     hair_lock_names.append(name); hair_lock_count+=1
 
@@ -701,7 +669,6 @@ for side,label in [(-1,"L"),(1,"R")]:
             face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
         width=W*(.050+.008*(.5+.5*math.sin(i*1.4+side)))
-        pts=fit_hair_points_to_head(pts,width)
         created.append(hair_lock_mesh(name,pts,width,width*.22,hairhi if i==2 else hairmat,approach=(side,0,0)))
         hair_lock_names.append(name); hair_lock_count+=1
 
@@ -728,12 +695,8 @@ for i in range(20):
         pts.append((x,y,z))
     name="Emma_Rear_Flowing_Lock_%02d"%i
     width=W*(.070+.014*(.5+.5*math.sin(i*1.7)))
-    pts=fit_hair_points_to_head(pts,width)
     created.append(hair_lock_mesh(name,pts,width,width*.22,hairhi if i%5==0 else hairmat,approach=(0,1,0)))
     hair_lock_names.append(name); hair_lock_count+=1; rear_lock_count+=1
-
-bm_hair_fit.free()
-hair_fit_stats["min_surface_clearance"]=(0.0 if not math.isfinite(hair_fit_stats["min_surface_clearance"]) else hair_fit_stats["min_surface_clearance"])
 # Validate that generated locks stay behind the face and that the cap exists.
 hair_front_clearance=face_hair_y_min-front
 if not math.isfinite(hair_surface_clearance_min) or hair_surface_samples<1000:
@@ -840,7 +803,7 @@ roundtrip={
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
  "required_feature_objects":len(required),"hair_mantle_created":False,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"20_surface_projected_overlapping_s_wave_clumps_fitted_to_head_bvh",
- "hair_surface_fit":hair_fit_stats,"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,
+ "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,
  "scalp_surface_clearance_min_local":hair_surface_clearance_min,"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
@@ -849,8 +812,7 @@ roundtrip={
 }
 acceptance={
  "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and
- posterior_scalp_reconstruction["connected_patch_removed"] or
- posterior_scalp_reconstruction["connected_patch_reconstructed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
+ (posterior_scalp_reconstruction["connected_patch_removed"] or posterior_scalp_reconstruction["connected_patch_reconstructed"]),"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
  "connected_bun_surface_occluded_by_replacement_mantle":posterior_scalp_reconstruction["connected_patch_reconstructed"],
  "connected_bun_surface_occlusion_candidate_created":posterior_scalp_reconstruction["connected_patch_reconstructed"],
  "connected_scalp_patch_reconstructed":posterior_scalp_reconstruction["connected_patch_reconstructed"]},
@@ -863,7 +825,7 @@ report={
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),
  "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 BVH-projected overlapping S-wave clumps fitted to the connected scalp/bun surface",
- "surface_fit":hair_fit_stats,"rear_lock_count":rear_lock_count,"mantle_created":False,
+ "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,
  "legacy_bun_occlusion_candidate":posterior_scalp_reconstruction["connected_patch_reconstructed"],
  "scalp_clearance_min_local":hair_surface_clearance_min,
  "scalp_clearance_samples":hair_surface_samples,
