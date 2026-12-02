@@ -36,9 +36,9 @@ cx = (lo.x + hi.x) * 0.5
 front_y = lo.y
 face_width = span.x
 face_height = span.z
-mouth_z = lo.z + face_height * 0.36
-eye_z = lo.z + face_height * 0.69
-brow_z = lo.z + face_height * 0.79
+mouth_z = lo.z + face_height * 0.34
+eye_z = lo.z + face_height * 0.64
+brow_z = lo.z + face_height * 0.72
 depth_gate = max(span.y * 0.42, 0.025)
 
 def gauss(x, z, px, pz, sx, sz):
