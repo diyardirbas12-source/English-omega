@@ -1098,8 +1098,11 @@ if missing:
 missing_hair_locks=[n for n in hair_lock_names if n not in reimported or reimported[n].type!="MESH"]
 if missing_hair_locks:
     raise RuntimeError("GLB round-trip lost generated hair locks: "+", ".join(missing_hair_locks[:12]))
+missing_front_hair_locks=[n for n in front_hair_lock_names if n not in reimported or reimported[n].type!="MESH"]
+if missing_front_hair_locks:
+    raise RuntimeError("GLB round-trip lost front framing hair locks: "+", ".join(missing_front_hair_locks))
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
-if len(mesh_features)<9:
+if len(mesh_features)<12:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
 for n in required:
     obj=reimported[n]
@@ -1130,13 +1133,13 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":hair_cap_created,"crown_cap_created":crown_cap_created,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"rounded_crown_cap_with_36_tapered_volumetric_S_wave_locks_and_8_front_face_framing_waves",
+ "required_feature_objects":len(required),"hair_mantle_created":hair_cap_created,"crown_cap_created":crown_cap_created,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"rounded_crown_cap_with_36_tapered_volumetric_S_wave_locks_and_8_front_face_framing_waves",
  "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "scalp_surface_clearance_min_local":hair_surface_clearance_min,"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
- "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
+ "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names+front_hair_lock_names if n in reimported and reimported[n].type=="MESH"}
 }
 acceptance={
  "legacy_hair_removal":{"passed":connected_scalp_reconstruction["passed"] and (hair_removed_face_count+connected_scalp_reconstruction["removed_connected_faces"])>=50,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count+connected_scalp_reconstruction["removed_connected_faces"],"removed_components":hair_removed_component_count+(1 if connected_scalp_reconstruction["passed"] else 0),"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":connected_scalp_reconstruction["passed"],
