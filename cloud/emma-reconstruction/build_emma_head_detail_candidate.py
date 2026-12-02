@@ -196,7 +196,8 @@ posterior_region_diagnostics={"tested":True,"uv_seed_faces":len(patch_faces),"st
 all_region_faces=set()
 for face in bm_hair.faces:
     c=face.calc_center_median()
-    if not (c.y > (lo.y+hi.y)*.5 + D*.035 and c.z > lo.z+H*.42):
+    # Match the stricter posterior-only guard used by the destructive audit below.
+    if not (c.y > (lo.y+hi.y)*.5 + D*.08 and c.z > lo.z+H*.48):
         continue
     if abs(c.x-cx)>W*.58:
         continue
@@ -245,6 +246,26 @@ for rings in range(4):
                 if adj in all_region_faces and adj not in seed_faces:
                     frontier.add(adj)
     seed_faces.update(frontier)
+# Only promote the dilated region when its largest component is large enough,
+# remains a minority of the head surface, and has one closed boundary loop.
+# Otherwise disable connected-patch deletion entirely; never fall back to the
+# fragmented UV seed, which is not a reliable scalp reconstruction boundary.
+final_stage=posterior_region_diagnostics["stages"][-1] if posterior_region_diagnostics["stages"] else {}
+selected_region=set(largest) if largest else set()
+selected_ratio=len(selected_region)/max(1,head_face_count)
+region_accepted=(
+    len(selected_region)>=50
+    and selected_ratio<=0.22
+    and final_stage.get("single_closed_boundary") is True
+    and final_stage.get("component_count")==1
+)
+posterior_region_diagnostics.update({
+    "selected_for_reconstruction":region_accepted,
+    "selected_faces":len(selected_region) if region_accepted else 0,
+    "selected_face_ratio":selected_ratio if region_accepted else 0.0,
+    "selection_rule":"largest geometry-constrained dilated component; >=50 faces; <=22% of tested head faces; one component; one closed boundary"
+})
+patch_faces=selected_region if region_accepted else set()
 print("POSTERIOR_REGION_DIAGNOSTICS="+json.dumps(posterior_region_diagnostics))
 
 
