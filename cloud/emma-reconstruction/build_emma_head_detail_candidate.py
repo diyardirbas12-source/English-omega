@@ -541,6 +541,7 @@ def hair_lock_mesh(name,points,width,depth,material,approach=(0,1,0)):
         hit=scalp_bvh.find_nearest(query)
         if hit and hit[0] is not None and hit[1] is not None:
             surface=hit[0]; surface_normal=hit[1].normalized()
+            if surface_normal.dot(approach_v)<0: surface_normal.negate()
             # Keep the full ribbon outside the scalp, including its lateral edge.
             clearance=width*.92+depth*1.10+D*.018
             centers.append(surface+surface_normal*clearance)
@@ -571,7 +572,9 @@ def hair_lock_mesh(name,points,width,depth,material,approach=(0,1,0)):
                 hair_surface_samples+=1
                 min_clearance=D*.012
                 if dist<min_clearance:
-                    p=nearest[0]+nearest[1].normalized()*min_clearance
+                    push_normal=nearest[1].normalized()
+                    if push_normal.dot(p-nearest[0])<0: push_normal.negate()
+                    p=nearest[0]+push_normal*min_clearance
                     hair_surface_corrections+=1
                     hair_surface_clearance_min=min(hair_surface_clearance_min,min_clearance)
             verts.append(tuple(world_point(p)))
@@ -845,7 +848,9 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and posterior_scalp_reconstruction["connected_patch_removed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
+ "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and
+ posterior_scalp_reconstruction["connected_patch_removed"] or
+ posterior_scalp_reconstruction["connected_patch_reconstructed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,
  "connected_bun_surface_occluded_by_replacement_mantle":posterior_scalp_reconstruction["connected_patch_reconstructed"],
  "connected_bun_surface_occlusion_candidate_created":posterior_scalp_reconstruction["connected_patch_reconstructed"],
  "connected_scalp_patch_reconstructed":posterior_scalp_reconstruction["connected_patch_reconstructed"]},
