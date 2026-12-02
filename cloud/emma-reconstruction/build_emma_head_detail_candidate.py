@@ -884,10 +884,10 @@ hair_cap_grid_cols=41
 hair_cap_grid=[]
 cap_top_z=lo.z+H*.985
 cap_nape_z=lo.z+H*.18
-cap_bottom_z=cap_nape_z
+cap_bottom_z=lo.z-H*.48
 
-# Sample the posterior scalp from crown to nape. The lower portion leaves the
-# skull at the nape and falls behind the neck toward the shoulders.
+# Sample the posterior scalp from crown to nape, then extend the replacement
+# mantle as long, softly waved hair over the upper back toward shoulder/chest level.
 for row in range(hair_cap_grid_rows):
     t=row/(hair_cap_grid_rows-1)
     z=cap_top_z-t*(cap_top_z-cap_bottom_z)
@@ -931,10 +931,10 @@ for row in range(hair_cap_grid_rows):
                 raise RuntimeError("Posterior hair shell could not find nape anchor")
             anchor=hit[0]; normal=hit[1].normalized()
             if normal.y<0: normal.negate()
-            flare=u*W*.045*below
-            wave_x=math.sin(t*math.pi*2.2+u*2.4)*W*.012
+            flare=u*W*.18*below
+            wave_x=math.sin(t*math.pi*3.4+u*3.1)*W*.026 + math.sin(t*math.pi*6.2+u*5.0)*W*.009
             point=Vector((anchor.x+flare+wave_x,
-                          anchor.y+D*(.018+.055*below)+D*.003*math.sin(u*math.pi*8+t*2),
+                          anchor.y+D*(.018+.095*below)+D*.006*math.sin(u*math.pi*8+t*2.8),
                           z))
         row_points.append(point)
     hair_cap_grid.append(row_points)
