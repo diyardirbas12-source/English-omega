@@ -29,7 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node docs/tests/smoke.mjs
+      - name: Validate PWA and Emma avatar assets
+        env:
+          REQUIRE_EMMA_HEAD_ASSET: ${{ github.event_name == 'workflow_run' && '1' || '0' }}
+        run: node docs/tests/smoke.mjs
       - name: Package static PWA files
         uses: actions/upload-artifact@v4
         with:
