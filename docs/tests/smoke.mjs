@@ -75,7 +75,7 @@ assert.ok(html.includes('<script src="./vendor/three.min.js"></script>') && html
 assert.ok(sw.includes('./vendor/gltf-loader.js') && sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js') && sw.includes('./emma-assets/emma-base-rigged.glb'), 'Offline cache includes the Emma 3D runtime and rigged GLB');
 assert.ok(html.includes('.emma-avatar.emma-3d-ready { background-image:none !important; }'), 'Portrait is only a fallback after the 3D renderer becomes ready');
 assert.ok(emma3d.includes('modelHeadBone.rotation.y') && emma3d.includes('modelJawBone.rotation.x') && emma3d.includes('modelEyeBones'), 'Emma GLB head, jaw and eye bone animation hooks are present');
-assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('onViseme'), 'Emma supports viseme morphs when available on the loaded GLB');
+assert.ok(emma3d.includes('applyModelViseme') && emma3d.includes('setViseme(v)'), 'Emma supports viseme morphs when available on the loaded GLB');
 const originalEmmaFrontHead = resolve(androidPwaDir, 'emma-assets/emma-original-head-front.png');
 assert.ok(existsSync(originalEmmaFrontHead) && statSync(originalEmmaFrontHead).size > 100000, 'Original Emma front-head render is packaged as a local app asset');
 const frontHeadHeader = readFileSync(originalEmmaFrontHead).subarray(0, 8);
