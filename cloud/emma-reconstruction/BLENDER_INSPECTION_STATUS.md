@@ -1,7 +1,7 @@
 # Blender GLB inspection
 
-The CI job preserves generated inspection reports and four-view renders even when production acceptance fails. A failed acceptance gate is an intentional quality block, not permission to publish the candidate.
+The source character combines skin and legacy hair in one skinned mesh. Eight detached hair islands are removed; the connected posterior scalp is preserved because destructive deletion would risk skin topology.
 
-Current source limitation: the Grab3D base has one skinned mesh, one material, and all 163,993 vertices assigned to skeleton groups. The legacy hair cannot be safely isolated by deleting disconnected or unweighted islands. The pipeline therefore records zero legacy-hair vertices removed and refuses production promotion until a validated segmentation or replacement head asset is available.
+A prior continuous rear curtain produced a rigid slab in the rear and profile renders. It has been removed from the candidate. The replacement uses 26 separate volumetric S-wave locks. The candidate must pass four-view render inspection before any production promotion.
 
-Separate facial feature meshes are prototype geometry only. No watertight skin integration, calibrated reference comparison, or on-device visual approval is implied.
+Facial surface sculpt metrics pass for eyelids, nose, lips and cheek/jaw relief. Reference likeness is not certified until calibrated landmark comparison against the supplied reference image passes. Physical removal of the connected scalp patch is not claimed.
