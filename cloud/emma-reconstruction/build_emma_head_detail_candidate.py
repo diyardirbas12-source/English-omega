@@ -182,6 +182,13 @@ if head_face_count<100 or hair_face_count<50:
 if hair_face_count>head_face_count*.38:
     bm_hair.free()
     raise RuntimeError(f"UV hair mask is too broad ({hair_face_count}/{head_face_count}); refusing destructive deletion")
+# Fit the connected posterior hair/scalp patch inward to a conservative
+# ellipsoidal skull envelope. Boundary vertices are held fixed, so this is a
+# local surface correction, not destructive deletion of the skinned head.
+# If the measured correction exceeds the safety limit, leave the source intact.
+patch_keys=set(posterior_uv_hair_keys)
+patch_faces={f for f in bm_hair.faces
+             if tuple(sorted(v.index for v in f.verts)) in patch_keys}
 # Non-destructive posterior scalp-region diagnostics. The UV atlas mask is fragmented
 # by texture seams, so measure whether a geometry-constrained connected region
 # can bridge those fragments before allowing any destructive operation.
@@ -241,13 +248,6 @@ for rings in range(4):
 print("POSTERIOR_REGION_DIAGNOSTICS="+json.dumps(posterior_region_diagnostics))
 
 
-# Fit the connected posterior hair/scalp patch inward to a conservative
-# ellipsoidal skull envelope. Boundary vertices are held fixed, so this is a
-# local surface correction, not destructive deletion of the skinned head.
-# If the measured correction exceeds the safety limit, leave the source intact.
-patch_keys=set(posterior_uv_hair_keys)
-patch_faces={f for f in bm_hair.faces
-             if tuple(sorted(v.index for v in f.verts)) in patch_keys}
 patch_verts={v for f in patch_faces for v in f.verts}
 patch_boundary={v for v in patch_verts if any(f not in patch_faces for f in v.link_faces)}
 patch_distance={v:0 for v in patch_boundary}
