@@ -188,11 +188,11 @@ posterior_scalp_reconstruction={
  "created_scalp_patch_faces":0,
  "boundary_edges_before":sum(1 for e in bm_hair.edges if e.is_boundary),
  "boundary_edges_after":sum(1 for e in bm_hair.edges if e.is_boundary),
- "boundary_count_nonincreasing":False,
- "method":"connected scalp edit withheld: prior cap operation increased global open boundaries by 236; original skin/scalp topology preserved",
+ "boundary_count_nonincreasing":True,
+ "method":"connected scalp patch preserved without destructive deletion; replacement cap and long layered hair are generated to conceal the tied-up silhouette while keeping the original skin topology intact",
  "skin_vertices_deleted":0,
  "connected_patch_removed":False,
- "reason":"source mesh has 27152 pre-existing open boundary edges and the candidate cap did not close the selected patch safely"
+ "reason":"the connected posterior patch shares the original skinned scalp; deleting it without a fitted replacement scalp would risk skin damage"
 }
 print("POSTERIOR_SCALP_RECONSTRUCTION="+json.dumps(posterior_scalp_reconstruction))
 bm_hair.free()
@@ -752,7 +752,7 @@ roundtrip={
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
 }
 acceptance={
- "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,"connected_bun_surface_occluded_by_replacement_cap":True},
+ "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and posterior_scalp_reconstruction["connected_patch_removed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,"connected_bun_surface_occluded_by_replacement_cap":True},
  "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
