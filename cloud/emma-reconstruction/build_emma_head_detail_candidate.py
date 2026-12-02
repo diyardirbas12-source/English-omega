@@ -543,9 +543,9 @@ for ri in range(mantle_rows+1):
     t=ri/mantle_rows
     for ci in range(mantle_cols+1):
         u=-1.0+2.0*ci/mantle_cols
-        x=cx+u*W*.54+math.sin(t*math.pi*2.0+u*2.8)*W*.020
+        x=cx+u*W*.54*(1.0-.10*t)+math.sin(t*math.pi*2.0+u*2.8)*W*.020
         z=lo.z+H*.99-t*(H*1.58)+H*.012*math.sin(u*math.pi)*math.sin(t*math.pi)
-        y=mid_y+D*(.08+.50*(1.0-math.exp(-t*12.0)))+D*.025*math.sin(t*math.pi*2.0+u*4.0)
+        y=mid_y+D*(.08+.50*(1.0-math.exp(-t*12.0)))+D*.055*(1.0-u*u)+D*.025*math.sin(t*math.pi*2.0+u*4.0)
         mantle_verts.append(tuple(world_point((x,y,z))))
 for ri in range(mantle_rows):
     for ci in range(mantle_cols):
@@ -553,7 +553,7 @@ for ri in range(mantle_rows):
         b=a+1
         c=a+(mantle_cols+1)+1
         d=a+(mantle_cols+1)
-        mantle_faces.append((a,d,c,b))
+        mantle_faces.append((a,b,c,d))
 mantle_mesh=bpy.data.meshes.new("Emma_Hair_Mantle_Mesh")
 mantle_mesh.from_pydata(mantle_verts,[],mantle_faces)
 mantle_mesh.materials.append(hairmat)
@@ -562,7 +562,7 @@ hair_mantle=bpy.data.objects.new("Emma_Hair_Mantle",mantle_mesh)
 bpy.context.collection.objects.link(hair_mantle)
 for poly in mantle_mesh.polygons: poly.use_smooth=True
 mantle_solid=hair_mantle.modifiers.new("HairMantle_Thin_Shell","SOLIDIFY")
-mantle_solid.thickness=world_radius(D*.015)
+mantle_solid.thickness=world_radius(D*.060)
 mantle_solid.offset=0.0
 created.append(hair_mantle)
 hair_lock_count=0
@@ -740,7 +740,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":True,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"10_broad_flattened_overlapping_s_wave_ribbons","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
+ "required_feature_objects":len(required),"hair_mantle_created":True,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"10_broad_volumetric_overlapping_s_wave_ribbons","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
  "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
