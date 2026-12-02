@@ -85,19 +85,48 @@
     let modelLoaded=false,modelMixer=null,modelMorphTargets=[];
     const modelClock=new T.Clock();
     let modelHeadBone=null,modelJawBone=null,modelEyeBones=[];
-    const morphAliases={open:["jawopen","mouthopen","visemeaa","aa"],wide:["mouthwide","mouthsmile","visemei"],round:["mouthfunnel","mouthpucker","visemeo"],closed:["mouthclose","visemepp","pp"],teeth:["visemeff","visemeth","mouthteeth"]};
-    function applyModelViseme(shape){
+    const morphAliases={
+      open:["jawopen","mouthopen","visemeaa","aa"],
+      wide:["mouthwide","mouthsmile","mouthsmileleft","mouthsmileright","mouthstretchleft","mouthstretchright","visemee","visemei"],
+      round:["mouthfunnel","mouthpucker","visemeo","visemeu"],
+      closed:["mouthclose","visemepp","pp"],
+      teeth:["visemeff","visemeth","mouthteeth"]
+    };
+    function setMorphGroup(aliases,value){
       if(!modelLoaded)return;
-      const aliases=morphAliases[shape]||[];
       for(const item of modelMorphTargets){
         const weights=item.mesh.morphTargetInfluences;
         if(!weights)continue;
-        for(let i=0;i<weights.length;i++)weights[i]=0;
         for(const alias of aliases){
           const index=item.names[alias];
-          if(index!==undefined){weights[index]=shape==="open"?.78:shape==="wide"?.72:shape==="round"?.78:shape==="closed"?.92:.72;break;}
+          if(index!==undefined)weights[index]=clamp(value);
         }
       }
+    }
+    const mouthMorphNames=[...new Set(Object.values(morphAliases).flat())];
+    function applyModelViseme(shape){
+      if(!modelLoaded)return;
+      setMorphGroup(mouthMorphNames,0);
+      const aliases=morphAliases[shape]||[];
+      const amount=shape==="closed"?.92:shape==="round"?.78:shape==="wide"?.72:.78;
+      setMorphGroup(aliases,amount);
+    }
+    function applyModelBlink(amount){
+      setMorphGroup(["eyeblinkleft","eyeblinkright","eyeblink"],amount);
+    }
+    function applyModelExpression(expression){
+      const presets={
+        neutral:{smile:0,frown:0,brow:0,wide:0},
+        happy:{smile:.58,frown:0,brow:.12,wide:0},
+        sad:{smile:0,frown:.48,brow:.42,wide:0},
+        surprised:{smile:0,frown:0,brow:.72,wide:.65},
+        thinking:{smile:0,frown:0,brow:.28,wide:.12}
+      };
+      const p=presets[expression]||presets.neutral;
+      setMorphGroup(["mouthsmileleft","mouthsmileright"],p.smile);
+      setMorphGroup(["mouthfrownleft","mouthfrownright"],p.frown);
+      setMorphGroup(["browinnerup","browouterupleft","browouterupright"],p.brow);
+      setMorphGroup(["eyewideleft","eyewideright"],p.wide);
     }
     const resize=()=>{if(disposed)return;const W=Math.max(160,face.clientWidth||220),H=Math.max(190,face.clientHeight||250);camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H,false);};
     const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null; observer?.observe(face); window.addEventListener("resize",resize,{passive:true});
@@ -207,6 +236,8 @@
       teeth.scale.set(.115*width,state.viseme==="teeth"?.012:.001,.008);
       jaw.rotation.x=-o*.16;
       const blink=Math.max(state.blink,state.t%4.7<.14?Math.sin((state.t%4.7)/.14*Math.PI):0);
+      applyModelBlink(blink);
+      applyModelExpression(state.expression);
       for(const e of eyes){e.eye.scale.y=1-blink*.88;e.lid.position.y=.105-blink*.035;e.brow.position.y=.205+(thinking ? .025 : 0)+(listening ? .012 : 0);e.brow.rotation.z=(e.side<0?-.08:.08)+(thinking?(e.side<0?.08:-.08):0);}
       renderer.render(scene,camera);
     }
@@ -223,7 +254,7 @@
       setState(s){state.name=s;},
       setMouth(open,widthValue){state.mouth=clamp(open);state.width=clamp(widthValue||1,.55,1.45);},
       setViseme(v){const key=String(v||"neutral").toLowerCase();state.viseme=Object.hasOwn(visemePresets,key)?key:"neutral";applyModelViseme(state.viseme);},
-      setExpression(v){state.expression=v;},
+      setExpression(v){state.expression=String(v||"neutral");applyModelExpression(state.expression);},
       blink(){state.blink=1;setTimeout(()=>{if(!disposed)state.blink=0;},130);},
       destroy(){if(disposed)return;disposed=true;stop();observer?.disconnect();window.removeEventListener("resize",resize);intersection?.disconnect();document.removeEventListener("visibilitychange",onVisibility);renderer.domElement.removeEventListener("webglcontextlost",onLost);renderer.domElement.removeEventListener("webglcontextrestored",onRestored);scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});renderer.dispose();renderer.domElement.remove();instances.delete(face);}
     };
