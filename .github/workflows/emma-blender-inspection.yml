@@ -152,6 +152,31 @@ jobs:
             echo "Production asset removed/absent: candidate has not passed all approval gates."
           fi
 
+      - name: Build facial rig from rebuilt Emma head candidate
+        env:
+          EMMA_GLB: docs/emma-assets/emma-head-detail-candidate.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          python3 -m py_compile cloud/emma-reconstruction/build_facial_rig_candidate.py
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_facial_rig_candidate.py
+          test -s docs/emma-assets/emma-facial-rig-candidate.glb
+          python3 - <<'PY'
+          import json
+          p="docs/emma-assets/emma-facial-rig-candidate.json"
+          d=json.load(open(p,encoding="utf-8"))
+          required={"jawOpen","mouthClose","mouthFunnel","mouthPucker","viseme_PP","viseme_FF","viseme_TH","viseme_aa","viseme_E","viseme_I","viseme_O","viseme_U","eyeBlinkLeft","eyeBlinkRight","browInnerUp"}
+          actual=set(d["shape_keys"])
+          assert required <= actual, sorted(required-actual)
+          assert d["shape_key_count"] >= 35
+          assert d["export_validation"] == "passed"
+          assert not d["zero_displacement_morphs"], d["zero_displacement_morphs"]
+          assert d["source"].endswith("emma-head-detail-candidate.glb"), d["source"]
+          assert d["exported_shape_key_count"] == d["shape_key_count"]
+          print("Rebuilt-head facial morphs and GLB round-trip checks passed")
+          PY
+
       - name: Write inspection status summary
         if: always()
         run: |
