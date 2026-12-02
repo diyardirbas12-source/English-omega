@@ -108,10 +108,15 @@ jobs:
           assert len(d["four_view_renders"]) == 4
           assert d["hair_lock_count"] == 36, d.get("hair_lock_count")
           assert d["glb_roundtrip_validation"].get("hair_mantle_created") is True
+          assert d["glb_roundtrip_validation"].get("crown_cap_created") is True
+          assert d["glb_roundtrip_validation"].get("front_hair_lock_count") == 8
           assert d["glb_roundtrip_validation"].get("hair_curtain_created") is False
           assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 36
+          assert len(d["glb_roundtrip_validation"]["front_hair_lock_names"]) == 8
           g=d["glb_roundtrip_validation"]
           assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
+          assert g.get("front_hair_eye_clearance_passed") is True, f"Front hair intrudes into the facial feature zone: {g}"
+          assert not g.get("missing_front_hair_locks"), g.get("missing_front_hair_locks")
           assert g.get("front_face_occlusion_strands") == 0, f"Hair strands occlude the face: {g}"
           assert g.get("feature_bounds_within_character") is True, f"Facial geometry escaped character bounds: {g}"
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
