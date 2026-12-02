@@ -643,9 +643,9 @@ for v in head_mesh.data.vertices:
     lower=max(0,min(1,(lo.z+H*.62-z)/(H*.34)))
     jaw=gauss(x,z,cx,lo.z+H*.29,W*.36,H*.22)
     cheek=gauss(x,z,cx-W*.22,lo.z+H*.53,W*.12,H*.11)+gauss(x,z,cx+W*.22,lo.z+H*.53,W*.12,H*.11)
-    socket=gauss(x,z,cx-W*.18,lo.z+H*.64,W*.105,H*.075)+gauss(x,z,cx+W*.18,lo.z+H*.64,W*.105,H*.075)
+    socket=gauss(x,z,cx-W*.18,lo.z+H*.58,W*.105,H*.075)+gauss(x,z,cx+W*.18,lo.z+H*.58,W*.105,H*.075)
     bridge=gauss(x,z,cx,lo.z+H*.56,W*.052,H*.18)
-    tip=gauss(x,z,cx,lo.z+H*.49,W*.068,H*.052)
+    tip=gauss(x,z,cx,lo.z+H*.44,W*.068,H*.052)
     chin=gauss(x,z,cx,lo.z+H*.17,W*.16,H*.085)
     mouth=gauss(x,z,cx,lo.z+H*.34,W*.13,H*.045)
     dx=-(x-cx)*.055*lower*jaw
@@ -664,7 +664,7 @@ def front_weight(v):
     except RuntimeError: return 0.0
     depth=max(0.0,min(1.0,1.0-(v.co.y-front)/(D*.43)))
     return hw*depth*depth
-eye_z_local=lo.z+H*.64
+eye_z_local=lo.z+H*.58
 eye_dx_local=W*.18
 for v in head_mesh.data.vertices:
     w=front_weight(v)
@@ -685,7 +685,7 @@ for v in head_mesh.data.vertices:
             if upper>.22: integrated_surface_metrics["upper_lids"]+=1
             if lower>.22: integrated_surface_metrics["lower_lids"]+=1
     bridge=math.exp(-.5*((x-cx)/(W*.050))**2-.5*((z-(lo.z+H*.565))/(H*.18))**2)
-    tip=math.exp(-.5*((x-cx)/(W*.070))**2-.5*((z-(lo.z+H*.49))/(H*.050))**2)
+    tip=math.exp(-.5*((x-cx)/(W*.070))**2-.5*((z-(lo.z+H*.44))/(H*.050))**2)
     delta_y -= D*(.010*bridge+.014*tip)
     if bridge>.2 or tip>.2: integrated_surface_metrics["nose_bridge_tip"]+=1
     mz=lo.z+H*.34
@@ -842,7 +842,7 @@ def hair_lock_mesh(name,points,width,depth,material,approach=(0,1,0)):
     for poly in data.polygons: poly.use_smooth=True
     return obj
 # Facial feature placement in local mesh coordinates; negative Y is the face.
-eye_z=lo.z+H*.64; eye_dx=W*.205; eye_y=front+D*.022
+eye_z=lo.z+H*.58; eye_dx=W*.205; eye_y=front+D*.022
 created=[]
 for side,label in [(-1,"L"),(1,"R")]:
     ex=cx+side*eye_dx
@@ -1173,7 +1173,7 @@ report={
  "scalp_clearance_corrections":hair_surface_corrections},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
- "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*.41,"eye_center_height_local":lo.z+H*.64,"brow_height_local":lo.z+H*.72,"mouth_center_height_local":lo.z+H*.34,"chin_height_local":lo.z+H*.17,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","image_space_rmse":None,"status":"proportional_landmark_guidance_only_not_pixel_verified"},
+ "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*.41,"eye_center_height_local":lo.z+H*.58,"brow_height_local":lo.z+H*.66,"mouth_center_height_local":lo.z+H*.34,"chin_height_local":lo.z+H*.17,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","image_space_rmse":None,"status":"proportional_landmark_guidance_only_not_pixel_verified"},
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
