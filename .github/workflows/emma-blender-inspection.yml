@@ -108,7 +108,7 @@ jobs:
           assert len(d["four_view_renders"]) == 4
           assert d["hair_lock_count"] == 26, d.get("hair_lock_count")
           assert d["glb_roundtrip_validation"].get("hair_cap_created") is True
-          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 42
+          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 26
           g=d["glb_roundtrip_validation"]
           assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
           assert g.get("front_face_occlusion_strands") == 0, f"Hair strands occlude the face: {g}"
