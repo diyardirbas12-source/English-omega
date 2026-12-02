@@ -484,7 +484,7 @@ def curve(name,points,radius,material):
 def hair_lock_mesh(name,points,width,depth,material):
     """Create a flattened, softly ridged hair ribbon instead of a round tube."""
     centers=[Vector(p) for p in points]
-    verts=[]; faces=[]; sides=10
+    verts=[]; faces=[]; sides=12
     for i,center in enumerate(centers):
         tangent=(centers[min(i+1,len(centers)-1)]-centers[max(i-1,0)]).normalized()
         side=tangent.cross(Vector((0,1,0)))
@@ -550,7 +550,7 @@ for i in range(8):
     side=u
     fan=math.sqrt(max(0.0,1.0-u*u))
     x0=cx+side*W*.46
-    z0=lo.z+H*(.985-.035*abs(side))
+    z0=lo.z+H*(.945-.025*abs(side))
     y0=mid_y+D*(.43*fan+.12)
     pts=[]; phase=i*.79
     end_factor=1.46+.16*(.5+.5*math.sin(i*1.23))
@@ -563,7 +563,7 @@ for i in range(8):
         y=mid_y+D*(.43*local_fan+.13)+D*.035*math.sin(t*math.pi*2.0+phase)
         pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
     name="Emma_Rear_Side_Wave_%02d"%i
-    width=W*(.070+.010*(.5+.5*math.sin(i*1.37)))
+    width=W*(.038+.006*(.5+.5*math.sin(i*1.37)))
     created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name); hair_lock_count+=1
 
@@ -584,19 +584,19 @@ for side,label in [(-1,"L"),(1,"R")]:
             y=y0+D*.045*math.sin(t*math.pi*2.0+phase)+D*.018*math.sin(t*math.pi*3.0+phase*.4)
             pts.append((x,y,z)); hair_y_min=min(hair_y_min,y); face_hair_y_min=min(face_hair_y_min,y)
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        width=W*(.055+.012*(.5+.5*math.sin(i*1.4+side)))
+        width=W*(.032+.005*(.5+.5*math.sin(i*1.4+side)))
         created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i==2 else hairmat))
         hair_lock_names.append(name); hair_lock_count+=1
 
 # Ten broad, overlapping rear ribbons create one continuous mass with varied
 # S-shaped waves and staggered ends below the shoulder blades.
 rear_lock_count=0
-for i in range(10):
-    u=-.92+1.84*i/9
+for i in range(20):
+    u=-.94+1.88*i/19
     side=u
     fan=math.sqrt(max(0.0,1.0-u*u))
     x0=cx+u*W*.43
-    z0=lo.z+H*(.985-.035*abs(u))
+    z0=lo.z+H*(.945-.025*abs(u))
     y0=mid_y+D*(.43*fan+.14)
     pts=[]; phase=i*.91
     length_factor=1.48+.22*(.5+.5*math.sin(i*1.17))
@@ -609,7 +609,7 @@ for i in range(10):
         y=mid_y+D*(.43*local_fan+.15)+D*.045*math.sin(t*math.pi*2.05+phase*.7)
         pts.append((x,y,z))
     name="Emma_Rear_Flowing_Lock_%02d"%i
-    width=W*(.105+.018*(.5+.5*math.sin(i*1.7)))
+    width=W*(.040+.008*(.5+.5*math.sin(i*1.7)))
     created.append(hair_lock_mesh(name,pts,width,width*.62,hairhi if i%4==0 else hairmat))
     hair_lock_names.append(name); hair_lock_count+=1; rear_lock_count+=1
 
@@ -619,7 +619,7 @@ if not math.isfinite(hair_front_clearance):
     raise RuntimeError("No side/rear hair strands were generated for facial-clearance validation")
 if hair_front_clearance <= D*.35:
     raise RuntimeError(f"Generated hair entered facial exclusion zone: clearance={hair_front_clearance:.5f}; threshold={D*.35:.5f}")
-if rear_lock_count < 10:
+if rear_lock_count < 20:
     raise RuntimeError("Posterior flowing hair ribbons are incomplete")
 # Parent facial detail pieces to armature Head bone if present.
 # Keep the prototype feature meshes in character world space for GLB
@@ -672,7 +672,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Hair_Curtain","Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
+ "Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
 ]
 missing=[n for n in required if n not in reimported]
@@ -714,10 +714,10 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":False,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"10_separated_volumetric_overlapping_s_wave_ribbons_no_sheet","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
+ "required_feature_objects":len(required),"hair_mantle_created":False,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"20_narrow_separated_volumetric_s_wave_ribbons_no_sheet","rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":D*.35,"crown_part_strands_excluded_from_face_clearance":True,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
- "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in required if reimported[n].type=="MESH"}
+ "reimported_mesh_vertex_counts":{n:len(reimported[n].data.vertices) for n in list(required)+hair_lock_names if n in reimported and reimported[n].type=="MESH"}
 }
 acceptance={
  "legacy_hair_removal":{"passed":hair_removed_component_count>0 and hair_removed_face_count>=1000 and posterior_scalp_reconstruction["selected_connected_hair_faces"]>=100 and posterior_scalp_reconstruction["boundary_count_nonincreasing"] and posterior_scalp_reconstruction["connected_patch_removed"],"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count,"removed_components":hair_removed_component_count,"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":False,"connected_bun_surface_occluded_by_replacement_mantle":False,"connected_bun_surface_occlusion_candidate_created":False},
@@ -738,7 +738,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "The connected scalp/hair patch is retained; a flat replacement mantle was rejected after visual inspection because it obscured the rear head. A ribbon-only hairstyle candidate is under review.",
-  "Generated hair uses 8 rear-side waves, 8 side-framing ribbons (4 per side), and 10 broad rear-flowing ribbons, for 26 generated locks total. No continuous posterior sheet is generated. Four-view visual confirmation remains mandatory.",
+  "Generated hair uses 8 side/rear transition waves, 8 face-framing locks, and 20 narrower rear-flowing locks, for 36 generated locks total. No continuous posterior sheet is generated. Four-view visual confirmation remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior scalp patch remains beneath the replacement cap and is not claimed to be physically deleted.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
