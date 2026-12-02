@@ -182,6 +182,64 @@ if head_face_count<100 or hair_face_count<50:
 if hair_face_count>head_face_count*.38:
     bm_hair.free()
     raise RuntimeError(f"UV hair mask is too broad ({hair_face_count}/{head_face_count}); refusing destructive deletion")
+# Non-destructive posterior scalp-region diagnostics. The UV atlas mask is fragmented
+# by texture seams, so measure whether a geometry-constrained connected region
+# can bridge those fragments before allowing any destructive operation.
+posterior_region_diagnostics={"tested":True,"uv_seed_faces":len(patch_faces),"stages":[]}
+all_region_faces=set()
+for face in bm_hair.faces:
+    c=face.calc_center_median()
+    if not (c.y > (lo.y+hi.y)*.5 + D*.035 and c.z > lo.z+H*.42):
+        continue
+    if abs(c.x-cx)>W*.58:
+        continue
+    # Keep only faces on the posterior/outward side of a conservative skull envelope.
+    qx=(c.x-cx)/max(W*.54,1e-5)
+    qz=(c.z-(lo.z+hi.z)*.5)/max(H*.54,1e-5)
+    radial=qx*qx+qz*qz
+    if radial>=.985:
+        continue
+    envelope_y=(lo.y+hi.y)*.5 + D*.42*math.sqrt(max(0.0,1.0-radial))
+    if c.y-envelope_y >= D*.008:
+        all_region_faces.add(face)
+def _face_components(face_set):
+    unseen=set(face_set); comps=[]
+    while unseen:
+        seed=unseen.pop(); comp={seed}; stack=[seed]
+        while stack:
+            cur=stack.pop()
+            for edge in cur.edges:
+                for adj in edge.link_faces:
+                    if adj in unseen:
+                        unseen.remove(adj); comp.add(adj); stack.append(adj)
+        comps.append(comp)
+    return sorted(comps,key=len,reverse=True)
+seed_faces=set(patch_faces)&all_region_faces
+for rings in range(4):
+    comps=_face_components(seed_faces)
+    largest=comps[0] if comps else set()
+    edge_set={e for face in largest for e in face.edges
+              if not all(adj in largest for adj in e.link_faces)}
+    degrees={}
+    for edge in edge_set:
+        for vert in edge.verts: degrees[vert]=degrees.get(vert,0)+1
+    loop_ok=bool(edge_set) and all(v==2 for v in degrees.values())
+    posterior_region_diagnostics["stages"].append({
+        "dilation_rings":rings,"region_faces":len(seed_faces),
+        "component_count":len(comps),"largest_component_faces":len(largest),
+        "largest_component_ratio":len(largest)/max(1,head_face_count),
+        "boundary_edges":len(edge_set),"single_closed_boundary":loop_ok
+    })
+    if rings==3: break
+    frontier=set()
+    for face in seed_faces:
+        for edge in face.edges:
+            for adj in edge.link_faces:
+                if adj in all_region_faces and adj not in seed_faces:
+                    frontier.add(adj)
+    seed_faces.update(frontier)
+print("POSTERIOR_REGION_DIAGNOSTICS="+json.dumps(posterior_region_diagnostics))
+
 # Fit the connected posterior hair/scalp patch inward to a conservative
 # ellipsoidal skull envelope. Boundary vertices are held fixed, so this is a
 # local surface correction, not destructive deletion of the skinned head.
