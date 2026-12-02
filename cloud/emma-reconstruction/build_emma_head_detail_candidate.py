@@ -859,6 +859,17 @@ for t in range(9):
     u=-1+2*t/8; x=cx+u*W*.105
     upper.append((x,my-D*.004,mz+H*(.010+0.010*(1-abs(u)))*(1-0.18*abs(u))))
     lower.append((x,my-D*.004,mz-H*.010-H*.012*(1-abs(u))))
+# A shallow dark oral cavity sits just behind the sculpted lip line. Its own
+# morph targets are added by the facial-rig pass so the mouth visibly opens.
+mouth_surface_samples=[v.co.y for v in head_mesh.data.vertices
+    if abs(v.co.x-cx)<=W*.13 and abs(v.co.z-mz)<=H*.045 and
+       any(g.group==vg.index and g.weight>=.12 for g in v.groups)]
+if len(mouth_surface_samples)<8:
+    raise RuntimeError("Insufficient mouth-surface vertices for cavity placement")
+mouth_surface_y=min(mouth_surface_samples)
+mouth_cavity_y=mouth_surface_y-D*.004
+created.append(uv("Emma_Mouth_Cavity",(cx,mouth_cavity_y,mz),
+                  (W*.095,D*.0035,H*.0045),dark,40,20))
 # Ears: subtle side ellipsoids, positioned within head width.
 ear_z=lo.z+H*.56
 for side,label in [(-1,"L"),(1,"R")]:
@@ -1089,7 +1100,7 @@ reimported={o.name:o for o in bpy.data.objects}
 required=[
  "Emma_Crown_Hair_Cap","Emma_Front_Wave_L_00","Emma_Front_Wave_R_00",
  "Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
- "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R"
+ "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R","Emma_Mouth_Cavity"
 ]
 missing=[n for n in required if n not in reimported]
 if missing:
@@ -1102,7 +1113,7 @@ missing_front_hair_locks=[n for n in front_hair_lock_names if n not in reimporte
 if missing_front_hair_locks:
     raise RuntimeError("GLB round-trip lost front framing hair locks: "+", ".join(missing_front_hair_locks))
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
-if len(mesh_features)<12:
+if len(mesh_features)<13:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
 for n in required:
     obj=reimported[n]
