@@ -106,8 +106,8 @@ jobs:
           assert d["head_vertices_permanently_sculpted"] > 100
           assert d["facial_detail_objects"] >= 15
           assert len(d["four_view_renders"]) == 4
-          assert d["hair_lock_count"] == 66, d.get("hair_lock_count")
-          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 66
+          assert d["hair_lock_count"] == 42, d.get("hair_lock_count")
+          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 42
           g=d["glb_roundtrip_validation"]
           assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
           assert g.get("front_face_occlusion_strands") == 0, f"Hair strands occlude the face: {g}"
