@@ -885,7 +885,7 @@ hair_lock_count=0
 hair_lock_names=[]
 front_hair_lock_count=0
 front_hair_lock_names=[]
-rear_lock_count=20
+rear_lock_count=64
 hair_surface_clearance_min=float("inf")
 hair_surface_corrections=0
 hair_surface_samples=0
@@ -948,7 +948,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             pts.append(Vector((x,y,z)))
             front_hair_min_abs_x=min(front_hair_min_abs_x,abs(x-cx))
         name="Emma_Front_Wave_%s_%02d"%(label,i)
-        cap_ribbon_mesh(name,pts,W*(.019+.002*(i%2)),D*.015,hairhi if i==1 else hairmat)
+        cap_ribbon_mesh(name,pts,W*(.0085+.001*(i%2)),D*.008,hairhi if i==1 else hairmat)
         front_hair_lock_names.append(name); front_hair_lock_count+=1
 
 # Eight transition locks bridge the temporal sides into the rear cascade.
@@ -961,7 +961,7 @@ for side,label in [(-1,"L"),(1,"R")]:
             y=mid_y+D*(.34+.13*t)+D*.012*math.sin(t*math.pi*2.2+phase)
             pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
         name="Emma_Rear_Side_Wave_%s_%02d"%(label,i)
-        cap_ribbon_mesh(name,pts,W*.018,D*.018,hairhi if i==1 else hairmat)
+        cap_ribbon_mesh(name,pts,W*.0075,D*.008,hairhi if i==1 else hairmat)
         hair_lock_names.append(name); hair_lock_count+=1
 
 # Eight outer-side waves add layered volume between the face-framing and rear locks.
@@ -974,18 +974,21 @@ for side,label in [(-1,"L"),(1,"R")]:
             y=mid_y+D*(.18+.18*t)+D*.014*math.sin(t*math.pi*2.1+phase)
             pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
         name="Emma_Side_Wavy_Lock_%s_%02d"%(label,i)
-        cap_ribbon_mesh(name,pts,W*.017,D*.016,hairhi if i%2==0 else hairmat)
+        cap_ribbon_mesh(name,pts,W*.007,D*.0075,hairhi if i%2==0 else hairmat)
         hair_lock_names.append(name); hair_lock_count+=1
 
-# Twenty separate tapered rear locks create a rounded, layered S-wave cascade.
-for i in range(20):
-    u=-.88+1.76*i/19; phase=i*.43; pts=[]
-    for t in [0,.14,.28,.42,.56,.70,.84,1.0]:
-        z=lo.z+H*(.91-1.36*t)
+# Sixty-four finer rear locks create a layered cascade instead of the broad
+# overlapping ribbons that rendered as a flat curtain in the previous preview.
+# Each lock has a distinct lateral phase and wave amplitude to avoid a single
+# repeated comb-like silhouette.
+for i in range(64):
+    u=-.96+1.92*i/63; phase=i*.217; pts=[]
+    for t in [0,.12,.24,.36,.48,.60,.72,.84,.92,1.0]:
+        z=lo.z+H*(.91-1.82*t)
         # Wider, offset clumps start at the posterior crown and fall in
         # distinct S-curves. The lower section transitions behind the neck,
         # rather than collapsing onto a flat curtain or entering the torso.
-        lateral=u*(.205+.135*t)+.030*math.sin(t*math.pi*2.0+phase)
+        lateral=u*(.205+.135*t)+(.018+.006*(i%5))*math.sin(t*math.pi*2.0+phase)
         x=cx+W*lateral
         qx=lateral
         qz=(z-(lo.z+hi.z)*.5)/(H*.54)
@@ -993,26 +996,26 @@ for i in range(20):
         skull_back=mid_y+D*.43*math.sqrt(radial)
         lower_fall=max(0.0,min(1.0,(lo.z+H*.34-z)/(H*.34)))
         posterior_fall=hi.y+D*(.035+.055*t)
-        y=(1.0-lower_fall)*skull_back+lower_fall*posterior_fall+D*.035*math.sin(t*math.pi*2.0+phase)
+        y=(1.0-lower_fall)*skull_back+lower_fall*posterior_fall+D*(.020+.004*(i%4))*math.sin(t*math.pi*2.0+phase)
         pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
     name="Emma_Rear_Flowing_Lock_%02d"%i
-    cap_ribbon_mesh(name,pts,W*.032,D*.026,hairhi if i%5==0 else hairmat)
+    cap_ribbon_mesh(name,pts,W*(.014+.001*(i%3)),D*(.012+.001*(i%2)),hairhi if i%7==0 else hairmat)
     hair_lock_names.append(name); hair_lock_count+=1
 
 hair_cap_grid=rear_hair_points
 hair_cap_grid_rows=len(rear_hair_points); hair_cap_grid_cols=1
-hair_cap_created=(hair_lock_count==36 and front_hair_lock_count==8)
+hair_cap_created=(hair_lock_count==80 and front_hair_lock_count==8)
 hair_front_clearance=min(p.y for p in rear_hair_points)-front
 face_hair_y_min=front+hair_front_clearance
 hair_front_exclusion_threshold=D*.04
 if not hair_cap_created: raise RuntimeError("36 rear/side locks or 8 front waves are incomplete")
-if hair_lock_count!=36 or rear_lock_count!=20: raise RuntimeError("Curved hair-lock generation is incomplete")
+if hair_lock_count!=80 or rear_lock_count!=64: raise RuntimeError("Layered hair-lock generation is incomplete")
 if front_hair_min_abs_x<=W*.27: raise RuntimeError("Front waves intrude into the central facial feature zone")
 # Crown-cap projection is intentionally disabled; only actual BVH-fitted scalp details are audited.
 if hair_surface_samples and hair_surface_clearance_min<D*.014: raise RuntimeError("Scalp-fitted hair geometry penetrates the scalp surface")
 if not math.isfinite(hair_front_clearance) or hair_front_clearance<=hair_front_exclusion_threshold:
     raise RuntimeError("Rear hair volume does not maintain clearance behind the character")
-if rear_lock_count!=20: raise RuntimeError("Posterior flowing hair ridges are incomplete")
+if rear_lock_count!=64: raise RuntimeError("Posterior flowing hair locks are incomplete")
 
 # Parent facial detail pieces to armature Head bone if present.
 # Keep the prototype feature meshes in character world space for GLB
@@ -1124,7 +1127,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":False,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"36 tapered volumetric locks without detached crown cap; posterior paths follow skull envelope and vary independently",
+ "required_feature_objects":len(required),"hair_mantle_created":False,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"80 tapered volumetric locks (64 fine posterior S-wave locks, 8 transition/side locks, 8 outer-side locks) plus 8 face-framing locks; crown cap remains disabled pending scalp-fit validation",
  "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":False,
  "scalp_surface_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
@@ -1145,7 +1148,7 @@ report={
  "acceptance":acceptance,
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),"source_mesh_object_inventory":source_mesh_object_inventory,
- "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 independent tapered volumetric S-wave locks behind the head plus 8 transition locks and 8 front framing waves",
+ "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"64 fine tapered posterior S-wave locks plus 16 side locks and 8 front framing waves; no crown cap",
  "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "legacy_bun_occlusion_candidate":False,"curved_replacement_cap_created":False,"cap_vertices":0,
  "scalp_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),
