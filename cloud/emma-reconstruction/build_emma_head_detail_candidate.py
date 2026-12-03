@@ -1117,8 +1117,21 @@ if len(mesh_features)<13:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
 for n in required:
     obj=reimported[n]
-    if obj.type=="MESH" and (len(obj.data.vertices)<100 or len(obj.data.polygons)<100):
-        raise RuntimeError(f"Feature mesh {n} has insufficient geometry after re-import")
+    if obj.type!="MESH":
+        raise RuntimeError(f"Feature object {n} is not a mesh after re-import")
+    # Tapered hair locks intentionally use 8 centerline rings x 10 sides:
+    # 80 vertices and 72 faces are sufficient. Facial/scalp feature meshes
+    # retain the stricter 100/100 minimum.
+    if n.startswith(("Emma_Front_Wave_","Emma_Rear_Flowing_Lock_")):
+        min_vertices,min_faces=70,70
+    else:
+        min_vertices,min_faces=100,100
+    if len(obj.data.vertices)<min_vertices or len(obj.data.polygons)<min_faces:
+        raise RuntimeError(
+            f"Feature mesh {n} has insufficient geometry after re-import: "
+            f"{len(obj.data.vertices)} vertices, {len(obj.data.polygons)} faces; "
+            f"minimum {min_vertices}/{min_faces}"
+        )
 # Validate that imported facial pieces and the scalp shell occupy the
 # character's actual world-space bounds. Object-existence checks alone cannot
 # detect a local/world coordinate-space mismatch.
