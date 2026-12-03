@@ -927,57 +927,14 @@ def cap_ribbon_mesh(name,points,width,depth,material):
     created.append(obj)
     return obj
 
-# Scalp-conforming upper dome; its lower rim ends above the brows.
-cap_rows=18; cap_cols=64
-cap_center_z=lo.z+H*.73; cap_rx=W*.515; cap_ry=D*.535; cap_rz=H*.31
-cap_verts=[]; cap_clearance=D*.018
-for row in range(cap_rows):
-    theta=.035+(1.17-.035)*row/(cap_rows-1)
-    for col in range(cap_cols):
-        phi=2.0*math.pi*col/cap_cols
-        candidate=Vector((cx+math.sin(theta)*math.cos(phi)*cap_rx,
-                          mid_y+math.sin(theta)*math.sin(phi)*cap_ry,
-                          cap_center_z+math.cos(theta)*cap_rz))
-        nearest=scalp_bvh.find_nearest(candidate)
-        if not nearest or nearest[0] is None or nearest[1] is None:
-            raise RuntimeError("Crown hair cap could not find scalp surface")
-        surface=nearest[0]; normal=nearest[1].normalized()
-        if normal.dot(candidate-surface)<0: normal.negate()
-        point=surface+normal*cap_clearance
-        distance=(point-surface).length
-        hair_surface_samples+=1
-        hair_surface_clearance_min=min(hair_surface_clearance_min,distance)
-        cap_verts.append(tuple(world_point(point))); hair_cap_vertex_count+=1
-cap_faces=[]
-for row in range(cap_rows-1):
-    for col in range(cap_cols):
-        nxt=(col+1)%cap_cols; a=row*cap_cols+col; b=row*cap_cols+nxt
-        cap_faces.append((a,b,b+cap_cols,a+cap_cols))
-cap_mesh=bpy.data.meshes.new("Emma_Crown_Hair_Cap_Mesh")
-cap_mesh.from_pydata(cap_verts,[],cap_faces); cap_mesh.materials.append(hairmat); cap_mesh.update()
-crown_cap=bpy.data.objects.new("Emma_Crown_Hair_Cap",cap_mesh)
-bpy.context.collection.objects.link(crown_cap); created.append(crown_cap)
-for poly in cap_mesh.polygons: poly.use_smooth=True
-hairmat.use_backface_culling=False
-crown_cap_created=(len(cap_mesh.vertices)==cap_rows*cap_cols and len(cap_mesh.polygons)==(cap_rows-1)*cap_cols)
-
-# Twelve subtle crown ridges radiate from a near-centre part.
+# Do not create a detached crown cap or radial ridges. The prior cap
+# rendered as a helmet-like shell over the original scalp. Keep the existing
+# skinned scalp as the only crown surface; build only individually tapered
+# locks around the sides and rear until a reference-fitted scalp mesh exists.
+crown_cap_created=False
 crown_ridge_count=0
-for side,label in [(-1,"L"),(1,"R")]:
-    for i in range(6):
-        phi=-math.pi/2+side*(.16+i*.18); pts=[]
-        for j in range(7):
-            theta=.16+j*(.93/6)
-            candidate=Vector((cx+math.sin(theta)*math.cos(phi)*cap_rx,
-                              mid_y+math.sin(theta)*math.sin(phi)*cap_ry,
-                              cap_center_z+math.cos(theta)*cap_rz))
-            hit=scalp_bvh.find_nearest(candidate)
-            if not hit or hit[0] is None or hit[1] is None: raise RuntimeError("Crown ridge could not be fitted")
-            normal=hit[1].normalized()
-            if normal.dot(candidate-hit[0])<0: normal.negate()
-            pts.append(hit[0]+normal*(cap_clearance+D*.004))
-        cap_ribbon_mesh("Emma_Crown_Ridge_%s_%02d"%(label,i),pts,W*.0045,D*.004,hairhi if i%3==0 else hairmat)
-        crown_ridge_count+=1
+hair_cap_vertex_count=0
+cap_clearance=0.0
 
 # Eight long front framing waves (four per side) run beside cheeks and over shoulders.
 for side,label in [(-1,"L"),(1,"R")]:
@@ -1026,7 +983,15 @@ for i in range(20):
     for t in [0,.14,.28,.42,.56,.70,.84,1.0]:
         z=lo.z+H*(.985-1.43*t)
         x=cx+W*(u*(.245+.105*t)+.014*math.sin(t*math.pi*2.1+phase))
-        y=hi.y+D*(.025+.075*t)+D*.012*math.sin(t*math.pi*2.0+phase)
+        # Follow the posterior skull envelope at the crown, then let each
+        # lock drift independently behind the neck instead of sharing one
+        # constant-Y curtain plane.
+        qx=u*(.245+.105*t)
+        qz=(z-(lo.z+hi.z)*.5)/(H*.54)
+        radial=max(0.0,1.0-qx*qx-qz*qz)
+        skull_back=mid_y+D*.43*math.sqrt(radial)
+        lower_fall=max(0.0,min(1.0,(lo.z+H*.34-z)/(H*.34)))
+        y=skull_back+D*(.035+.035*t+.045*lower_fall)+D*.018*math.sin(t*math.pi*2.0+phase)
         pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
     name="Emma_Rear_Flowing_Lock_%02d"%i
     cap_ribbon_mesh(name,pts,W*.020,D*.018,hairhi if i%5==0 else hairmat)
@@ -1034,15 +999,15 @@ for i in range(20):
 
 hair_cap_grid=rear_hair_points
 hair_cap_grid_rows=len(rear_hair_points); hair_cap_grid_cols=1
-hair_cap_created=(crown_cap_created and hair_lock_count==36 and front_hair_lock_count==8)
+hair_cap_created=(hair_lock_count==36 and front_hair_lock_count==8)
 hair_front_clearance=min(p.y for p in rear_hair_points)-front
 face_hair_y_min=front+hair_front_clearance
 hair_front_exclusion_threshold=D*.04
-if not hair_cap_created: raise RuntimeError("Crown cap, 36 rear locks or 8 front waves are incomplete")
+if not hair_cap_created: raise RuntimeError("36 rear/side locks or 8 front waves are incomplete")
 if hair_lock_count!=36 or rear_lock_count!=20: raise RuntimeError("Curved hair-lock generation is incomplete")
 if front_hair_min_abs_x<=W*.27: raise RuntimeError("Front waves intrude into the central facial feature zone")
-if hair_surface_samples<hair_cap_vertex_count: raise RuntimeError("Crown cap scalp-fit audit missed vertices")
-if hair_surface_clearance_min<D*.014: raise RuntimeError("Crown cap penetrates the scalp surface")
+# Crown-cap projection is intentionally disabled; only actual BVH-fitted scalp details are audited.
+if hair_surface_samples and hair_surface_clearance_min<D*.014: raise RuntimeError("Scalp-fitted hair geometry penetrates the scalp surface")
 if not math.isfinite(hair_front_clearance) or hair_front_clearance<=hair_front_exclusion_threshold:
     raise RuntimeError("Rear hair volume does not maintain clearance behind the character")
 if rear_lock_count!=20: raise RuntimeError("Posterior flowing hair ridges are incomplete")
@@ -1098,7 +1063,7 @@ bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=glb)
 reimported={o.name:o for o in bpy.data.objects}
 required=[
- "Emma_Crown_Hair_Cap","Emma_Front_Wave_L_00","Emma_Front_Wave_R_00",
+ "Emma_Front_Wave_L_00","Emma_Front_Wave_R_00",
  "Emma_Rear_Flowing_Lock_00","Emma_Eyeball_L","Emma_Eyeball_R","Emma_Iris_L","Emma_Iris_R",
  "Emma_Pupil_L","Emma_Pupil_R","Emma_Ear_L","Emma_Ear_R","Emma_Mouth_Cavity"
 ]
@@ -1157,8 +1122,8 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":hair_cap_created,"crown_cap_created":crown_cap_created,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"rounded_crown_cap_with_36_tapered_volumetric_S_wave_locks_and_8_front_face_framing_waves",
- "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
+ "required_feature_objects":len(required),"hair_mantle_created":False,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"36 tapered volumetric locks without detached crown cap; posterior paths follow skull envelope and vary independently",
+ "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":False,
  "scalp_surface_clearance_min_local":hair_surface_clearance_min,"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "mesh_feature_objects":len(mesh_features),
@@ -1168,8 +1133,8 @@ roundtrip={
 acceptance={
  "legacy_hair_removal":{"passed":connected_scalp_reconstruction["passed"] and (hair_removed_face_count+connected_scalp_reconstruction["removed_connected_faces"])>=50,"removed_vertices":hair_removed_vertex_count,"removed_faces":hair_removed_face_count+connected_scalp_reconstruction["removed_connected_faces"],"removed_components":hair_removed_component_count+(1 if connected_scalp_reconstruction["passed"] else 0),"bun_vertices_projected":0,"head_faces_tested":head_face_count,"four_view_visual_confirmation":False,"connected_bun_surface_physically_deleted":connected_scalp_reconstruction["passed"],
  "connected_bun_surface_occluded_by_replacement_mantle":False,
- "connected_bun_surface_occlusion_candidate_created":hair_cap_created,
- "connected_scalp_patch_reconstructed":connected_scalp_reconstruction["passed"],"connected_scalp_reconstruction":connected_scalp_reconstruction,"curved_replacement_hair_cap_created":hair_cap_created},
+ "connected_bun_surface_occlusion_candidate_created":False,
+ "connected_scalp_patch_reconstructed":connected_scalp_reconstruction["passed"],"connected_scalp_reconstruction":connected_scalp_reconstruction,"curved_replacement_hair_cap_created":False},
  "facial_surface_integration":{"passed":integrated_surface_passed,"method":"Continuous char1 head-surface sculpt for eyelids, nasal bridge/tip and lips; detached skin-coloured lid/lip pieces removed.","integrated_vertex_influence":integrated_surface_metrics,"max_surface_displacement_local":integrated_surface_max_delta,"limitations":"Eyeballs and iris/pupil optics remain separate optical geometry by design; no Boolean union of eye optics with skin is claimed."},
  "reference_likeness":{"passed":False,"reason":"Four views are rendered, but no calibrated landmark comparison against the supplied Emma reference image has been run."},
  "production_approved":False
@@ -1179,8 +1144,8 @@ report={
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),"source_mesh_object_inventory":source_mesh_object_inventory,
  "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 independent tapered volumetric S-wave locks behind the head plus 8 transition locks and 8 front framing waves",
- "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
- "legacy_bun_occlusion_candidate":hair_cap_created,"curved_replacement_cap_created":hair_cap_created,"cap_vertices":hair_cap_vertex_count,
+ "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
+ "legacy_bun_occlusion_candidate":False,"curved_replacement_cap_created":False,"cap_vertices":0,
  "scalp_clearance_min_local":hair_surface_clearance_min,
  "scalp_clearance_samples":hair_surface_samples,
  "scalp_clearance_corrections":hair_surface_corrections},
@@ -1192,7 +1157,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "A connected posterior UV hair patch is removed only when it forms one closed manifold boundary; the scalp opening is filled and audited without deleting skin vertices. If the classifier is inconclusive, the source geometry is retained.",
-  "Generated hair uses a scalp-fitted crown cap, 36 separate tapered volumetric S-wave locks, and 8 long front framing waves. Four-view review remains mandatory.",
+  "Detached crown cap and radial ridges are disabled because they produced a helmet-like shell. The candidate retains 36 tapered side/rear locks and 8 front framing waves; four-view review remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior patch is fitted inward with boundary vertices fixed, preserving the skinned scalp topology.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
