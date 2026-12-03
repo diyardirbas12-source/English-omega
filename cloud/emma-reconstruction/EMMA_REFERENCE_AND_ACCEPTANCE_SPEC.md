@@ -67,3 +67,7 @@ Keep the Android application package separate from large model weights. Publish 
 - No claim of facial Shape Keys until the exported GLB morph target list is inspected.
 - No claim of lip-sync accuracy until on-device timing measurements are attached.
 - No claim of model inclusion until APK contents and model hashes are verified.
+
+## Reference confirmation — 2026-12-04
+
+The user re-supplied the four-view 1536 x 864 reference sheet. It confirms the existing manually measured panel boundaries (408, 802, 1174 px) and the existing frontal, three-quarter, profile, and rear landmark guide in `emma-reference-landmarks.json`. Treat this exact sheet as the authoritative visual target for the next candidate review. The visual review must compare all four views; the manually estimated landmarks are guidance, not ground-truth measurements. Preserve the reference's long, loose, chestnut S-wave hair with no bun or ponytail, blue-green eyes, softly oval face, and black short-sleeve top. Do not approve the candidate solely because geometry generation or GLB round-trip checks pass.
