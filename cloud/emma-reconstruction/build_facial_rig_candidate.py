@@ -127,12 +127,58 @@ add_shape("mouthStretchRight", smile(1))
 add_shape("upperLipRaise", lambda p,h,f:(0,0,sz*.012*gauss(p.x,p.z,cx,mouth_z+sz*.035,sx*.22,sz*.04)*h*f))
 add_shape("lowerLipDepress", lambda p,h,f:(0,0,-sz*.012*gauss(p.x,p.z,cx,mouth_z-sz*.035,sx*.22,sz*.04)*h*f))
 add_shape("lipPress", close_mouth)
-for n in ["viseme_sil","viseme_PP"]: add_shape(n, close_mouth)
-for n in ["viseme_FF","viseme_TH"]: add_shape(n, lambda p,h,f:(0,0,sz*.008*mouth_mask(p)*h*f))
-for n in ["viseme_DD","viseme_nn","viseme_SS","viseme_CH","viseme_kk","viseme_RR"]: add_shape(n, lambda p,h,f:(0,-sz*.004*mouth_mask(p)*h*f,0))
-for n in ["viseme_aa"]: add_shape(n, open_mouth)
-for n in ["viseme_E","viseme_I"]: add_shape(n, smile(1))
-for n in ["viseme_O","viseme_U"]: add_shape(n, round_lips)
+# Give each viseme a distinct geometric signature. The earlier prototype
+# reused identical callbacks for several phonemes, which created nominally
+# different keys with indistinguishable mouth poses.
+def viseme_ff(p, hw, fw):
+    m=mouth_mask(p)*hw*fw
+    upper=gauss(p.x,p.z,cx,mouth_z+sz*.028,sx*.20,sz*.035)
+    lower=gauss(p.x,p.z,cx,mouth_z-sz*.030,sx*.20,sz*.035)
+    return (0,-sz*.010*m,sz*.018*upper*m-sz*.006*lower*m)
+def viseme_th(p, hw, fw):
+    m=mouth_mask(p)*hw*fw
+    center=gauss(p.x,p.z,cx,mouth_z,sx*.10,sz*.035)
+    return (0,-sz*.014*m,sz*.012*center*m)
+def viseme_dd(p, hw, fw):
+    m=mouth_mask(p)*hw*fw
+    upper=gauss(p.x,p.z,cx,mouth_z+sz*.018,sx*.18,sz*.028)
+    lower=gauss(p.x,p.z,cx,mouth_z-sz*.018,sx*.18,sz*.028)
+    return (0,-sz*.006*m,sz*.010*(lower-upper)*m)
+def viseme_narrow(p, hw, fw, amount):
+    m=mouth_mask(p)*hw*fw
+    side=gauss(p.x,p.z,cx,mouth_z,sx*.24,sz*.05)
+    return (-math.copysign(sx*.010*amount*(p.x-cx),p.x-cx)*m,
+            -sz*.006*amount*m,0)
+def viseme_round(p, hw, fw, amount):
+    m=mouth_mask(p)*hw*fw
+    radial=gauss(p.x,p.z,cx,mouth_z,sx*.20,sz*.06)
+    return (0,-sz*.010*amount*radial*m,sz*.004*amount*radial*m)
+def viseme_aa(p, hw, fw):
+    dx,dy,dz=open_mouth(p,hw,fw)
+    return (dx,dy*1.12,dz*1.18)
+def viseme_e(p, hw, fw):
+    dx,dy,dz=smile(1)(p,hw,fw)
+    return (dx*1.12,dy,dz*.72)
+def viseme_i(p, hw, fw):
+    dx,dy,dz=smile(1)(p,hw,fw)
+    return (dx*1.35,dy*1.15,dz*.48)
+def viseme_o(p, hw, fw): return viseme_round(p,hw,fw,1.0)
+def viseme_u(p, hw, fw): return viseme_round(p,hw,fw,1.45)
+add_shape("viseme_sil", close_mouth)
+add_shape("viseme_PP", lambda p,h,f:(0,-sz*.010*mouth_mask(p)*h*f,0))
+add_shape("viseme_FF", viseme_ff)
+add_shape("viseme_TH", viseme_th)
+add_shape("viseme_DD", viseme_dd)
+add_shape("viseme_nn", lambda p,h,f:(0,-sz*.003*mouth_mask(p)*h*f,sz*.003*mouth_mask(p)*h*f))
+add_shape("viseme_SS", lambda p,h,f:viseme_narrow(p,h,f,.75))
+add_shape("viseme_CH", lambda p,h,f:viseme_narrow(p,h,f,1.15))
+add_shape("viseme_kk", lambda p,h,f:(0,-sz*.008*mouth_mask(p)*h*f,-sz*.006*mouth_mask(p)*h*f))
+add_shape("viseme_RR", lambda p,h,f:(0,-sz*.005*mouth_mask(p)*h*f,sz*.006*mouth_mask(p)*h*f))
+add_shape("viseme_aa", viseme_aa)
+add_shape("viseme_E", viseme_e)
+add_shape("viseme_I", viseme_i)
+add_shape("viseme_O", viseme_o)
+add_shape("viseme_U", viseme_u)
 add_shape("eyeBlinkLeft", blink(-1,1))
 add_shape("eyeBlinkRight", blink(1,1))
 add_shape("eyeSquintLeft", blink(-1,.45))
