@@ -1078,8 +1078,8 @@ missing_front_hair_locks=[n for n in front_hair_lock_names if n not in reimporte
 if missing_front_hair_locks:
     raise RuntimeError("GLB round-trip lost front framing hair locks: "+", ".join(missing_front_hair_locks))
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
-if len(mesh_features)<13:
-    raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import")
+if len(mesh_features)<12:
+    raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import; expected at least 12 without detached crown cap")
 for n in required:
     obj=reimported[n]
     if obj.type!="MESH":
@@ -1124,7 +1124,7 @@ roundtrip={
  "feature_world_bounds":feature_world_bounds,
  "required_feature_objects":len(required),"hair_mantle_created":False,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"36 tapered volumetric locks without detached crown cap; posterior paths follow skull envelope and vary independently",
  "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":False,
- "scalp_surface_clearance_min_local":hair_surface_clearance_min,"scalp_surface_vertex_samples":hair_surface_samples,
+ "scalp_surface_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "mesh_feature_objects":len(mesh_features),
  "missing_objects":missing,
@@ -1146,7 +1146,7 @@ report={
  "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"20 independent tapered volumetric S-wave locks behind the head plus 8 transition locks and 8 front framing waves",
  "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "legacy_bun_occlusion_candidate":False,"curved_replacement_cap_created":False,"cap_vertices":0,
- "scalp_clearance_min_local":hair_surface_clearance_min,
+ "scalp_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),
  "scalp_clearance_samples":hair_surface_samples,
  "scalp_clearance_corrections":hair_surface_corrections},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
