@@ -17,13 +17,45 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || github.ref_name }}
+      - name: Require visually approved Emma production asset
+        if: ${{ github.event_name == 'workflow_run' || github.ref_name == 'emma-cloud-pipeline' || github.head_ref == 'emma-cloud-pipeline' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, sys
+          manifest_path = pathlib.Path("docs/emma-assets/production-visual-approval.json")
+          asset_path = pathlib.Path("app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb")
+          if not manifest_path.is_file():
+              raise SystemExit("VISUAL BUILD FAILED: missing production-visual-approval.json; no visual approval can be assumed.")
+          if not asset_path.is_file() or asset_path.stat().st_size < 100_000:
+              raise SystemExit("VISUAL BUILD FAILED: missing/invalid approved emma-production.glb asset.")
+          data = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if data.get("status") != "APPROVED":
+              raise SystemExit("VISUAL BUILD FAILED: Emma visual approval status is not APPROVED.")
+          digest = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+          if data.get("candidate_sha256") != digest:
+              raise SystemExit("VISUAL BUILD FAILED: visual approval does not match the exact GLB being packaged.")
+          if not data.get("reviewer") or not data.get("reviewed_at"):
+              raise SystemExit("VISUAL BUILD FAILED: visual reviewer and review date are required.")
+          views = data.get("four_view_review", {})
+          required = ("front", "three_quarter", "profile", "rear")
+          for view in required:
+              item = views.get(view, {})
+              if item.get("approved") is not True:
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} view has not been approved.")
+              for metric in ("likeness_score", "hair_score", "silhouette_score"):
+                  value = item.get(metric)
+                  if not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0 or value < 0.85:
+                      raise SystemExit(f"VISUAL BUILD FAILED: {view}.{metric} must be >= 0.85; got {value!r}.")
+          print("Visual approval verified against the exact Emma GLB; all four views passed.")
+          PY
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -52,7 +84,7 @@ jobs:
           node-version: "22"
       - name: Run PWA and Android asset smoke tests
         env:
-          REQUIRE_EMMA_HEAD_ASSET: ${{ github.event_name == 'workflow_run' && '1' || '0' }}
+          REQUIRE_EMMA_HEAD_ASSET: ${{ github.event_name == 'workflow_run' || github.ref_name == 'emma-cloud-pipeline' || github.head_ref == 'emma-cloud-pipeline' && '1' || '0' }}
         run: node docs/tests/smoke.mjs
       - name: Build debug APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
