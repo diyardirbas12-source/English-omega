@@ -901,7 +901,7 @@ def cap_ribbon_mesh(name,points,width,depth,material):
     """Create a closed tapered volumetric lock along a 3D centerline."""
     centers=[Vector(p) for p in points]
     if len(centers)<4: raise RuntimeError("Hair lock needs at least four samples: "+name)
-    verts=[]; faces=[]; sides=10
+    verts=[]; faces=[]; sides=12
     for i,center in enumerate(centers):
         tangent=(centers[min(i+1,len(centers)-1)]-centers[max(i-1,0)]).normalized()
         normal=Vector((0,1,0))
@@ -909,7 +909,7 @@ def cap_ribbon_mesh(name,points,width,depth,material):
         if side.length<1e-5: side=tangent.cross(Vector((1,0,0)))
         side.normalize(); normal=tangent.cross(side).normalized()
         if normal.y<0: normal.negate()
-        taper=.055+.945*(max(0.0,math.sin(math.pi*(i+.5)/len(centers)))**.42)
+        taper=.025+.975*(max(0.0,math.sin(math.pi*(i+.5)/len(centers)))**.30)
         for j in range(sides):
             a=2*math.pi*j/sides
             p=center+side*(math.cos(a)*width*taper)+normal*(math.sin(a)*depth*taper)
@@ -941,14 +941,14 @@ for side,label in [(-1,"L"),(1,"R")]:
     for i in range(4):
         phase=i*.78; spread=(i-1.5)*.022; pts=[]
         for t in [0,.14,.30,.46,.62,.78,.92,1.0]:
-            z=lo.z+H*(.875-1.22*t)
-            lateral=.34+.17*t+spread+.018*math.sin(t*math.pi*2.15+phase)
+            z=lo.z+H*(.84-1.12*t)
+            lateral=.31+.16*t+spread+.026*math.sin(t*math.pi*2.0+phase)
             x=cx+side*W*lateral
             y=front+D*(.075+.13*t)+D*.012*math.sin(t*math.pi*2.0+phase)
             pts.append(Vector((x,y,z)))
             front_hair_min_abs_x=min(front_hair_min_abs_x,abs(x-cx))
         name="Emma_Front_Wave_%s_%02d"%(label,i)
-        cap_ribbon_mesh(name,pts,W*(.0125+.001*(i%2)),D*.010,hairhi if i==1 else hairmat)
+        cap_ribbon_mesh(name,pts,W*(.019+.002*(i%2)),D*.015,hairhi if i==1 else hairmat)
         front_hair_lock_names.append(name); front_hair_lock_count+=1
 
 # Eight transition locks bridge the temporal sides into the rear cascade.
@@ -981,20 +981,22 @@ for side,label in [(-1,"L"),(1,"R")]:
 for i in range(20):
     u=-.88+1.76*i/19; phase=i*.43; pts=[]
     for t in [0,.14,.28,.42,.56,.70,.84,1.0]:
-        z=lo.z+H*(.985-1.43*t)
-        x=cx+W*(u*(.245+.105*t)+.014*math.sin(t*math.pi*2.1+phase))
-        # Follow the posterior skull envelope at the crown, then let each
-        # lock drift independently behind the neck instead of sharing one
-        # constant-Y curtain plane.
-        qx=u*(.245+.105*t)
+        z=lo.z+H*(.91-1.36*t)
+        # Wider, offset clumps start at the posterior crown and fall in
+        # distinct S-curves. The lower section transitions behind the neck,
+        # rather than collapsing onto a flat curtain or entering the torso.
+        lateral=u*(.205+.135*t)+.030*math.sin(t*math.pi*2.0+phase)
+        x=cx+W*lateral
+        qx=lateral
         qz=(z-(lo.z+hi.z)*.5)/(H*.54)
         radial=max(0.0,1.0-qx*qx-qz*qz)
         skull_back=mid_y+D*.43*math.sqrt(radial)
         lower_fall=max(0.0,min(1.0,(lo.z+H*.34-z)/(H*.34)))
-        y=skull_back+D*(.035+.035*t+.045*lower_fall)+D*.018*math.sin(t*math.pi*2.0+phase)
+        posterior_fall=hi.y+D*(.035+.055*t)
+        y=(1.0-lower_fall)*skull_back+lower_fall*posterior_fall+D*.035*math.sin(t*math.pi*2.0+phase)
         pts.append(Vector((x,y,z))); rear_hair_points.append(Vector((x,y,z)))
     name="Emma_Rear_Flowing_Lock_%02d"%i
-    cap_ribbon_mesh(name,pts,W*.020,D*.018,hairhi if i%5==0 else hairmat)
+    cap_ribbon_mesh(name,pts,W*.032,D*.026,hairhi if i%5==0 else hairmat)
     hair_lock_names.append(name); hair_lock_count+=1
 
 hair_cap_grid=rear_hair_points
