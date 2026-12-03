@@ -88,7 +88,7 @@ jobs:
           python3 -m json.tool docs/emma-assets/emma-head-detail-report.json >/dev/null
           for VIEW in front three-quarter profile rear; do test -s "docs/emma-assets/emma-head-detail-${VIEW}.png"; done
           python3 - <<'PY'
-          import json
+          import hashlib, json, pathlib
           d=json.load(open("docs/emma-assets/emma-head-detail-report.json",encoding="utf-8"))
           assert d["head_vertices_permanently_sculpted"] > 100
           assert d["facial_detail_objects"] >= 15
@@ -128,6 +128,25 @@ jobs:
               assert scalp.get("created_scalp_faces", 0) > 0, scalp
               assert scalp.get("boundary_loop_count") == 1, scalp
           a=d["acceptance"]
+          # A programmatically generated candidate is never visually approved by itself.
+          # Require an explicit four-view review bound to the exact candidate bytes.
+          candidate=pathlib.Path("docs/emma-assets/emma-head-detail-candidate.glb")
+          manifest_path=pathlib.Path("docs/emma-assets/production-visual-approval.json")
+          visual_ok=False
+          if candidate.is_file() and manifest_path.is_file():
+              manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+              digest=hashlib.sha256(candidate.read_bytes()).hexdigest()
+              visual_ok=(manifest.get("status")=="APPROVED"
+                         and manifest.get("candidate_sha256")==digest
+                         and bool(manifest.get("reviewer"))
+                         and bool(manifest.get("reviewed_at")))
+              views=manifest.get("four_view_review",{})
+              for view in ("front","three_quarter","profile","rear"):
+                  item=views.get(view,{})
+                  visual_ok=visual_ok and item.get("approved") is True
+                  for metric in ("likeness_score","hair_score","silhouette_score"):
+                      value=item.get(metric)
+                      visual_ok=visual_ok and isinstance(value,(int,float)) and 0.85 <= value <= 1.0
           approved=(
             a["legacy_hair_removal"]["passed"]
             and a["legacy_hair_removal"]["removed_faces"] >= 50
@@ -136,6 +155,7 @@ jobs:
             and a["facial_surface_integration"]["passed"]
             and a["reference_likeness"]["passed"]
             and a["production_approved"]
+            and visual_ok
           )
           with open("docs/emma-assets/production-approval-status.txt","w") as f:
               f.write("APPROVED\n" if approved else "BLOCKED_PENDING_VALIDATION\n")
