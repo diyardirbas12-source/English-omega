@@ -253,6 +253,26 @@ zero_morphs=[name for name,m in morph_report.items() if m["moved_vertices"] == 0
 if zero_morphs:
     raise RuntimeError("Zero-displacement facial morphs: "+", ".join(zero_morphs))
 
+# Detect aliases: two differently named visemes must not export identical vertex
+# poses. This catches the previous implementation where several phonemes shared
+# the same callback and therefore produced no real articulation distinction.
+viseme_names=["viseme_sil","viseme_PP","viseme_FF","viseme_TH","viseme_DD",
+              "viseme_nn","viseme_SS","viseme_CH","viseme_kk","viseme_RR",
+              "viseme_aa","viseme_E","viseme_I","viseme_O","viseme_U"]
+viseme_distinctness={}
+keys=mesh.data.shape_keys.key_blocks
+for i,left_name in enumerate(viseme_names):
+    left=keys.get(left_name)
+    if left is None: raise RuntimeError("Missing viseme for distinctness audit: "+left_name)
+    for right_name in viseme_names[i+1:]:
+        right=keys.get(right_name)
+        if right is None: raise RuntimeError("Missing viseme for distinctness audit: "+right_name)
+        max_pose_delta=max((left.data[v].co-right.data[v].co).length
+                           for v in range(len(mesh.data.vertices)))
+        viseme_distinctness[left_name+"__"+right_name]=max_pose_delta
+        if max_pose_delta<=1e-6:
+            raise RuntimeError("Viseme alias detected: "+left_name+" and "+right_name)
+
 # Export a separate candidate; never overwrite the generic production fallback.
 candidate=os.path.join(out_dir,"emma-facial-rig-candidate.glb")
 bpy.ops.object.select_all(action="SELECT")
@@ -370,6 +390,8 @@ report={
  "candidate_bytes":os.path.getsize(candidate),
  "shape_keys":names,
  "morph_metrics":morph_report,
+ "viseme_distinctness_max_pose_delta":viseme_distinctness,
+ "viseme_alias_count":sum(1 for delta in viseme_distinctness.values() if delta<=1e-6),
  "zero_displacement_morphs":zero_morphs,
  "four_view_previews":[
   "emma-facial-view-front.png",
