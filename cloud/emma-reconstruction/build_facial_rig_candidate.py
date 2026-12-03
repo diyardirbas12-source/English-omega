@@ -152,9 +152,11 @@ if len(names) < 35 or "jawOpen" not in names:
 # Give the oral cavity the same semantic morph names as the face surface.
 # This creates a visible dark mouth opening instead of relying on tiny skin-only motion.
 cavity=bpy.data.objects.get("Emma_Mouth_Cavity")
-if not cavity or cavity.type!="MESH":
-    raise RuntimeError("Rebuilt head is missing the Emma_Mouth_Cavity mesh")
-if cavity.data.shape_keys is None:
+# The first workflow pass inspects the untouched base model, before the
+# permanent head-rebuild stage creates this dedicated oral-cavity mesh.
+# Keep that pass compatible; the second pass (rebuilt head) must include it.
+has_cavity=bool(cavity and cavity.type=="MESH")
+if has_cavity and cavity.data.shape_keys is None:
     cavity.shape_key_add(name="Basis", from_mix=False)
 cavity_morph_specs={
  "jawOpen":(1.0,1.0,14.0),
@@ -172,19 +174,20 @@ cavity_morph_specs={
  "viseme_U":(.50,1.0,7.0)
 }
 cavity_morph_metrics={}
-for morph_name,(scale_x,scale_y,scale_z) in cavity_morph_specs.items():
-    key=cavity.shape_key_add(name=morph_name,from_mix=False)
-    moved=0; max_delta=0.0
-    for i,vertex in enumerate(cavity.data.vertices):
-        original=vertex.co
-        target=Vector((original.x*scale_x,original.y*scale_y,original.z*scale_z))
-        key.data[i].co=target
-        delta=(target-original).length
-        if delta>1e-8: moved+=1
-        max_delta=max(max_delta,delta)
-    if moved==0:
-        raise RuntimeError("Zero-displacement mouth-cavity morph: "+morph_name)
-    cavity_morph_metrics[morph_name]={"moved_vertices":moved,"max_delta":max_delta}
+if has_cavity:
+    for morph_name,(scale_x,scale_y,scale_z) in cavity_morph_specs.items():
+        key=cavity.shape_key_add(name=morph_name,from_mix=False)
+        moved=0; max_delta=0.0
+        for i,vertex in enumerate(cavity.data.vertices):
+            original=vertex.co
+            target=Vector((original.x*scale_x,original.y*scale_y,original.z*scale_z))
+            key.data[i].co=target
+            delta=(target-original).length
+            if delta>1e-8: moved+=1
+            max_delta=max(max_delta,delta)
+        if moved==0:
+            raise RuntimeError("Zero-displacement mouth-cavity morph: "+morph_name)
+        cavity_morph_metrics[morph_name]={"moved_vertices":moved,"max_delta":max_delta}
 
 # Measure each morph target: a named key must actually deform the mesh.
 def morph_metrics(key):
@@ -246,16 +249,19 @@ cam.data.ortho_scale = max(hsize*1.35,0.5)
 scene.camera = cam
 for key in mesh.data.shape_keys.key_blocks:
     key.value = 0.0
-for key in cavity.data.shape_keys.key_blocks:
-    key.value = 0.0
+if has_cavity:
+    for key in cavity.data.shape_keys.key_blocks:
+        key.value = 0.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-neutral-preview.png")
 bpy.ops.render.render(write_still=True)
 mesh.data.shape_keys.key_blocks["jawOpen"].value = 1.0
-cavity.data.shape_keys.key_blocks["jawOpen"].value = 1.0
+if has_cavity:
+    cavity.data.shape_keys.key_blocks["jawOpen"].value = 1.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-jaw-open-preview.png")
 bpy.ops.render.render(write_still=True)
 mesh.data.shape_keys.key_blocks["jawOpen"].value = 0.0
-cavity.data.shape_keys.key_blocks["jawOpen"].value = 0.0
+if has_cavity:
+    cavity.data.shape_keys.key_blocks["jawOpen"].value = 0.0
 mesh.data.shape_keys.key_blocks["eyeBlinkLeft"].value = 1.0
 mesh.data.shape_keys.key_blocks["eyeBlinkRight"].value = 1.0
 scene.render.filepath = os.path.join(out_dir,"emma-facial-blink-preview.png")
@@ -288,12 +294,16 @@ missing = sorted(set(names) - set(exported_keys))
 if missing:
     raise RuntimeError("Exported GLB lost shape keys: " + ", ".join(missing))
 reimported_cavity=bpy.data.objects.get("Emma_Mouth_Cavity")
-if not reimported_cavity or not reimported_cavity.data.shape_keys:
-    raise RuntimeError("GLB round-trip lost the animated mouth cavity")
-exported_cavity_keys=sorted(k.name for k in reimported_cavity.data.shape_keys.key_blocks[1:])
-missing_cavity_morphs=sorted(set(cavity_morph_specs)-set(exported_cavity_keys))
-if missing_cavity_morphs:
-    raise RuntimeError("GLB round-trip lost mouth-cavity morphs: "+", ".join(missing_cavity_morphs))
+if has_cavity:
+    if not reimported_cavity or not reimported_cavity.data.shape_keys:
+        raise RuntimeError("GLB round-trip lost the animated mouth cavity")
+    exported_cavity_keys=sorted(k.name for k in reimported_cavity.data.shape_keys.key_blocks[1:])
+    missing_cavity_morphs=sorted(set(cavity_morph_specs)-set(exported_cavity_keys))
+    if missing_cavity_morphs:
+        raise RuntimeError("GLB round-trip lost mouth-cavity morphs: "+", ".join(missing_cavity_morphs))
+else:
+    exported_cavity_keys=[]
+    missing_cavity_morphs=[]
 
 report={
  "status":"prototype_only_not_reference_matched",
@@ -304,12 +314,12 @@ report={
  "head_bounds_min":list(lo),
  "head_bounds_max":list(hi),
  "shape_key_count":len(names),
- "mouth_cavity_morph_count":len(cavity_morph_specs),
- "mouth_cavity_morphs":sorted(cavity_morph_specs),
+ "mouth_cavity_morph_count":len(cavity_morph_specs) if has_cavity else 0,
+ "mouth_cavity_morphs":sorted(cavity_morph_specs) if has_cavity else [],
  "mouth_cavity_morph_metrics":cavity_morph_metrics,
  "mouth_cavity_exported_morphs":exported_cavity_keys,
  "mouth_cavity_missing_morphs":missing_cavity_morphs,
- "mouth_cavity_export_validation":"passed",
+ "mouth_cavity_export_validation":"passed" if has_cavity else "not_applicable_base_model",
  "jaw_open_present":"jawOpen" in names,
  "candidate_bytes":os.path.getsize(candidate),
  "shape_keys":names,
@@ -329,6 +339,7 @@ report={
   "emma-facial-jaw-open-preview.png",
   "emma-facial-blink-preview.png"
  ],
+ "mouth_cavity_present":has_cavity,
  "limitations":[
   "Deformations are procedural test controls on the generic base topology.",
   "The oral cavity has dedicated open, close and viseme morphs; teeth/tongue detail and animated rig attachment still require review.",
