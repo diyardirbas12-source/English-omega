@@ -52,21 +52,8 @@ jobs:
           for VIEW in front rear left right head-front head-rear head-left head-right; do test -s "docs/emma-assets/emma-base-${VIEW}-preview.png"; done
           test -s docs/emma-assets/emma-blender-inspection.json
           python3 -m json.tool docs/emma-assets/emma-blender-inspection.json >/dev/null
-          blender --background --factory-startup --python cloud/emma-reconstruction/build_facial_rig_candidate.py
-          test -s docs/emma-assets/emma-facial-rig-candidate.glb
-          python3 -m json.tool docs/emma-assets/emma-facial-rig-candidate.json >/dev/null
-          for VIEW in front three-quarter profile rear; do test -s "docs/emma-assets/emma-facial-view-${VIEW}.png"; done
-          python3 - <<'PY'
-          import json
-          p="docs/emma-assets/emma-facial-rig-candidate.json"
-          d=json.load(open(p,encoding="utf-8"))
-          assert d["shape_key_count"] >= 35
-          assert d["export_validation"] == "passed"
-          assert not d["zero_displacement_morphs"], d["zero_displacement_morphs"]
-          assert len(d["four_view_previews"]) == 4
-          assert all(v["moved_vertices"] > 0 for v in d["morph_metrics"].values())
-          print("Facial morph deformation and four-view render checks passed")
-          PY
+          # The facial rig requires Emma_Mouth_Cavity, which is created only by
+          # the rebuilt-head stage below. Do not run it against the base GLB here.
 
       - name: Build isolated Emma proportion-sculpt candidate
         env:
