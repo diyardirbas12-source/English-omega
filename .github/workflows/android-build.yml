@@ -84,7 +84,7 @@ jobs:
           node-version: "22"
       - name: Run PWA and Android asset smoke tests
         env:
-          REQUIRE_EMMA_HEAD_ASSET: ${{ github.event_name == 'workflow_run' || github.ref_name == 'emma-cloud-pipeline' || github.head_ref == 'emma-cloud-pipeline' && '1' || '0' }}
+          REQUIRE_EMMA_HEAD_ASSET: ${{ (github.event_name == 'workflow_run' || github.ref_name == 'emma-cloud-pipeline' || github.head_ref == 'emma-cloud-pipeline') && '1' || '0' }}
         run: node docs/tests/smoke.mjs
       - name: Build debug APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
