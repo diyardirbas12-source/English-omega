@@ -11,6 +11,7 @@ on:
       - "cloud/emma-reconstruction/build_emma_head_detail_candidate.py"
       - "cloud/emma-reconstruction/emma-reference-landmarks.json"
       - "cloud/emma-reconstruction/EMMA_REFERENCE_AND_ACCEPTANCE_SPEC.md"
+      - "docs/emma-assets/production-visual-approval.json"
       - "docs/tests/smoke.mjs"
       - "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb"
   workflow_dispatch:
