@@ -211,3 +211,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: FAIL build unless Emma passes visual production acceptance
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATUS="docs/emma-assets/production-approval-status.txt"
+          if [[ ! -s "$STATUS" ]]; then
+            echo "VISUAL ACCEPTANCE FAILED: no production approval report was generated."
+            exit 1
+          fi
+          if ! grep -qx "APPROVED" "$STATUS"; then
+            echo "VISUAL ACCEPTANCE FAILED: Emma is not visually/reference approved."
+            echo "The candidate may be exported for diagnostics, but it is not a successful production build."
+            cat "$STATUS"
+            exit 1
+          fi
+          echo "Emma passed all required visual production acceptance gates."
+
