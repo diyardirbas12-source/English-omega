@@ -23,6 +23,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || github.ref_name }}
+      - name: Download diagnostics from the exact Emma Blender run
+        if: ${{ github.event_name == 'workflow_run' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: emma-inspection-diagnostics
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: docs/emma-assets/blender-diagnostics
       - name: Require visually approved Emma production asset
         shell: bash
         run: |
@@ -31,6 +39,26 @@ jobs:
           import hashlib, json, pathlib, re, sys
           manifest_path = pathlib.Path("docs/emma-assets/production-visual-approval.json")
           asset_path = pathlib.Path("app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb")
+          reports = list(pathlib.Path("docs/emma-assets/blender-diagnostics").rglob("emma-head-detail-report.json"))
+          if github_event := __import__("os").environ.get("GITHUB_EVENT_NAME") == "workflow_run":
+              if len(reports) != 1:
+                  raise SystemExit(f"VISUAL BUILD FAILED: expected exactly one Blender head report from the triggering run; found {len(reports)}.")
+              report = json.loads(reports[0].read_text(encoding="utf-8"))
+              acceptance = report.get("acceptance", {})
+              if report.get("status") != "approved_for_production":
+                  raise SystemExit("VISUAL BUILD FAILED: Blender report does not declare production approval.")
+              if acceptance.get("production_approved") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: Blender geometry report explicitly withholds production approval.")
+              if acceptance.get("reference_likeness", {}).get("passed") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: four-view likeness comparison against Emma reference has not passed.")
+              if acceptance.get("legacy_hair_removal", {}).get("four_view_visual_confirmation") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: legacy hair removal has not passed four-view visual confirmation.")
+              rear_hair = report.get("rear_hair", {})
+              if rear_hair.get("mantle_created") is not True or rear_hair.get("crown_cap_created") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: continuous fitted hair mantle/crown coverage is missing.")
+              candidates = list(reports[0].parent.glob("emma-head-detail-candidate.glb"))
+              if len(candidates) != 1 or hashlib.sha256(candidates[0].read_bytes()).hexdigest() != hashlib.sha256(asset_path.read_bytes()).hexdigest():
+                  raise SystemExit("VISUAL BUILD FAILED: packaged production GLB is not byte-identical to the visually approved Blender candidate.")
           if not manifest_path.is_file():
               raise SystemExit("VISUAL BUILD FAILED: missing production-visual-approval.json; no visual approval can be assumed.")
           if not asset_path.is_file() or asset_path.stat().st_size < 100_000:
