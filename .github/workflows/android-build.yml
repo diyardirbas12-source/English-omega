@@ -26,7 +26,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || github.ref_name }}
+          # Pin to the exact source commit that produced the Blender diagnostics.
+          # A branch name can advance between the Blender run and this downstream build.
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Reject unsuccessful Blender inspection run
+        if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' }}
+        shell: bash
+        run: |
+          echo "VISUAL BUILD FAILED: upstream Emma Blender run concluded with '${{ github.event.workflow_run.conclusion }}'."
+          exit 1
       - name: Download diagnostics from the exact Emma Blender run
         if: ${{ github.event_name == 'workflow_run' }}
         uses: actions/download-artifact@v4
