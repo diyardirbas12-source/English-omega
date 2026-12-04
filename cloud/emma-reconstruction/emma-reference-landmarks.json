@@ -111,7 +111,30 @@
     "hair_bottom": [
       190,
       663
-    ]
+    ],
+    "left_brow_center": [
+      148,
+      229
+    ],
+    "right_brow_center": [
+      257,
+      227
+    ],
+    "nose_bridge_midpoint": [
+      202,
+      267
+    ],
+    "face_height_reference": {
+      "top": [
+        202,
+        51
+      ],
+      "chin": [
+        202,
+        390
+      ],
+      "definition": "vertical head reference from center part to chin"
+    }
   },
   "three_quarter": {
     "eye_near": [
