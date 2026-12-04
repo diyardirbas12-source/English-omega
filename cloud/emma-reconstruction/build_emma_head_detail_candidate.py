@@ -1008,7 +1008,7 @@ hair_cap_created=(hair_lock_count==80 and front_hair_lock_count==8)
 hair_front_clearance=min(p.y for p in rear_hair_points)-front
 face_hair_y_min=front+hair_front_clearance
 hair_front_exclusion_threshold=D*.04
-if not hair_cap_created: raise RuntimeError("36 rear/side locks or 8 front waves are incomplete")
+if not hair_cap_created: raise RuntimeError("80 rear/side locks or 8 front waves are incomplete")
 if hair_lock_count!=80 or rear_lock_count!=64: raise RuntimeError("Layered hair-lock generation is incomplete")
 if front_hair_min_abs_x<=W*.27: raise RuntimeError("Front waves intrude into the central facial feature zone")
 # Crown-cap projection is intentionally disabled; only actual BVH-fitted scalp details are audited.
@@ -1162,7 +1162,7 @@ report={
  "glb_roundtrip_validation":roundtrip,
  "limitations":["Feature placements are proportional estimates from the reference landmark guide; no dense multi-view photogrammetric reconstruction was performed.",
  "A connected posterior UV hair patch is removed only when it forms one closed manifold boundary; the scalp opening is filled and audited without deleting skin vertices. If the classifier is inconclusive, the source geometry is retained.",
-  "Detached crown cap and radial ridges are disabled because they produced a helmet-like shell. The candidate retains 36 tapered side/rear locks and 8 front framing waves; four-view review remains mandatory.",
+  "Detached crown cap and radial ridges are disabled because they produced a helmet-like shell. The candidate currently contains 80 separate side/rear lock meshes and 8 front framing waves; no fitted crown mantle exists, so this is not a complete loose-hair reconstruction. Four-view review remains mandatory.",
  "Eight detached source-hair islands are removed; the connected posterior patch is fitted inward with boundary vertices fixed, preserving the skinned scalp topology.",
  "Facial feature meshes remain separate objects; watertight skin-to-feature blending and zero-intersection validation are not yet proven.",
  "Visual review is required; do not promote to production without checking intersections, shading and likeness."]
