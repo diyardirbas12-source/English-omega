@@ -98,10 +98,21 @@ jobs:
           bounds=d["head_bounds_local"]
           height=bounds["dimensions"][2]
           zmin=bounds["min"][2]
-          assert abs(fit["eye_center_spacing_local"]/bounds["dimensions"][0]-.41)<1e-6
-          assert abs((fit["eye_center_height_local"]-zmin)/height-.58)<1e-6
-          assert abs((fit["brow_height_local"]-zmin)/height-.66)<1e-6
-          assert abs((fit["mouth_center_height_local"]-zmin)/height-.34)<1e-6
+          ref=json.load(open("cloud/emma-reconstruction/emma-reference-landmarks.json",encoding="utf-8"))["front"]
+          top=float(ref["hair_part"][1]); chin=float(ref["chin"][1]); span=chin-top
+          fraction=lambda key:(chin-float(ref[key][1]))/span
+          eye_y=(float(ref["left_eye_center"][1])+float(ref["right_eye_center"][1]))*.5
+          expected_eye=(chin-eye_y)/span
+          face_x=[float(p[0]) for p in ref["face_outline"]]
+          expected_spacing=abs(float(ref["right_eye_center"][0])-float(ref["left_eye_center"][0]))/(max(face_x)-min(face_x))
+          expected_brow=(fraction("left_brow_center")+fraction("right_brow_center"))*.5
+          expected_nose=fraction("nose_tip")
+          expected_mouth=fraction("mouth_center")
+          assert abs(fit["eye_center_spacing_local"]/bounds["dimensions"][0]-expected_spacing)<1e-6
+          assert abs((fit["eye_center_height_local"]-zmin)/height-expected_eye)<1e-6
+          assert abs((fit["brow_height_local"]-zmin)/height-expected_brow)<1e-6
+          assert abs((fit["nose_tip_height_local"]-zmin)/height-expected_nose)<1e-6
+          assert abs((fit["mouth_center_height_local"]-zmin)/height-expected_mouth)<1e-6
           assert d["hair_lock_count"] == 80, d.get("hair_lock_count")
           assert d["glb_roundtrip_validation"].get("hair_mantle_created") is False
           assert d["glb_roundtrip_validation"].get("crown_cap_created") is False
