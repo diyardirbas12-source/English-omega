@@ -134,7 +134,15 @@
         390
       ],
       "definition": "vertical head reference from center part to chin"
-    }
+    },
+    "cheek_center": [
+      145,
+      304
+    ],
+    "jaw_center": [
+      145,
+      351
+    ]
   },
   "three_quarter": {
     "eye_near": [
