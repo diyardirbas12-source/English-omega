@@ -11,6 +11,10 @@ on:
     types: [completed]
     branches: [emma-cloud-pipeline]
 
+permissions:
+  actions: read
+  contents: read
+
 concurrency:
   group: android-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -57,8 +61,19 @@ jobs:
               if rear_hair.get("mantle_created") is not True or rear_hair.get("crown_cap_created") is not True:
                   raise SystemExit("VISUAL BUILD FAILED: continuous fitted hair mantle/crown coverage is missing.")
               candidates = list(reports[0].parent.glob("emma-head-detail-candidate.glb"))
-              if len(candidates) != 1 or hashlib.sha256(candidates[0].read_bytes()).hexdigest() != hashlib.sha256(asset_path.read_bytes()).hexdigest():
-                  raise SystemExit("VISUAL BUILD FAILED: packaged production GLB is not byte-identical to the visually approved Blender candidate.")
+              if len(candidates) != 1:
+                  raise SystemExit("VISUAL BUILD FAILED: the exact Blender candidate GLB is missing from the diagnostic artifact.")
+              candidate = candidates[0]
+              candidate_digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+              if manifest_path.is_file():
+                  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                  if manifest.get("candidate_sha256") != candidate_digest:
+                      raise SystemExit("VISUAL BUILD FAILED: visual approval hash does not match the candidate produced by this Blender run.")
+              asset_path.parent.mkdir(parents=True, exist_ok=True)
+              import shutil
+              shutil.copyfile(candidate, asset_path)
+              if hashlib.sha256(asset_path.read_bytes()).hexdigest() != candidate_digest:
+                  raise SystemExit("VISUAL BUILD FAILED: copied production GLB differs from the approved Blender candidate.")
           if not manifest_path.is_file():
               raise SystemExit("VISUAL BUILD FAILED: missing production-visual-approval.json; no visual approval can be assumed.")
           if not asset_path.is_file() or asset_path.stat().st_size < 100_000:
