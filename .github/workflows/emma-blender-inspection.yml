@@ -117,7 +117,7 @@ jobs:
           assert g.get("feature_bounds_within_character") is True, f"Facial geometry escaped character bounds: {g}"
           assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
           assert len(g["hair_lock_names"]) == d["hair_lock_count"]
-          assert g["rear_hair_lock_count"] == 20
+          assert g["rear_hair_lock_count"] == 64
           assert all(n in g["reimported_mesh_vertex_counts"] for n in g["hair_lock_names"])
           # A generated candidate is not the same as a production-approved model.
           # Keep the diagnostic build green when a human/reference gate is pending,
