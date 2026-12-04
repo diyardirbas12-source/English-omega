@@ -102,12 +102,12 @@ jobs:
           assert abs((fit["eye_center_height_local"]-zmin)/height-.58)<1e-6
           assert abs((fit["brow_height_local"]-zmin)/height-.66)<1e-6
           assert abs((fit["mouth_center_height_local"]-zmin)/height-.34)<1e-6
-          assert d["hair_lock_count"] == 36, d.get("hair_lock_count")
+          assert d["hair_lock_count"] == 80, d.get("hair_lock_count")
           assert d["glb_roundtrip_validation"].get("hair_mantle_created") is False
           assert d["glb_roundtrip_validation"].get("crown_cap_created") is False
           assert d["glb_roundtrip_validation"].get("front_hair_lock_count") == 8
           assert d["glb_roundtrip_validation"].get("hair_curtain_created") is False
-          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 36
+          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 80
           assert len(d["glb_roundtrip_validation"]["front_hair_lock_names"]) == 8
           g=d["glb_roundtrip_validation"]
           assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
