@@ -13,6 +13,24 @@ from mathutils.bvhtree import BVHTree
 SRC=os.environ.get("EMMA_GLB","app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb")
 OUT=os.environ.get("EMMA_OUT","docs/emma-assets")
 os.makedirs(OUT,exist_ok=True)
+REFERENCE_PATH=os.path.join(os.path.dirname(__file__),"emma-reference-landmarks.json")
+with open(REFERENCE_PATH,encoding="utf-8") as rf:
+    reference_landmarks=json.load(rf)
+front_reference=reference_landmarks["front"]
+reference_top_y=float(front_reference["hair_part"][1])
+reference_chin_y=float(front_reference["chin"][1])
+reference_vertical_span=reference_chin_y-reference_top_y
+if reference_vertical_span<=0:
+    raise RuntimeError("Invalid Emma reference vertical landmarks")
+def reference_z_fraction(point_name):
+    y=float(front_reference[point_name][1])
+    return max(0.0,min(1.0,(reference_chin_y-y)/reference_vertical_span))
+eye_reference_y=(float(front_reference["left_eye_center"][1])+float(front_reference["right_eye_center"][1]))*.5
+eye_reference_fraction=(reference_chin_y-eye_reference_y)/reference_vertical_span
+eye_spacing_reference=abs(float(front_reference["right_eye_center"][0])-float(front_reference["left_eye_center"][0]))
+face_outline_x=[float(p[0]) for p in front_reference["face_outline"]]
+face_width_reference=max(face_outline_x)-min(face_outline_x)
+eye_spacing_fraction=eye_spacing_reference/face_width_reference
 bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=SRC)
 # Remove only the confirmed stray import artifact: tiny unrigged, unparented,
@@ -664,7 +682,7 @@ def front_weight(v):
     except RuntimeError: return 0.0
     depth=max(0.0,min(1.0,1.0-(v.co.y-front)/(D*.43)))
     return hw*depth*depth
-eye_z_local=lo.z+H*.58
+eye_z_local=lo.z+H*eye_reference_fraction
 eye_dx_local=W*.18
 for v in head_mesh.data.vertices:
     w=front_weight(v)
@@ -842,7 +860,7 @@ def hair_lock_mesh(name,points,width,depth,material,approach=(0,1,0)):
     for poly in data.polygons: poly.use_smooth=True
     return obj
 # Facial feature placement in local mesh coordinates; negative Y is the face.
-eye_z=lo.z+H*.58; eye_dx=W*.205; eye_y=front+D*.022
+eye_z=lo.z+H*eye_reference_fraction; eye_dx=W*eye_spacing_fraction*.5; eye_y=front+D*.022
 created=[]
 for side,label in [(-1,"L"),(1,"R")]:
     ex=cx+side*eye_dx
@@ -853,7 +871,10 @@ for side,label in [(-1,"L"),(1,"R")]:
 # Nose shape is integrated into the original head mesh by the permanent
 # vertex sculpt above. Do not add detached skin-coloured nose primitives.
 # Lips as two shaped curves; center fuller lower lip.
-mz=lo.z+H*.34; my=front-D*.004
+mouth_z_fraction=reference_z_fraction("mouth_center")
+nose_z_fraction=reference_z_fraction("nose_tip")
+brow_z_fraction=(reference_z_fraction("left_brow_center")+reference_z_fraction("right_brow_center"))*.5
+mz=lo.z+H*mouth_z_fraction; my=front-D*.004
 upper=[]; lower=[]
 for t in range(9):
     u=-1+2*t/8; x=cx+u*W*.105
@@ -871,7 +892,7 @@ mouth_cavity_y=mouth_surface_y-D*.004
 created.append(uv("Emma_Mouth_Cavity",(cx,mouth_cavity_y,mz),
                   (W*.095,D*.0035,H*.0045),dark,40,20))
 # Ears: subtle side ellipsoids, positioned within head width.
-ear_z=lo.z+H*.56
+ear_z=lo.z+H*(eye_reference_fraction*.88)
 for side,label in [(-1,"L"),(1,"R")]:
     created.append(uv("Emma_Ear_"+label,(cx+side*W*.47,(lo.y+hi.y)*.5,ear_z),(W*.045,D*.060,H*.095),skin))
 # Build a surface-conforming hair system. The old bun is connected to the
@@ -1156,7 +1177,7 @@ report={
  "scalp_clearance_corrections":hair_surface_corrections},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
  "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
- "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*.41,"eye_center_height_local":lo.z+H*.58,"brow_height_local":lo.z+H*.66,"mouth_center_height_local":lo.z+H*.34,"chin_height_local":lo.z+H*.17,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","image_space_rmse":None,"status":"proportional_landmark_guidance_only_not_pixel_verified"},
+ "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*eye_spacing_fraction,"eye_center_height_local":lo.z+H*eye_reference_fraction,"brow_height_local":lo.z+H*brow_z_fraction,"nose_tip_height_local":lo.z+H*nose_z_fraction,"mouth_center_height_local":lo.z+H*mouth_z_fraction,"chin_height_local":lo.z,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","reference_landmark_fractions":{"eye":eye_reference_fraction,"brow":brow_z_fraction,"nose_tip":nose_z_fraction,"mouth":mouth_z_fraction,"eye_spacing_over_face_width":eye_spacing_fraction},"image_space_rmse":None,"status":"measured_reference_landmark_ratios_applied; pixel-space render registration and visual review still required"},
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
  "glb_roundtrip_validation":roundtrip,
