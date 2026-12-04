@@ -10,6 +10,18 @@ from mathutils import Vector
 src = os.environ.get("EMMA_GLB", "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb")
 out_dir = os.environ.get("EMMA_OUT", "docs/emma-assets")
 os.makedirs(out_dir, exist_ok=True)
+reference_path = os.path.join(os.path.dirname(__file__), "emma-reference-landmarks.json")
+with open(reference_path, encoding="utf-8") as reference_file:
+    reference_landmarks = json.load(reference_file)
+front_reference = reference_landmarks["front"]
+reference_top_y = float(front_reference["hair_part"][1])
+reference_chin_y = float(front_reference["chin"][1])
+reference_vertical_span = reference_chin_y - reference_top_y
+if reference_vertical_span <= 0:
+    raise RuntimeError("Invalid Emma reference vertical landmarks")
+def reference_z_fraction(point_name):
+    y = float(front_reference[point_name][1])
+    return max(0.0, min(1.0, (reference_chin_y - y) / reference_vertical_span))
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
@@ -75,13 +87,13 @@ if basis.name != "Basis":
 
 # Landmark positions are proportional to the measured head bounds. These are
 # conservative shape refinements, not a substitute for landmark fitting to photos.
-eye_z = lo.z + H*.69
-brow_z = lo.z + H*.79
-cheek_z = lo.z + H*.53
-jaw_z = lo.z + H*.28
-nose_z = lo.z + H*.56
-mouth_z = lo.z + H*.39
-chin_z = lo.z + H*.17
+eye_z = lo.z + H*reference_z_fraction("left_eye_center")
+brow_z = lo.z + H*((reference_z_fraction("left_brow_center")+reference_z_fraction("right_brow_center"))*.5)
+cheek_z = lo.z + H*reference_z_fraction("cheek_center")
+jaw_z = lo.z + H*reference_z_fraction("jaw_center")
+nose_z = lo.z + H*reference_z_fraction("nose_bridge_midpoint")
+mouth_z = lo.z + H*reference_z_fraction("mouth_center")
+chin_z = lo.z
 
 def oval_face(p):
     x,z=p.x,p.z
@@ -192,6 +204,16 @@ report={
  "head_bounds_min":list(lo),
  "head_bounds_max":list(hi),
  "sculpt_keys":metrics,
+ "reference_landmark_fit":{
+  "guide":"cloud/emma-reconstruction/emma-reference-landmarks.json",
+  "eye_z_fraction":reference_z_fraction("left_eye_center"),
+  "brow_z_fraction":(reference_z_fraction("left_brow_center")+reference_z_fraction("right_brow_center"))*.5,
+  "cheek_z_fraction":reference_z_fraction("cheek_center"),
+  "jaw_z_fraction":reference_z_fraction("jaw_center"),
+  "nose_bridge_z_fraction":reference_z_fraction("nose_bridge_midpoint"),
+  "mouth_z_fraction":reference_z_fraction("mouth_center"),
+  "chin_z_fraction":0.0
+ },
  "combined_keys_enabled_for_previews":True,
  "four_view_previews":[f"emma-sculpt-candidate-{n}.png" for n,_ in views],
  "limitations":[
