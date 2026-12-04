@@ -24,7 +24,6 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || github.ref_name }}
       - name: Require visually approved Emma production asset
-        if: ${{ github.event_name == 'workflow_run' || github.ref_name == 'emma-cloud-pipeline' || github.head_ref == 'emma-cloud-pipeline' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,6 +53,16 @@ jobs:
                   value = item.get(metric)
                   if not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0 or value < 0.85:
                       raise SystemExit(f"VISUAL BUILD FAILED: {view}.{metric} must be >= 0.85; got {value!r}.")
+              evidence = item.get("evidence_file")
+              evidence_hash = item.get("evidence_sha256")
+              if not isinstance(evidence, str) or not evidence.startswith("docs/emma-assets/review-evidence/"):
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} has no committed visual evidence image.")
+              evidence_path = pathlib.Path(evidence)
+              if not evidence_path.is_file():
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} evidence image is missing: {evidence}")
+              actual_evidence_hash = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+              if evidence_hash != actual_evidence_hash:
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} evidence image hash mismatch.")
           print("Visual approval verified against the exact Emma GLB; all four views passed.")
           PY
       - name: Set up Android SDK
