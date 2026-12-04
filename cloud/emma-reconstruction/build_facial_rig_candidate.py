@@ -4,6 +4,23 @@ from mathutils import Vector
 src = os.environ.get("EMMA_GLB", "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb")
 out_dir = os.environ.get("EMMA_OUT", "docs/emma-assets")
 os.makedirs(out_dir, exist_ok=True)
+reference_path = os.path.join(os.path.dirname(__file__), "emma-reference-landmarks.json")
+with open(reference_path, encoding="utf-8") as reference_file:
+    reference_landmarks = json.load(reference_file)
+front_reference = reference_landmarks["front"]
+reference_top_y = float(front_reference["hair_part"][1])
+reference_chin_y = float(front_reference["chin"][1])
+reference_vertical_span = reference_chin_y - reference_top_y
+if reference_vertical_span <= 0:
+    raise RuntimeError("Invalid Emma reference vertical landmarks")
+def reference_z_fraction(point_name):
+    y = float(front_reference[point_name][1])
+    return max(0.0, min(1.0, (reference_chin_y - y) / reference_vertical_span))
+eye_reference_y = (float(front_reference["left_eye_center"][1]) + float(front_reference["right_eye_center"][1])) * .5
+eye_z_fraction = (reference_chin_y - eye_reference_y) / reference_vertical_span
+eye_spacing_px = abs(float(front_reference["right_eye_center"][0]) - float(front_reference["left_eye_center"][0]))
+face_outline_x = [float(p[0]) for p in front_reference["face_outline"]]
+eye_spacing_fraction = eye_spacing_px / (max(face_outline_x) - min(face_outline_x))
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
@@ -36,9 +53,10 @@ cx = (lo.x + hi.x) * 0.5
 front_y = lo.y
 face_width = span.x
 face_height = span.z
-mouth_z = lo.z + face_height * 0.34
-eye_z = lo.z + face_height * 0.58
-brow_z = lo.z + face_height * 0.66
+mouth_z = lo.z + face_height * reference_z_fraction("mouth_center")
+eye_z = lo.z + face_height * eye_z_fraction
+brow_z = lo.z + face_height * ((reference_z_fraction("left_brow_center") + reference_z_fraction("right_brow_center")) * .5)
+eye_dx_fraction = eye_spacing_fraction * .5
 depth_gate = max(span.y * 0.42, 0.025)
 
 def gauss(x, z, px, pz, sx, sz):
@@ -79,9 +97,9 @@ sz = face_height
 def mouth_mask(p):
     return gauss(p.x, p.z, cx, mouth_z, sx*.24, sz*.075)
 def eye_mask(p, side):
-    return gauss(p.x, p.z, cx+side*sx*.22, eye_z, sx*.16, sz*.055)
+    return gauss(p.x, p.z, cx+side*sx*eye_dx_fraction, eye_z, sx*.16, sz*.055)
 def brow_mask(p, side):
-    return gauss(p.x, p.z, cx+side*sx*.22, brow_z, sx*.16, sz*.035)
+    return gauss(p.x, p.z, cx+side*sx*eye_dx_fraction, brow_z, sx*.16, sz*.035)
 
 def open_mouth(p, hw, fw):
     m=mouth_mask(p)*hw*fw
