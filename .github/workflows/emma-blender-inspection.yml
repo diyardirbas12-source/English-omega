@@ -148,6 +148,15 @@ jobs:
                   for metric in ("likeness_score","hair_score","silhouette_score"):
                       value=item.get(metric)
                       visual_ok=visual_ok and isinstance(value,(int,float)) and 0.85 <= value <= 1.0
+                  evidence=item.get("evidence_file")
+                  evidence_hash=item.get("evidence_sha256")
+                  if not isinstance(evidence,str) or not evidence.startswith("docs/emma-assets/review-evidence/"):
+                      visual_ok=False
+                  else:
+                      evidence_path=pathlib.Path(evidence)
+                      visual_ok=visual_ok and evidence_path.is_file()
+                      if evidence_path.is_file():
+                          visual_ok=visual_ok and evidence_hash==hashlib.sha256(evidence_path.read_bytes()).hexdigest()
           approved=(
             a["legacy_hair_removal"]["passed"]
             and a["legacy_hair_removal"]["removed_faces"] >= 50
