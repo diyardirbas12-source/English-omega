@@ -113,9 +113,20 @@ jobs:
           assert abs((fit["brow_height_local"]-zmin)/height-expected_brow)<1e-6
           assert abs((fit["nose_tip_height_local"]-zmin)/height-expected_nose)<1e-6
           assert abs((fit["mouth_center_height_local"]-zmin)/height-expected_mouth)<1e-6
-          assert d["hair_lock_count"] == 80, d.get("hair_lock_count")
-          assert d["glb_roundtrip_validation"].get("hair_mantle_created") is False
-          assert d["glb_roundtrip_validation"].get("crown_cap_created") is False
+          assert d["hair_lock_count"] >= 80, d.get("hair_lock_count")
+          # Loose locks alone are not a hairstyle. Production requires a continuous,
+          # scalp-fitted hair mantle and validated scalp clearance; reject bun/comb
+          # remnants and detached strand bundles even when the GLB exports correctly.
+          g=d["glb_roundtrip_validation"]
+          assert g.get("hair_mantle_created") is True, "Missing continuous scalp-fitted hair mantle"
+          assert g.get("scalp_surface_vertex_samples", 0) >= 1000, "Insufficient scalp-to-hair surface fit samples"
+          assert g.get("scalp_surface_clearance_min_local") is not None, "Scalp clearance was not measured"
+          assert g.get("scalp_surface_vertex_corrections", 0) >= 1, "Hair/scalp fit was not applied"
+          # Hair and facial controls must be attached to a validated runtime rig,
+          # not merely exported as world-space inspection meshes.
+          rig=d.get("hair_rig_attachment_validation", {})
+          assert rig.get("passed") is True, "Hair rig attachment has not passed animated round-trip validation"
+          assert rig.get("weighted_hair_mesh_count", 0) >= 1, "No weighted hair meshes survived GLB round-trip"
           assert d["glb_roundtrip_validation"].get("front_hair_lock_count") == 8
           assert d["glb_roundtrip_validation"].get("hair_curtain_created") is False
           assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 80
@@ -215,6 +226,7 @@ jobs:
           assert not d["zero_displacement_morphs"], d["zero_displacement_morphs"]
           assert d["source"].endswith("emma-head-detail-candidate.glb"), d["source"]
           assert d["exported_shape_key_count"] >= d["shape_key_count"]
+          assert d.get("armature_attachment_validation", {}).get("passed") is True, "Facial morphs are not validated on the animated head rig"
           assert d["viseme_alias_count"] == 0, "Distinct phoneme controls collapsed into identical poses"
           assert len(d["viseme_distinctness_max_pose_delta"]) == 105
           assert all(delta > 1e-6 for delta in d["viseme_distinctness_max_pose_delta"].values())
