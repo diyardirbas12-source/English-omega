@@ -389,6 +389,54 @@ else:
     exported_cavity_keys=[]
     missing_cavity_morphs=[]
 
+# Verify that the re-imported facial mesh remains attached to the animated
+# Head bone. Shape-key export alone is not evidence of a working facial rig.
+reimported_char=bpy.data.objects.get(mesh_name)
+reimported_armature=reimported_char.parent if reimported_char and reimported_char.parent and reimported_char.parent.type=="ARMATURE" else next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
+if reimported_char is None or reimported_armature is None:
+    raise RuntimeError("Facial rig round-trip lost the skinned character or its armature")
+head_pose=reimported_armature.pose.bones.get("Head")
+head_group_reimported=reimported_char.vertex_groups.get("Head")
+armature_modifier=next((m for m in reimported_char.modifiers if m.type=="ARMATURE" and m.object==reimported_armature),None)
+if head_pose is None or head_group_reimported is None or armature_modifier is None:
+    raise RuntimeError("Facial mesh is missing Head bone weights or its Armature modifier")
+probe_index=min(head_ids,key=lambda i:mesh.data.vertices[i].co.y)
+depsgraph=bpy.context.evaluated_depsgraph_get()
+def evaluated_head_probe():
+    evaluated=reimported_char.evaluated_get(depsgraph)
+    evaluated_mesh=evaluated.to_mesh()
+    try:
+        return evaluated.matrix_world @ evaluated_mesh.vertices[probe_index].co
+    finally:
+        evaluated.to_mesh_clear()
+bpy.context.view_layer.update()
+probe_rest=evaluated_head_probe()
+saved_rotation_mode=head_pose.rotation_mode
+saved_rotation=head_pose.rotation_euler.copy()
+head_pose.rotation_mode="XYZ"
+head_pose.rotation_euler.z=saved_rotation.z+0.16
+bpy.context.view_layer.update()
+probe_posed=evaluated_head_probe()
+head_pose.rotation_euler=saved_rotation
+head_pose.rotation_mode=saved_rotation_mode
+bpy.context.view_layer.update()
+head_motion=(probe_posed-probe_rest).length
+if head_motion<=1e-5:
+    raise RuntimeError("Animated Head bone produced no facial mesh deformation")
+armature_attachment_validation={
+    "passed":True,
+    "roundtrip_passed":True,
+    "armature":reimported_armature.name,
+    "bone":"Head",
+    "weighted_head_vertices":len(head_ids),
+    "armature_modifier":armature_modifier.name,
+    "pose_rotation_radians":0.16,
+    "probe_vertex_index":probe_index,
+    "probe_vertex_displacement_local":head_motion,
+    "shape_keys_survived_roundtrip":len(missing)==0,
+    "mouth_cavity_morphs_survived_roundtrip":len(missing_cavity_morphs)==0
+}
+
 report={
  "status":"prototype_only_not_reference_matched",
  "source":src,
@@ -420,6 +468,7 @@ report={
  "exported_shape_key_count":len(exported_keys),
  "export_validation":"passed",
  "missing_exported_shape_keys":missing,
+ "armature_attachment_validation":armature_attachment_validation,
  "preview_files":[
   "emma-facial-neutral-preview.png",
   "emma-facial-jaw-open-preview.png",
