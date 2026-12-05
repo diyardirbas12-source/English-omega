@@ -1125,7 +1125,9 @@ for feature in created:
         modifier.object=armature_obj
     modifier.use_deform_preserve_volume=True
     bound_feature_names.append(feature.name)
-if hair_mantle_obj.name not in bound_feature_names:\n    raise RuntimeError("Scalp-fitted hair mantle was not attached to the Head rig")\nif len(bound_feature_names)<81:
+if hair_mantle_obj.name not in bound_feature_names:
+    raise RuntimeError("Scalp-fitted hair mantle was not attached to the Head rig")
+if len(bound_feature_names)<81:
     raise RuntimeError("Too few generated facial/hair meshes were bound to the Head bone")
 
 # Prove the binding deforms geometry under an actual Head-bone pose change.
