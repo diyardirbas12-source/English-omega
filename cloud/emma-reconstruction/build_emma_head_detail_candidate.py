@@ -972,21 +972,23 @@ for poly in head_mesh.data.polygons:
 if len(mantle_source_faces)<500:
     raise RuntimeError("Scalp-fitted hair mantle has insufficient source surface faces")
 face_components=0
-unseen=set(mantle_source_faces)
+mantle_face_ids={poly.index for poly in mantle_source_faces}
+unseen=set(mantle_face_ids)
 edge_to_faces={}
 for poly in mantle_source_faces:
     for edge_key in poly.edge_keys:
-        edge_to_faces.setdefault(tuple(sorted(edge_key)),[]).append(poly)
+        edge_to_faces.setdefault(tuple(sorted(edge_key)),[]).append(poly.index)
 while unseen:
     face_components+=1
     stack=[unseen.pop()]
     while stack:
-        current=stack.pop()
+        current_id=stack.pop()
+        current=head_mesh.data.polygons[current_id]
         for edge_key in current.edge_keys:
-            for linked in edge_to_faces.get(tuple(sorted(edge_key)),[]):
-                if linked in unseen:
-                    unseen.remove(linked)
-                    stack.append(linked)
+            for linked_id in edge_to_faces.get(tuple(sorted(edge_key)),[]):
+                if linked_id in unseen:
+                    unseen.remove(linked_id)
+                    stack.append(linked_id)
 if face_components!=1:
     raise RuntimeError("Scalp hair mantle is disconnected; refusing to export fragmented cap")
 mantle_vertex_ids=sorted({idx for poly in mantle_source_faces for idx in poly.vertices})
@@ -1219,7 +1221,7 @@ if missing_front_hair_locks:
 # an Armature modifier targeting the exported character rig.
 reimported_armature=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
 weighted_hair_mesh_count=0
-for name in hair_lock_names+front_hair_lock_names:
+for name in [hair_mantle_obj.name]+hair_lock_names+front_hair_lock_names:
     obj=reimported.get(name)
     if obj is None or obj.type!="MESH" or reimported_armature is None:
         raise RuntimeError("Hair rig round-trip lost mesh or armature: "+name)
@@ -1231,7 +1233,7 @@ for name in hair_lock_names+front_hair_lock_names:
     if len(weighted)!=len(obj.data.vertices):
         raise RuntimeError("Hair lock has incomplete Head weights after GLB round-trip: "+name)
     weighted_hair_mesh_count+=1
-if weighted_hair_mesh_count!=len(hair_lock_names)+len(front_hair_lock_names):
+if weighted_hair_mesh_count!=len(hair_lock_names)+len(front_hair_lock_names)+1:
     raise RuntimeError("Not all hair locks survived weighted armature round-trip")
 hair_rig_attachment_validation["roundtrip_passed"]=True
 hair_rig_attachment_validation["weighted_hair_mesh_count"]=weighted_hair_mesh_count
