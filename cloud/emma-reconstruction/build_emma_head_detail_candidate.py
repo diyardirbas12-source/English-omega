@@ -950,14 +950,71 @@ def cap_ribbon_mesh(name,points,width,depth,material):
     created.append(obj)
     return obj
 
-# Do not create a detached crown cap or radial ridges. The prior cap
-# rendered as a helmet-like shell over the original scalp. Keep the existing
-# skinned scalp as the only crown surface; build only individually tapered
-# locks around the sides and rear until a reference-fitted scalp mesh exists.
-crown_cap_created=False
+# Build a scalp-conforming hair mantle from the character's own upper-head
+# surface. This is not a floating ellipsoid: each mantle vertex is copied from
+# the weighted scalp and offset only a small distance along its real surface
+# normal. The hairline remains open at the forehead while the crown, temples,
+# and posterior scalp are covered by one connected fitted shell.
+mantle_source_faces=[]
+for poly in head_mesh.data.polygons:
+    ids=list(poly.vertices)
+    if len(ids)<3:
+        continue
+    verts=[head_mesh.data.vertices[i] for i in ids]
+    if not all(any(g.group==vg.index and g.weight>=0.20 for g in v.groups) for v in verts):
+        continue
+    center=poly.center
+    zf=(center.z-lo.z)/max(H,1e-6)
+    yf=(center.y-front)/max(D,1e-6)
+    scalp_region=(zf>=0.64 and yf>=0.16) or (zf>=0.84 and yf>=0.045)
+    if scalp_region:
+        mantle_source_faces.append(poly)
+if len(mantle_source_faces)<500:
+    raise RuntimeError("Scalp-fitted hair mantle has insufficient source surface faces")
+face_components=0
+unseen=set(mantle_source_faces)
+edge_to_faces={}
+for poly in mantle_source_faces:
+    for edge_key in poly.edge_keys:
+        edge_to_faces.setdefault(tuple(sorted(edge_key)),[]).append(poly)
+while unseen:
+    face_components+=1
+    stack=[unseen.pop()]
+    while stack:
+        current=stack.pop()
+        for edge_key in current.edge_keys:
+            for linked in edge_to_faces.get(tuple(sorted(edge_key)),[]):
+                if linked in unseen:
+                    unseen.remove(linked)
+                    stack.append(linked)
+if face_components!=1:
+    raise RuntimeError("Scalp hair mantle is disconnected; refusing to export fragmented cap")
+mantle_vertex_ids=sorted({idx for poly in mantle_source_faces for idx in poly.vertices})
+mantle_index={old:i for i,old in enumerate(mantle_vertex_ids)}
+mantle_verts=[]
+normal_matrix=head_mesh.matrix_world.to_3x3()
+mantle_offset=max(H*0.0012,0.008)
+for idx in mantle_vertex_ids:
+    v=head_mesh.data.vertices[idx]
+    normal=(normal_matrix @ v.normal).normalized()
+    mantle_verts.append(tuple(head_local_to_world @ v.co + normal*mantle_offset))
+mantle_faces=[tuple(mantle_index[idx] for idx in poly.vertices) for poly in mantle_source_faces]
+mantle_mesh=bpy.data.meshes.new("Emma_Scalp_Fitted_Hair_Mantle_Mesh")
+mantle_mesh.from_pydata(mantle_verts,[],mantle_faces)
+mantle_mesh.materials.append(hairmat)
+mantle_mesh.update()
+hair_mantle_obj=bpy.data.objects.new("Emma_Scalp_Fitted_Hair_Mantle",mantle_mesh)
+bpy.context.collection.objects.link(hair_mantle_obj)
+for poly in mantle_mesh.polygons:
+    poly.use_smooth=True
+created.append(hair_mantle_obj)
+hair_cap_created=True
+hair_mantle_created=True
+hair_cap_vertex_count=len(mantle_verts)
+hair_cap_face_count=len(mantle_faces)
+crown_cap_created=True
 crown_ridge_count=0
-hair_cap_vertex_count=0
-cap_clearance=0.0
+cap_clearance=mantle_offset
 
 # Eight long front framing waves (four per side) run beside cheeks and over shoulders.
 for side,label in [(-1,"L"),(1,"R")]:
@@ -1061,7 +1118,7 @@ for feature in created:
         modifier.object=armature_obj
     modifier.use_deform_preserve_volume=True
     bound_feature_names.append(feature.name)
-if len(bound_feature_names)<80:
+if hair_mantle_obj.name not in bound_feature_names:\n    raise RuntimeError("Scalp-fitted hair mantle was not attached to the Head rig")\nif len(bound_feature_names)<81:
     raise RuntimeError("Too few generated facial/hair meshes were bound to the Head bone")
 
 # Prove the binding deforms geometry under an actual Head-bone pose change.
@@ -1096,7 +1153,7 @@ hair_rig_attachment_validation={
     "passed":True,
     "armature":armature_obj.name,
     "bone":"Head",
-    "weighted_hair_mesh_count":len([n for n in bound_feature_names if "Wave" in n or "Lock" in n]),
+    "weighted_hair_mesh_count":len([n for n in bound_feature_names if "Wave" in n or "Lock" in n or "Mantle" in n]),
     "weighted_feature_mesh_count":len(bound_feature_names),
     "probe_mesh":probe_name,
     "head_pose_rotation_radians":0.18,
@@ -1223,7 +1280,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":False,"hair_locks_complete":hair_locks_complete,"hair_rig_attachment_validation":hair_rig_attachment_validation,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"80 tapered volumetric locks (64 fine posterior S-wave locks, 8 transition/side locks, 8 outer-side locks) plus 8 face-framing locks; crown cap remains disabled pending scalp-fit validation",
+ "required_feature_objects":len(required),"hair_mantle_created":hair_mantle_created,"hair_cap_created":hair_cap_created,"hair_cap_vertex_count":hair_cap_vertex_count,"hair_cap_face_count":hair_cap_face_count,"hair_locks_complete":hair_locks_complete,"hair_rig_attachment_validation":hair_rig_attachment_validation,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"80 tapered volumetric locks (64 fine posterior S-wave locks, 8 transition/side locks, 8 outer-side locks) plus 8 face-framing locks; crown cap remains disabled pending scalp-fit validation",
  "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":False,
  "scalp_surface_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
@@ -1245,7 +1302,7 @@ report={
  "status":"blocked_pending_four_view_visual_and_reference_validation",
  "source":SRC,"candidate":glb,"candidate_bytes":os.path.getsize(glb),"source_mesh_object_inventory":source_mesh_object_inventory,
  "head_vertices_permanently_sculpted":sculpted,"integrated_surface_metrics":integrated_surface_metrics,"integrated_surface_passed":integrated_surface_passed,"integrated_surface_max_delta":integrated_surface_max_delta,"max_vertex_delta":max_delta,"head_bounds_local":{"min":list(lo),"max":list(hi),"dimensions":[W,D,H]},"legacy_hair_geometry_diagnostics":legacy_hair_geometry_diagnostics,"posterior_region_diagnostics":posterior_region_diagnostics,"posterior_scalp_reconstruction":posterior_scalp_reconstruction,"connected_scalp_reconstruction":connected_scalp_reconstruction,"bun_geometry_correction":{"projected_vertices":0,"max_displacement":0.0,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"topology_preserved":posterior_scalp_reconstruction["boundary_count_nonincreasing"],"connected_scalp_region":posterior_scalp_reconstruction},"hair_component_diagnostics":hair_component_diagnostics,"posterior_uv_hair_diagnostics":{"classified_faces":len(posterior_uv_hair_records),"method":"brown-hair UV samples restricted to posterior upper-head region"},"rear_hair":{"geometry":"64 fine tapered posterior S-wave locks plus 16 side locks and 8 front framing waves; no crown cap",
- "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":False,"hair_mantle_created":False,"hair_locks_complete":hair_locks_complete,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
+ "surface_fit":{"samples":hair_surface_samples,"min_clearance":hair_surface_clearance_min,"vertex_corrections":hair_surface_corrections},"rear_lock_count":rear_lock_count,"mantle_created":hair_mantle_created,"hair_mantle_created":hair_mantle_created,"hair_cap_created":hair_cap_created,"hair_cap_vertex_count":hair_cap_vertex_count,"hair_cap_face_count":hair_cap_face_count,"hair_locks_complete":hair_locks_complete,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
  "legacy_bun_occlusion_candidate":False,"curved_replacement_cap_created":False,"cap_vertices":0,
  "scalp_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),
  "scalp_clearance_samples":hair_surface_samples,
