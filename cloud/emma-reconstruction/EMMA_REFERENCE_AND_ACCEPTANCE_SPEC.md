@@ -71,3 +71,16 @@ Keep the Android application package separate from large model weights. Publish 
 ## Reference confirmation — 2026-12-04
 
 The user re-supplied the four-view 1536 x 864 reference sheet. It confirms the existing manually measured panel boundaries (408, 802, 1174 px) and the existing frontal, three-quarter, profile, and rear landmark guide in `emma-reference-landmarks.json`. Treat this exact sheet as the authoritative visual target for the next candidate review. The visual review must compare all four views; the manually estimated landmarks are guidance, not ground-truth measurements. Preserve the reference's long, loose, chestnut S-wave hair with no bun or ponytail, blue-green eyes, softly oval face, and black short-sleeve top. Do not approve the candidate solely because geometry generation or GLB round-trip checks pass.
+
+## Mandatory hair and rig rejection gates — 2026-12-05
+
+A collection of separate tapered strands is not accepted as a finished hairstyle. The production candidate must include a continuous scalp-fitted hair mantle that covers the crown and posterior scalp, then transitions into long loose chestnut S-waves. The bun/ponytail silhouette in the base model must not remain visible from any of the four review views.
+
+The Blender report must include all of the following before a candidate can proceed:
+- `glb_roundtrip_validation.hair_mantle_created == true`
+- At least 1,000 scalp-surface fit samples, a finite measured minimum clearance, and at least one recorded fit correction.
+- `hair_rig_attachment_validation.passed == true`, with at least one weighted hair mesh surviving GLB re-import and animation validation.
+- Four-view render review of front, three-quarter, profile, and rear; no detached straight strands, floating geometry, bun, or ponytail.
+- Facial morphs must pass animated head-rig attachment validation, not only shape-key export checks.
+
+Missing report fields are failures, not implicit passes. A technically valid GLB without the complete loose hairstyle and animated rig attachment remains a rejected production candidate.
