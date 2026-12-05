@@ -703,8 +703,8 @@ for v in head_mesh.data.vertices:
             if upper>.22: integrated_surface_metrics["upper_lids"]+=1
             if lower>.22: integrated_surface_metrics["lower_lids"]+=1
     nose_bridge_fraction=reference_z_fraction("nose_bridge_midpoint")
-nose_tip_fraction=reference_z_fraction("nose_tip")
-bridge=math.exp(-.5*((x-cx)/(W*.050))**2-.5*((z-(lo.z+H*nose_bridge_fraction))/(H*.18))**2)
+    nose_tip_fraction=reference_z_fraction("nose_tip")
+    bridge=math.exp(-.5*((x-cx)/(W*.050))**2-.5*((z-(lo.z+H*nose_bridge_fraction))/(H*.18))**2)
     tip=math.exp(-.5*((x-cx)/(W*.070))**2-.5*((z-(lo.z+H*nose_tip_fraction))/(H*.050))**2)
     delta_y -= D*(.010*bridge+.014*tip)
     if bridge>.2 or tip>.2: integrated_surface_metrics["nose_bridge_tip"]+=1
