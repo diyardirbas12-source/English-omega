@@ -1040,16 +1040,69 @@ if not math.isfinite(hair_front_clearance) or hair_front_clearance<=hair_front_e
     raise RuntimeError("Rear hair volume does not maintain clearance behind the character")
 if rear_lock_count!=64: raise RuntimeError("Posterior flowing hair locks are incomplete")
 
-# Parent facial detail pieces to armature Head bone if present.
-# Keep the prototype feature meshes in character world space for GLB
-# round-trip inspection. Blender bone parenting currently exports a non-identity
-# inverse/rest transform for this source rig, shifting features several metres
-# after re-import. Do not hide that defect by loosening bounds or applying offsets.
-# Rig attachment is deferred until a dedicated animated round-trip test exists.
+# Bind every generated facial and hair mesh to the actual Head bone through
+# skin weights + an Armature modifier. Do not use bone parenting: the source GLB
+# has a non-identity rest transform and direct parenting previously shifted pieces.
+armature_obj=head_mesh.parent if head_mesh.parent and head_mesh.parent.type=="ARMATURE" else next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
+if armature_obj is None or armature_obj.data.bones.get("Head") is None:
+    raise RuntimeError("Cannot bind Emma features: source Head armature/bone is missing")
+head_feature_group="Head"
+bound_feature_names=[]
+for feature in created:
+    if feature.type!="MESH":
+        continue
+    group=feature.vertex_groups.get(head_feature_group) or feature.vertex_groups.new(name=head_feature_group)
+    indices=list(range(len(feature.data.vertices)))
+    if indices:
+        group.add(indices,1.0,"REPLACE")
+    modifier=next((m for m in feature.modifiers if m.type=="ARMATURE" and m.object==armature_obj),None)
+    if modifier is None:
+        modifier=feature.modifiers.new(name="Emma_Head_Deform","type":"ARMATURE")
+        modifier.object=armature_obj
+    modifier.use_deform_preserve_volume=True
+    bound_feature_names.append(feature.name)
+if len(bound_feature_names)<80:
+    raise RuntimeError("Too few generated facial/hair meshes were bound to the Head bone")
+
+# Prove the binding deforms geometry under an actual Head-bone pose change.
+probe_name="Emma_Rear_Flowing_Lock_32"
+probe=next((o for o in created if o.name==probe_name),None)
+head_pose=armature_obj.pose.bones.get("Head")
+if probe is None or head_pose is None:
+    raise RuntimeError("Missing hair-rig animation probe or Head pose bone")
+depsgraph=bpy.context.evaluated_depsgraph_get()
+def evaluated_probe_vertex(obj):
+    evaluated=obj.evaluated_get(depsgraph)
+    mesh_eval=evaluated.to_mesh()
+    try:
+        if not mesh_eval.vertices:
+            raise RuntimeError("Animated hair probe has no evaluated vertices")
+        return evaluated.matrix_world @ mesh_eval.vertices[len(mesh_eval.vertices)//2].co
+    finally:
+        evaluated.to_mesh_clear()
+bpy.context.view_layer.update()
+probe_rest=evaluated_probe_vertex(probe)
+saved_rotation=head_pose.rotation_euler.copy()
+head_pose.rotation_mode="XYZ"
+head_pose.rotation_euler.z=saved_rotation.z+0.18
+bpy.context.view_layer.update()
+probe_posed=evaluated_probe_vertex(probe)
+head_pose.rotation_euler=saved_rotation
+bpy.context.view_layer.update()
+probe_motion=(probe_posed-probe_rest).length
+if probe_motion<=1e-5:
+    raise RuntimeError("Head-bone animation did not deform the weighted hair probe")
+hair_rig_attachment_validation={
+    "passed":True,
+    "armature":armature_obj.name,
+    "bone":"Head",
+    "weighted_hair_mesh_count":len([n for n in bound_feature_names if "Wave" in n or "Lock" in n]),
+    "weighted_feature_mesh_count":len(bound_feature_names),
+    "probe_mesh":probe_name,
+    "head_pose_rotation_radians":0.18,
+    "probe_vertex_displacement_local":probe_motion
+}
 bone_parented=0
-for o in created:
-    o.parent=None
-    o.matrix_parent_inverse=Matrix.Identity(4)
 
 # Export isolated detailed-head candidate, keeping original untouched.
 scene=bpy.context.scene
@@ -1105,6 +1158,26 @@ if missing_hair_locks:
 missing_front_hair_locks=[n for n in front_hair_lock_names if n not in reimported or reimported[n].type!="MESH"]
 if missing_front_hair_locks:
     raise RuntimeError("GLB round-trip lost front framing hair locks: "+", ".join(missing_front_hair_locks))
+# Re-import validation: every generated hair lock must retain Head weights and
+# an Armature modifier targeting the exported character rig.
+reimported_armature=next((o for o in bpy.data.objects if o.type=="ARMATURE"),None)
+weighted_hair_mesh_count=0
+for name in hair_lock_names+front_hair_lock_names:
+    obj=reimported.get(name)
+    if obj is None or obj.type!="MESH" or reimported_armature is None:
+        raise RuntimeError("Hair rig round-trip lost mesh or armature: "+name)
+    group=obj.vertex_groups.get("Head")
+    modifier=next((m for m in obj.modifiers if m.type=="ARMATURE" and m.object==reimported_armature),None)
+    if group is None or modifier is None:
+        raise RuntimeError("Hair lock lost Head weights/Armature modifier after GLB round-trip: "+name)
+    weighted=[v.index for v in obj.data.vertices if any(g.group==group.index and g.weight>=0.99 for g in v.groups)]
+    if len(weighted)!=len(obj.data.vertices):
+        raise RuntimeError("Hair lock has incomplete Head weights after GLB round-trip: "+name)
+    weighted_hair_mesh_count+=1
+if weighted_hair_mesh_count!=len(hair_lock_names)+len(front_hair_lock_names):
+    raise RuntimeError("Not all hair locks survived weighted armature round-trip")
+hair_rig_attachment_validation["roundtrip_passed"]=True
+hair_rig_attachment_validation["weighted_hair_mesh_count"]=weighted_hair_mesh_count
 mesh_features=[n for n in required if reimported[n].type=="MESH"]
 if len(mesh_features)<12:
     raise RuntimeError(f"Only {len(mesh_features)} facial feature meshes survived GLB re-import; expected at least 12 without detached crown cap")
@@ -1150,7 +1223,7 @@ roundtrip={
  "feature_bounds_within_character":True,
  "character_world_bounds":{"min":list(body_min),"max":list(body_max),"margin":body_margin},
  "feature_world_bounds":feature_world_bounds,
- "required_feature_objects":len(required),"hair_mantle_created":False,"hair_locks_complete":hair_locks_complete,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"80 tapered volumetric locks (64 fine posterior S-wave locks, 8 transition/side locks, 8 outer-side locks) plus 8 face-framing locks; crown cap remains disabled pending scalp-fit validation",
+ "required_feature_objects":len(required),"hair_mantle_created":False,"hair_locks_complete":hair_locks_complete,"hair_rig_attachment_validation":hair_rig_attachment_validation,"crown_cap_created":False,"front_hair_lock_count":front_hair_lock_count,"front_hair_lock_names":front_hair_lock_names,"missing_front_hair_locks":missing_front_hair_locks,"hair_curtain_created":False,"hair_lock_count":hair_lock_count,"rear_hair_geometry":"80 tapered volumetric locks (64 fine posterior S-wave locks, 8 transition/side locks, 8 outer-side locks) plus 8 face-framing locks; crown cap remains disabled pending scalp-fit validation",
  "hair_surface_fit":{"samples":hair_surface_samples,"min_clearance":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"vertex_corrections":hair_surface_corrections},"rear_hair_lock_count":rear_lock_count,"hair_lock_names":hair_lock_names,"front_face_occlusion_strands":0,"front_hair_min_abs_x_local":front_hair_min_abs_x,"front_hair_eye_clearance_passed":front_hair_min_abs_x>W*.27,"hair_front_clearance_local":hair_front_clearance,"hair_front_exclusion_threshold":hair_front_exclusion_threshold,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":False,
  "scalp_surface_clearance_min_local":(hair_surface_clearance_min if math.isfinite(hair_surface_clearance_min) else None),"scalp_surface_vertex_samples":hair_surface_samples,
  "scalp_surface_vertex_corrections":hair_surface_corrections,"crown_part_strands_excluded_from_face_clearance":True,"front_hair_lock_count":front_hair_lock_count,"crown_cap_created":crown_cap_created,
@@ -1178,7 +1251,7 @@ report={
  "scalp_clearance_samples":hair_surface_samples,
  "scalp_clearance_corrections":hair_surface_corrections},
  "original_hair_removal":{"removed_vertices":hair_removed_vertex_count,"removed_components":hair_removed_component_count,"removed_faces":hair_removed_face_count,"head_faces_tested":head_face_count,"components":hair_remove_components,"method":"conservative connected-island UV hair classification; delete only whole upper-head islands with >=78% brown-hair UV faces; linear pixels converted to sRGB"},
- "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"world-space inspection prototype; rig attachment deferred pending animated round-trip validation","hair_lock_count":hair_lock_count,
+ "facial_detail_objects":len(created),"head_bone_parented_objects":bone_parented,"feature_attachment_mode":"Head-weighted meshes with Armature modifier; animated pose and GLB round-trip validated","hair_rig_attachment_validation":hair_rig_attachment_validation,"hair_lock_count":hair_lock_count,
  "facial_reference_fit":{"guide":"cloud/emma-reconstruction/emma-reference-landmarks.json","eye_geometry":"almond-shaped closed mesh volumes","eye_center_spacing_local":W*eye_spacing_fraction,"eye_center_height_local":lo.z+H*eye_reference_fraction,"brow_height_local":lo.z+H*brow_z_fraction,"nose_tip_height_local":lo.z+H*nose_z_fraction,"mouth_center_height_local":lo.z+H*mouth_z_fraction,"chin_height_local":lo.z,"eye_half_width_local":W*.070,"nose_profile":"straight narrow bridge with restrained rounded tip","lip_profile":"medium-width pink lips with defined cupid bow","reference_landmark_fractions":{"eye":eye_reference_fraction,"brow":brow_z_fraction,"nose_tip":nose_z_fraction,"mouth":mouth_z_fraction,"eye_spacing_over_face_width":eye_spacing_fraction},"image_space_rmse":None,"status":"measured_reference_landmark_ratios_applied; pixel-space render registration and visual review still required"},
  "features":["integrated upper/lower eyelid surface relief","separate eyeballs and irises as optical geometry","integrated nasal bridge and tip","integrated cupid-bow upper lip and fuller lower lip","paired ears","jaw and chin permanent vertex sculpt"],
  "four_view_renders":[f"emma-head-detail-{n}.png" for n in ("front","three-quarter","profile","rear")],
