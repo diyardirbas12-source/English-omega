@@ -1057,7 +1057,7 @@ for feature in created:
         group.add(indices,1.0,"REPLACE")
     modifier=next((m for m in feature.modifiers if m.type=="ARMATURE" and m.object==armature_obj),None)
     if modifier is None:
-        modifier=feature.modifiers.new(name="Emma_Head_Deform","type":"ARMATURE")
+        modifier=feature.modifiers.new(name="Emma_Head_Deform",type="ARMATURE")
         modifier.object=armature_obj
     modifier.use_deform_preserve_volume=True
     bound_feature_names.append(feature.name)
