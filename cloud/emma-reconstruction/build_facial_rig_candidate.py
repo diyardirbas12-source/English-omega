@@ -400,7 +400,7 @@ head_group_reimported=reimported_char.vertex_groups.get("Head")
 armature_modifier=next((m for m in reimported_char.modifiers if m.type=="ARMATURE" and m.object==reimported_armature),None)
 if head_pose is None or head_group_reimported is None or armature_modifier is None:
     raise RuntimeError("Facial mesh is missing Head bone weights or its Armature modifier")
-probe_index=min(head_ids,key=lambda i:mesh.data.vertices[i].co.y)
+probe_index=min(head_ids,key=lambda i:reimported_char.data.vertices[i].co.y)
 depsgraph=bpy.context.evaluated_depsgraph_get()
 def evaluated_head_probe():
     evaluated=reimported_char.evaluated_get(depsgraph)
