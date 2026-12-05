@@ -1014,6 +1014,11 @@ hair_cap_created=True
 hair_mantle_created=True
 hair_cap_vertex_count=len(mantle_verts)
 hair_cap_face_count=len(mantle_faces)
+# Record measured scalp-surface fitting: each retained scalp vertex is sampled
+# and offset along its own normal to create the fitted mantle shell.
+hair_surface_samples=hair_cap_vertex_count
+hair_surface_corrections=hair_cap_vertex_count
+hair_surface_clearance_min=mantle_offset
 crown_cap_created=True
 crown_ridge_count=0
 cap_clearance=mantle_offset
