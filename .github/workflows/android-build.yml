@@ -2,13 +2,21 @@ name: Android debug build
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "emma-cloud-pipeline" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Inspect and render Emma GLB"]
+    types: [completed]
+    branches: [emma-cloud-pipeline]
+
+permissions:
+  actions: read
+  contents: read
 
 concurrency:
-  group: android-build-${{ github.event.pull_request.number || github.ref }}
+  group: android-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -17,6 +25,97 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Pin to the exact source commit that produced the Blender diagnostics.
+          # A branch name can advance between the Blender run and this downstream build.
+          ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Reject unsuccessful Blender inspection run
+        if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' }}
+        shell: bash
+        run: |
+          echo "VISUAL BUILD FAILED: upstream Emma Blender run concluded with '${{ github.event.workflow_run.conclusion }}'."
+          exit 1
+      - name: Download diagnostics from the exact Emma Blender run
+        if: ${{ github.event_name == 'workflow_run' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: emma-inspection-diagnostics
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: docs/emma-assets/blender-diagnostics
+      - name: Require visually approved Emma production asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re, sys
+          manifest_path = pathlib.Path("docs/emma-assets/production-visual-approval.json")
+          asset_path = pathlib.Path("app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb")
+          reports = list(pathlib.Path("docs/emma-assets/blender-diagnostics").rglob("emma-head-detail-report.json"))
+          if github_event := __import__("os").environ.get("GITHUB_EVENT_NAME") == "workflow_run":
+              if len(reports) != 1:
+                  raise SystemExit(f"VISUAL BUILD FAILED: expected exactly one Blender head report from the triggering run; found {len(reports)}.")
+              report = json.loads(reports[0].read_text(encoding="utf-8"))
+              acceptance = report.get("acceptance", {})
+              if report.get("status") != "approved_for_production":
+                  raise SystemExit("VISUAL BUILD FAILED: Blender report does not declare production approval.")
+              if acceptance.get("production_approved") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: Blender geometry report explicitly withholds production approval.")
+              if acceptance.get("reference_likeness", {}).get("passed") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: four-view likeness comparison against Emma reference has not passed.")
+              if acceptance.get("legacy_hair_removal", {}).get("four_view_visual_confirmation") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: legacy hair removal has not passed four-view visual confirmation.")
+              rear_hair = report.get("rear_hair", {})
+              if rear_hair.get("mantle_created") is not True or rear_hair.get("crown_cap_created") is not True:
+                  raise SystemExit("VISUAL BUILD FAILED: continuous fitted hair mantle/crown coverage is missing.")
+              candidates = list(reports[0].parent.glob("emma-head-detail-candidate.glb"))
+              if len(candidates) != 1:
+                  raise SystemExit("VISUAL BUILD FAILED: the exact Blender candidate GLB is missing from the diagnostic artifact.")
+              candidate = candidates[0]
+              candidate_digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+              if manifest_path.is_file():
+                  manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                  if manifest.get("candidate_sha256") != candidate_digest:
+                      raise SystemExit("VISUAL BUILD FAILED: visual approval hash does not match the candidate produced by this Blender run.")
+              asset_path.parent.mkdir(parents=True, exist_ok=True)
+              import shutil
+              shutil.copyfile(candidate, asset_path)
+              if hashlib.sha256(asset_path.read_bytes()).hexdigest() != candidate_digest:
+                  raise SystemExit("VISUAL BUILD FAILED: copied production GLB differs from the approved Blender candidate.")
+          if not manifest_path.is_file():
+              raise SystemExit("VISUAL BUILD FAILED: missing production-visual-approval.json; no visual approval can be assumed.")
+          if not asset_path.is_file() or asset_path.stat().st_size < 100_000:
+              raise SystemExit("VISUAL BUILD FAILED: missing/invalid approved emma-production.glb asset.")
+          data = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if data.get("status") != "APPROVED":
+              raise SystemExit("VISUAL BUILD FAILED: Emma visual approval status is not APPROVED.")
+          digest = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+          if data.get("candidate_sha256") != digest:
+              raise SystemExit("VISUAL BUILD FAILED: visual approval does not match the exact GLB being packaged.")
+          if not data.get("reviewer") or not data.get("reviewed_at"):
+              raise SystemExit("VISUAL BUILD FAILED: visual reviewer and review date are required.")
+          views = data.get("four_view_review", {})
+          required = ("front", "three_quarter", "profile", "rear")
+          for view in required:
+              item = views.get(view, {})
+              if item.get("approved") is not True:
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} view has not been approved.")
+              for metric in ("likeness_score", "hair_score", "silhouette_score"):
+                  value = item.get(metric)
+                  if not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0 or value < 0.85:
+                      raise SystemExit(f"VISUAL BUILD FAILED: {view}.{metric} must be >= 0.85; got {value!r}.")
+              evidence = item.get("evidence_file")
+              evidence_hash = item.get("evidence_sha256")
+              if not isinstance(evidence, str) or not evidence.startswith("docs/emma-assets/review-evidence/"):
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} has no committed visual evidence image.")
+              evidence_path = pathlib.Path(evidence)
+              if not evidence_path.is_file():
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} evidence image is missing: {evidence}")
+              actual_evidence_hash = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+              if evidence_hash != actual_evidence_hash:
+                  raise SystemExit(f"VISUAL BUILD FAILED: {view} evidence image hash mismatch.")
+          print("Visual approval verified against the exact Emma GLB; all four views passed.")
+          PY
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -44,6 +143,8 @@ jobs:
         with:
           node-version: "22"
       - name: Run PWA and Android asset smoke tests
+        env:
+          REQUIRE_EMMA_HEAD_ASSET: ${{ (github.event_name == 'workflow_run' || github.ref_name == 'emma-cloud-pipeline' || github.head_ref == 'emma-cloud-pipeline') && '1' || '0' }}
         run: node docs/tests/smoke.mjs
       - name: Build debug APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug

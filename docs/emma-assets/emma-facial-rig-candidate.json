@@ -1,0 +1,296 @@
+{
+  "status": "prototype_only_not_reference_matched",
+  "source": "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb",
+  "candidate": "docs/emma-assets/emma-facial-rig-candidate.glb",
+  "mesh": "char1",
+  "head_vertex_count": 57524,
+  "head_bounds_min": [
+    -8.644563674926758,
+    -12.428481101989746,
+    137.9234161376953
+  ],
+  "head_bounds_max": [
+    9.516200065612793,
+    15.125432968139648,
+    167.9999542236328
+  ],
+  "shape_key_count": 42,
+  "jaw_open_present": true,
+  "candidate_bytes": 100717620,
+  "shape_keys": [
+    "jawOpen",
+    "jawForward",
+    "jawLeft",
+    "jawRight",
+    "mouthClose",
+    "mouthFunnel",
+    "mouthPucker",
+    "mouthSmileLeft",
+    "mouthSmileRight",
+    "mouthFrownLeft",
+    "mouthFrownRight",
+    "mouthStretchLeft",
+    "mouthStretchRight",
+    "upperLipRaise",
+    "lowerLipDepress",
+    "lipPress",
+    "viseme_sil",
+    "viseme_PP",
+    "viseme_FF",
+    "viseme_TH",
+    "viseme_DD",
+    "viseme_nn",
+    "viseme_SS",
+    "viseme_CH",
+    "viseme_kk",
+    "viseme_RR",
+    "viseme_aa",
+    "viseme_E",
+    "viseme_I",
+    "viseme_O",
+    "viseme_U",
+    "eyeBlinkLeft",
+    "eyeBlinkRight",
+    "eyeSquintLeft",
+    "eyeSquintRight",
+    "eyeWideLeft",
+    "eyeWideRight",
+    "browInnerUp",
+    "browOuterUpLeft",
+    "browOuterUpRight",
+    "browDownLeft",
+    "browDownRight"
+  ],
+  "morph_metrics": {
+    "jawOpen": {
+      "moved_vertices": 8250,
+      "max_delta": 0.569488043774926,
+      "mean_delta_all_vertices": 0.003508529097088857
+    },
+    "jawForward": {
+      "moved_vertices": 8152,
+      "max_delta": 0.21139240662219227,
+      "mean_delta_all_vertices": 0.0016280029382864179
+    },
+    "jawLeft": {
+      "moved_vertices": 8105,
+      "max_delta": 0.12764239630589094,
+      "mean_delta_all_vertices": 0.0009830176602649784
+    },
+    "jawRight": {
+      "moved_vertices": 8105,
+      "max_delta": 0.12764239630589094,
+      "mean_delta_all_vertices": 0.0009830176623556567
+    },
+    "mouthClose": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "mouthFunnel": {
+      "moved_vertices": 8250,
+      "max_delta": 0.31708812237346634,
+      "mean_delta_all_vertices": 0.0024420042441907932
+    },
+    "mouthPucker": {
+      "moved_vertices": 8250,
+      "max_delta": 0.31708812237346634,
+      "mean_delta_all_vertices": 0.0024420042441907932
+    },
+    "mouthSmileLeft": {
+      "moved_vertices": 8243,
+      "max_delta": 0.20731447410772066,
+      "mean_delta_all_vertices": 0.0016625862424220791
+    },
+    "mouthSmileRight": {
+      "moved_vertices": 8243,
+      "max_delta": 0.2073762163189938,
+      "mean_delta_all_vertices": 0.001670447651650618
+    },
+    "mouthFrownLeft": {
+      "moved_vertices": 8237,
+      "max_delta": 0.19413012480019914,
+      "mean_delta_all_vertices": 0.0015446348841704294
+    },
+    "mouthFrownRight": {
+      "moved_vertices": 8237,
+      "max_delta": 0.20220591469722377,
+      "mean_delta_all_vertices": 0.0015528818086717638
+    },
+    "mouthStretchLeft": {
+      "moved_vertices": 8243,
+      "max_delta": 0.20731447410772066,
+      "mean_delta_all_vertices": 0.0016625862424220791
+    },
+    "mouthStretchRight": {
+      "moved_vertices": 8243,
+      "max_delta": 0.2073762163189938,
+      "mean_delta_all_vertices": 0.001670447651650618
+    },
+    "upperLipRaise": {
+      "moved_vertices": 4389,
+      "max_delta": 0.34764099087606526,
+      "mean_delta_all_vertices": 0.0016568787796494525
+    },
+    "lowerLipDepress": {
+      "moved_vertices": 3657,
+      "max_delta": 0.27264403613696614,
+      "mean_delta_all_vertices": 0.0011874319567937478
+    },
+    "lipPress": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_sil": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_PP": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_FF": {
+      "moved_vertices": 7067,
+      "max_delta": 0.21139526146907595,
+      "mean_delta_all_vertices": 0.0016279893054254764
+    },
+    "viseme_TH": {
+      "moved_vertices": 7067,
+      "max_delta": 0.21139526146907595,
+      "mean_delta_all_vertices": 0.0016279893054254764
+    },
+    "viseme_DD": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_nn": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_SS": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_CH": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_kk": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_RR": {
+      "moved_vertices": 7973,
+      "max_delta": 0.10569572309332075,
+      "mean_delta_all_vertices": 0.0008140011009881127
+    },
+    "viseme_aa": {
+      "moved_vertices": 8250,
+      "max_delta": 0.569488043774926,
+      "mean_delta_all_vertices": 0.003508529097088857
+    },
+    "viseme_E": {
+      "moved_vertices": 8243,
+      "max_delta": 0.2073762163189938,
+      "mean_delta_all_vertices": 0.001670447651650618
+    },
+    "viseme_I": {
+      "moved_vertices": 8243,
+      "max_delta": 0.2073762163189938,
+      "mean_delta_all_vertices": 0.001670447651650618
+    },
+    "viseme_O": {
+      "moved_vertices": 8250,
+      "max_delta": 0.31708812237346634,
+      "mean_delta_all_vertices": 0.0024420042441907932
+    },
+    "viseme_U": {
+      "moved_vertices": 8250,
+      "max_delta": 0.31708812237346634,
+      "mean_delta_all_vertices": 0.0024420042441907932
+    },
+    "eyeBlinkLeft": {
+      "moved_vertices": 8691,
+      "max_delta": 0.6305389299058753,
+      "mean_delta_all_vertices": 0.0014462614706513858
+    },
+    "eyeBlinkRight": {
+      "moved_vertices": 8741,
+      "max_delta": 0.6329956025261622,
+      "mean_delta_all_vertices": 0.0018972177559007293
+    },
+    "eyeSquintLeft": {
+      "moved_vertices": 8024,
+      "max_delta": 0.2837371789245523,
+      "mean_delta_all_vertices": 0.0006508075000426005
+    },
+    "eyeSquintRight": {
+      "moved_vertices": 8209,
+      "max_delta": 0.28485106767973595,
+      "mean_delta_all_vertices": 0.0008537399130950035
+    },
+    "eyeWideLeft": {
+      "moved_vertices": 8203,
+      "max_delta": 0.3468017578125,
+      "mean_delta_all_vertices": 0.0007954351731908234
+    },
+    "eyeWideRight": {
+      "moved_vertices": 8339,
+      "max_delta": 0.34814453125,
+      "mean_delta_all_vertices": 0.001043458766650885
+    },
+    "browInnerUp": {
+      "moved_vertices": 6545,
+      "max_delta": 0.23507690231598585,
+      "mean_delta_all_vertices": 0.0006337863393189378
+    },
+    "browOuterUpLeft": {
+      "moved_vertices": 5844,
+      "max_delta": 0.3052673324589537,
+      "mean_delta_all_vertices": 0.0010096259825628083
+    },
+    "browOuterUpRight": {
+      "moved_vertices": 5889,
+      "max_delta": 0.3103332504526049,
+      "mean_delta_all_vertices": 0.001267889312368113
+    },
+    "browDownLeft": {
+      "moved_vertices": 5844,
+      "max_delta": 0.3052673324589537,
+      "mean_delta_all_vertices": 0.0010096259825628083
+    },
+    "browDownRight": {
+      "moved_vertices": 5889,
+      "max_delta": 0.3103332504526049,
+      "mean_delta_all_vertices": 0.001267889312368113
+    }
+  },
+  "zero_displacement_morphs": [],
+  "four_view_previews": [
+    "emma-facial-view-front.png",
+    "emma-facial-view-three-quarter.png",
+    "emma-facial-view-profile.png",
+    "emma-facial-view-rear.png"
+  ],
+  "exported_shape_key_count": 42,
+  "export_validation": "passed",
+  "missing_exported_shape_keys": [],
+  "preview_files": [
+    "emma-facial-neutral-preview.png",
+    "emma-facial-jaw-open-preview.png",
+    "emma-facial-blink-preview.png"
+  ],
+  "limitations": [
+    "Deformations are procedural test controls on the generic base topology.",
+    "They are not a sculpted Emma likeness and are not approved for production display.",
+    "Eye closure, lip contact, and viseme quality require visual review and on-device testing."
+  ]
+}

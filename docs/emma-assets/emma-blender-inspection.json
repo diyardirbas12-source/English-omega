@@ -1,0 +1,324 @@
+{
+  "source": "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb",
+  "mesh_objects": [
+    {
+      "name": "char1",
+      "vertices": 163993,
+      "polygons": 300000,
+      "world_bounds": {
+        "min": [
+          -0.3070434331893921,
+          -0.4708155691623688,
+          0.08248008787631989
+        ],
+        "max": [
+          0.33614569902420044,
+          0.5616533160209656,
+          1.6498582363128662
+        ]
+      },
+      "unrigged_unweighted_object": false,
+      "materials": [
+        "Material_0"
+      ],
+      "uv_layers": 1,
+      "shape_keys": [],
+      "vertex_groups": 24,
+      "weighted_vertices": 163993,
+      "unweighted_vertices": 0,
+      "vertex_group_weight_stats": [
+        {
+          "name": "Hips",
+          "weighted_vertices": 26589,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.6575325727462769,
+          "weight_mean": 0.17153549369277554
+        },
+        {
+          "name": "LeftUpLeg",
+          "weighted_vertices": 28239,
+          "weight_min": 0.0003485673223622143,
+          "weight_max": 1.0,
+          "weight_mean": 0.43801886997832806
+        },
+        {
+          "name": "LeftLeg",
+          "weighted_vertices": 8045,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.5317408975193688
+        },
+        {
+          "name": "LeftFoot",
+          "weighted_vertices": 7469,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.9954686164855957,
+          "weight_mean": 0.37423890632049983
+        },
+        {
+          "name": "LeftToeBase",
+          "weighted_vertices": 6100,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.5580132224174507
+        },
+        {
+          "name": "RightUpLeg",
+          "weighted_vertices": 28010,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.42680554624927924
+        },
+        {
+          "name": "RightLeg",
+          "weighted_vertices": 8272,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.5353244017941061
+        },
+        {
+          "name": "RightFoot",
+          "weighted_vertices": 6315,
+          "weight_min": 0.0003485673223622143,
+          "weight_max": 0.9984314441680908,
+          "weight_mean": 0.4358888184509324
+        },
+        {
+          "name": "RightToeBase",
+          "weighted_vertices": 6466,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.5709283522352838
+        },
+        {
+          "name": "Spine02",
+          "weighted_vertices": 31232,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.8419247269630432,
+          "weight_mean": 0.2918082513578022
+        },
+        {
+          "name": "Spine01",
+          "weighted_vertices": 25746,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.7453715801239014,
+          "weight_mean": 0.2152566867659311
+        },
+        {
+          "name": "Spine",
+          "weighted_vertices": 1034,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.10735873878002167,
+          "weight_mean": 0.020251963715677192
+        },
+        {
+          "name": "LeftShoulder",
+          "weighted_vertices": 21739,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.9928543567657471,
+          "weight_mean": 0.3002153926031118
+        },
+        {
+          "name": "LeftArm",
+          "weighted_vertices": 6395,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.4554736763912186
+        },
+        {
+          "name": "LeftForeArm",
+          "weighted_vertices": 3864,
+          "weight_min": 0.0013942692894488573,
+          "weight_max": 1.0,
+          "weight_mean": 0.5177853404568457
+        },
+        {
+          "name": "LeftHand",
+          "weighted_vertices": 9817,
+          "weight_min": 0.00365995685569942,
+          "weight_max": 1.0,
+          "weight_mean": 0.9333514761148569
+        },
+        {
+          "name": "neck",
+          "weighted_vertices": 22011,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.8041051626205444,
+          "weight_mean": 0.04167337447831913
+        },
+        {
+          "name": "Head",
+          "weighted_vertices": 62277,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.9197768938715406
+        },
+        {
+          "name": "head_end",
+          "weighted_vertices": 26885,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.010457019321620464,
+          "weight_mean": 0.0006114611175201465
+        },
+        {
+          "name": "headfront",
+          "weighted_vertices": 15984,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.3009878695011139,
+          "weight_mean": 0.01278176132645594
+        },
+        {
+          "name": "RightShoulder",
+          "weighted_vertices": 20114,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 0.984140157699585,
+          "weight_mean": 0.3151352575272276
+        },
+        {
+          "name": "RightArm",
+          "weighted_vertices": 6308,
+          "weight_min": 0.00017428366118110716,
+          "weight_max": 1.0,
+          "weight_mean": 0.47752055349435796
+        },
+        {
+          "name": "RightForeArm",
+          "weighted_vertices": 4346,
+          "weight_min": 0.0019171203020960093,
+          "weight_max": 1.0,
+          "weight_mean": 0.46203138147060985
+        },
+        {
+          "name": "RightHand",
+          "weighted_vertices": 9420,
+          "weight_min": 0.0003485673223622143,
+          "weight_max": 1.0,
+          "weight_mean": 0.9237123162359233
+        }
+      ],
+      "parent": "Armature"
+    },
+    {
+      "name": "Icosphere",
+      "vertices": 42,
+      "polygons": 80,
+      "world_bounds": {
+        "min": [
+          -0.9510578513145447,
+          -0.9999999403953552,
+          -1.0
+        ],
+        "max": [
+          0.9510578513145447,
+          0.9999999403953552,
+          1.0
+        ]
+      },
+      "unrigged_unweighted_object": true,
+      "materials": [],
+      "uv_layers": 1,
+      "shape_keys": [],
+      "vertex_groups": 0,
+      "weighted_vertices": 0,
+      "unweighted_vertices": 42,
+      "vertex_group_weight_stats": [],
+      "parent": null
+    }
+  ],
+  "armatures": [
+    {
+      "name": "Armature",
+      "bones": 24,
+      "bone_names": [
+        "Hips",
+        "LeftUpLeg",
+        "LeftLeg",
+        "LeftFoot",
+        "LeftToeBase",
+        "RightUpLeg",
+        "RightLeg",
+        "RightFoot",
+        "RightToeBase",
+        "Spine02",
+        "Spine01",
+        "Spine",
+        "LeftShoulder",
+        "LeftArm",
+        "LeftForeArm",
+        "LeftHand",
+        "neck",
+        "Head",
+        "head_end",
+        "headfront",
+        "RightShoulder",
+        "RightArm",
+        "RightForeArm",
+        "RightHand"
+      ],
+      "parent": null
+    }
+  ],
+  "actions": [
+    {
+      "name": "run",
+      "frame_range": [
+        0.0,
+        15.0
+      ]
+    },
+    {
+      "name": "walk",
+      "frame_range": [
+        0.0,
+        24.0
+      ]
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.9510578513145447,
+      -0.9999999403953552,
+      -1.0
+    ],
+    "max": [
+      0.9510578513145447,
+      0.9999999403953552,
+      1.6498582363128662
+    ],
+    "dimensions": [
+      1.9021157026290894,
+      1.9999998807907104,
+      2.649858236312866
+    ]
+  },
+  "preview_views": [
+    "front",
+    "rear",
+    "left",
+    "right"
+  ],
+  "head_bounds": {
+    "min": [
+      -0.1055433601140976,
+      -0.09255926311016083,
+      1.3471375703811646
+    ],
+    "max": [
+      0.11339079588651657,
+      0.18297988176345825,
+      1.6799994707107544
+    ],
+    "dimensions": [
+      0.21893414855003357,
+      0.2755391597747803,
+      0.33286190032958984
+    ],
+    "source": "Head vertex group"
+  },
+  "head_preview_views": [
+    "head-front",
+    "head-rear",
+    "head-left",
+    "head-right"
+  ]
+}

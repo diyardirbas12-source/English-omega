@@ -1,0 +1,51 @@
+{
+  "status": "isolated_proportional_sculpt_candidate_not_reference_verified",
+  "source_glb": "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb",
+  "candidate_glb": "docs/emma-assets/emma-sculpt-candidate.glb",
+  "candidate_bytes": 23309040,
+  "head_vertex_count": 57524,
+  "head_bounds_min": [
+    -8.644563674926758,
+    -12.428481101989746,
+    137.9234161376953
+  ],
+  "head_bounds_max": [
+    9.516200065612793,
+    15.125432968139648,
+    167.9999542236328
+  ],
+  "sculpt_keys": {
+    "emma_oval_jaw_refine": {
+      "moved_vertices": 6515,
+      "max_delta": 0.0563938156493522
+    },
+    "emma_cheek_soft_volume": {
+      "moved_vertices": 12996,
+      "max_delta": 0.2571126513299919
+    },
+    "emma_chin_refine": {
+      "moved_vertices": 5121,
+      "max_delta": 0.15855347360939018
+    },
+    "emma_nose_bridge_tip": {
+      "moved_vertices": 9849,
+      "max_delta": 0.9087840857534522
+    },
+    "emma_lip_definition": {
+      "moved_vertices": 3598,
+      "max_delta": 0.3710120663338673
+    }
+  },
+  "combined_keys_enabled_for_previews": true,
+  "four_view_previews": [
+    "emma-sculpt-candidate-front.png",
+    "emma-sculpt-candidate-three-quarter.png",
+    "emma-sculpt-candidate-profile.png",
+    "emma-sculpt-candidate-rear.png"
+  ],
+  "limitations": [
+    "The uploaded Emma reference image is not available as a readable image file inside this Blender job, so pixel-based multi-view landmark fitting has not been performed.",
+    "The current licensed base mesh has a tied-up bun and short rear hair; this candidate does not yet replace it with Emma's long wavy chestnut hairstyle.",
+    "This is a restrained geometric proportion candidate, not a final likeness and must not replace the production asset until visual review against all four reference views."
+  ]
+}

@@ -1,0 +1,291 @@
+name: Inspect and render Emma GLB
+
+on:
+  push:
+    branches: [emma-cloud-pipeline]
+    paths:
+      - ".github/workflows/emma-blender-inspection.yml"
+      - "cloud/emma-reconstruction/inspect_and_render.py"
+      - "cloud/emma-reconstruction/build_facial_rig_candidate.py"
+      - "cloud/emma-reconstruction/build_emma_likeness_candidate.py"
+      - "cloud/emma-reconstruction/build_emma_head_detail_candidate.py"
+      - "cloud/emma-reconstruction/emma-reference-landmarks.json"
+      - "cloud/emma-reconstruction/EMMA_REFERENCE_AND_ACCEPTANCE_SPEC.md"
+      - "docs/emma-assets/production-visual-approval.json"
+      - "docs/tests/smoke.mjs"
+      - "app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: emma-blender-inspection-final
+  cancel-in-progress: true
+
+jobs:
+  inspect-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install Blender
+        run: |
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends blender python3-numpy python3-pil
+          blender --version
+          python3 --version
+
+      - name: Import, inspect and render GLB
+        env:
+          EMMA_GLB: app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          mkdir -p docs/emma-assets
+          rm -f docs/emma-assets/emma-*.png docs/emma-assets/emma-*.json docs/emma-assets/emma-*.glb docs/emma-assets/production-approval-status.txt
+          blender --background --factory-startup --python cloud/emma-reconstruction/inspect_and_render.py
+          for VIEW in front rear left right head-front head-rear head-left head-right; do test -s "docs/emma-assets/emma-base-${VIEW}-preview.png"; done
+          test -s docs/emma-assets/emma-blender-inspection.json
+          python3 -m json.tool docs/emma-assets/emma-blender-inspection.json >/dev/null
+          # The facial rig requires Emma_Mouth_Cavity, which is created only by
+          # the rebuilt-head stage below. Do not run it against the base GLB here.
+
+      - name: Build isolated Emma proportion-sculpt candidate
+        env:
+          EMMA_GLB: app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_emma_likeness_candidate.py
+          test -s docs/emma-assets/emma-sculpt-candidate.glb
+          python3 -m json.tool docs/emma-assets/emma-sculpt-candidate.json >/dev/null
+          for VIEW in front three-quarter profile rear; do test -s "docs/emma-assets/emma-sculpt-candidate-${VIEW}.png"; done
+          python3 - <<'PY'
+          import json
+          d=json.load(open("docs/emma-assets/emma-sculpt-candidate.json",encoding="utf-8"))
+          assert len(d["sculpt_keys"]) == 5
+          assert all(v["moved_vertices"] >= 20 for v in d["sculpt_keys"].values())
+          assert d["status"] == "isolated_proportional_sculpt_candidate_not_reference_verified"
+          print("Emma proportion sculpt candidate checks passed")
+          PY
+
+      - name: Build permanent Emma head sculpt and facial features
+        env:
+          EMMA_GLB: app/src/main/assets/english_omega_pwa/emma-assets/emma-base-rigged.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          python3 -m py_compile cloud/emma-reconstruction/build_emma_head_detail_candidate.py
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_emma_head_detail_candidate.py
+          test -s docs/emma-assets/emma-head-detail-candidate.glb
+          python3 -m json.tool docs/emma-assets/emma-head-detail-report.json >/dev/null
+          for VIEW in front three-quarter profile rear; do test -s "docs/emma-assets/emma-head-detail-${VIEW}.png"; done
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          d=json.load(open("docs/emma-assets/emma-head-detail-report.json",encoding="utf-8"))
+          assert d["head_vertices_permanently_sculpted"] > 100
+          assert d["facial_detail_objects"] >= 15
+          assert len(d["four_view_renders"]) == 4
+          fit=d["facial_reference_fit"]
+          bounds=d["head_bounds_local"]
+          height=bounds["dimensions"][2]
+          zmin=bounds["min"][2]
+          ref=json.load(open("cloud/emma-reconstruction/emma-reference-landmarks.json",encoding="utf-8"))["front"]
+          top=float(ref["hair_part"][1]); chin=float(ref["chin"][1]); span=chin-top
+          fraction=lambda key:(chin-float(ref[key][1]))/span
+          eye_y=(float(ref["left_eye_center"][1])+float(ref["right_eye_center"][1]))*.5
+          expected_eye=(chin-eye_y)/span
+          face_x=[float(p[0]) for p in ref["face_outline"]]
+          expected_spacing=abs(float(ref["right_eye_center"][0])-float(ref["left_eye_center"][0]))/(max(face_x)-min(face_x))
+          expected_brow=(fraction("left_brow_center")+fraction("right_brow_center"))*.5
+          expected_nose=fraction("nose_tip")
+          expected_mouth=fraction("mouth_center")
+          assert abs(fit["eye_center_spacing_local"]/bounds["dimensions"][0]-expected_spacing)<1e-6
+          assert abs((fit["eye_center_height_local"]-zmin)/height-expected_eye)<1e-6
+          assert abs((fit["brow_height_local"]-zmin)/height-expected_brow)<1e-6
+          assert abs((fit["nose_tip_height_local"]-zmin)/height-expected_nose)<1e-6
+          assert abs((fit["mouth_center_height_local"]-zmin)/height-expected_mouth)<1e-6
+          assert d["hair_lock_count"] >= 80, d.get("hair_lock_count")
+          # Keep candidate generation and diagnostic rigging running even when
+          # the hairstyle is visibly incomplete. The production gate below remains
+          # hard-fail: missing mantle/clearance/weighted rig is a failed build,
+          # never an implicit pass. This separation ensures all diagnostic outputs
+          # are produced in one run instead of stopping before facial-rig analysis.
+          g=d["glb_roundtrip_validation"]
+          hair_structure_ok=(
+            g.get("hair_mantle_created") is True
+            and g.get("hair_cap_created") is True
+            and g.get("hair_cap_vertex_count", 0) >= 1000
+            and g.get("hair_cap_face_count", 0) >= 1000
+            and g.get("scalp_surface_vertex_samples", 0) >= 1000
+            and g.get("scalp_surface_clearance_min_local") is not None
+            and g.get("scalp_surface_vertex_corrections", 0) >= 1000
+          )
+          hair_rig=d.get("hair_rig_attachment_validation", {})
+          hair_rig_ok=(hair_rig.get("passed") is True and hair_rig.get("weighted_hair_mesh_count", 0) >= 1)
+          print("HAIR_STRUCTURE_DIAGNOSTIC="+json.dumps({"passed":hair_structure_ok,"rig_passed":hair_rig_ok,"mantle_created":g.get("hair_mantle_created",False)}))
+          assert d["glb_roundtrip_validation"].get("front_hair_lock_count") == 8
+          assert d["glb_roundtrip_validation"].get("hair_curtain_created") is False
+          assert len(d["glb_roundtrip_validation"]["hair_lock_names"]) == 80
+          assert len(d["glb_roundtrip_validation"]["front_hair_lock_names"]) == 8
+          g=d["glb_roundtrip_validation"]
+          assert g.get("passed") is True, f"GLB round-trip validation did not pass: {g}"
+          assert g.get("front_hair_eye_clearance_passed") is True, f"Front hair intrudes into the facial feature zone: {g}"
+          assert not g.get("missing_front_hair_locks"), g.get("missing_front_hair_locks")
+          assert g.get("front_face_occlusion_strands") == 0, f"Hair strands occlude the face: {g}"
+          assert g.get("feature_bounds_within_character") is True, f"Facial geometry escaped character bounds: {g}"
+          assert g["hair_front_clearance_local"] > g["hair_front_exclusion_threshold"]
+          assert len(g["hair_lock_names"]) == d["hair_lock_count"]
+          assert g["rear_hair_lock_count"] == 64
+          assert all(n in g["reimported_mesh_vertex_counts"] for n in g["hair_lock_names"])
+          # A generated candidate is not the same as a production-approved model.
+          # Keep the diagnostic build green when a human/reference gate is pending,
+          # but never copy an unapproved GLB into the Android/PWA production assets.
+          scalp=d["connected_scalp_reconstruction"]
+          assert scalp.get("skin_vertices_deleted") == 0
+          if scalp.get("attempted"):
+              assert scalp.get("passed") is True, scalp
+              assert scalp.get("created_scalp_faces", 0) > 0, scalp
+              assert scalp.get("boundary_loop_count") == 1, scalp
+          a=d["acceptance"]
+          # A programmatically generated candidate is never visually approved by itself.
+          # Require an explicit four-view review bound to the exact candidate bytes.
+          candidate=pathlib.Path("docs/emma-assets/emma-head-detail-candidate.glb")
+          manifest_path=pathlib.Path("docs/emma-assets/production-visual-approval.json")
+          visual_ok=False
+          if candidate.is_file() and manifest_path.is_file():
+              manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+              digest=hashlib.sha256(candidate.read_bytes()).hexdigest()
+              visual_ok=(manifest.get("status")=="APPROVED"
+                         and manifest.get("candidate_sha256")==digest
+                         and bool(manifest.get("reviewer"))
+                         and bool(manifest.get("reviewed_at")))
+              views=manifest.get("four_view_review",{})
+              for view in ("front","three_quarter","profile","rear"):
+                  item=views.get(view,{})
+                  visual_ok=visual_ok and item.get("approved") is True
+                  for metric in ("likeness_score","hair_score","silhouette_score"):
+                      value=item.get(metric)
+                      visual_ok=visual_ok and isinstance(value,(int,float)) and 0.85 <= value <= 1.0
+                  evidence=item.get("evidence_file")
+                  evidence_hash=item.get("evidence_sha256")
+                  if not isinstance(evidence,str) or not evidence.startswith("docs/emma-assets/review-evidence/"):
+                      visual_ok=False
+                  else:
+                      evidence_path=pathlib.Path(evidence)
+                      visual_ok=visual_ok and evidence_path.is_file()
+                      if evidence_path.is_file():
+                          visual_ok=visual_ok and evidence_hash==hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+          approved=(
+            a["legacy_hair_removal"]["passed"]
+            and a["legacy_hair_removal"]["removed_faces"] >= 50
+            and a["legacy_hair_removal"]["head_faces_tested"] >= 100
+            and a["legacy_hair_removal"]["four_view_visual_confirmation"]
+            and a["facial_surface_integration"]["passed"]
+            and a["reference_likeness"]["passed"]
+            and a["production_approved"]
+            and visual_ok
+            and hair_structure_ok
+            and hair_rig_ok
+          )
+          with open("docs/emma-assets/production-approval-status.txt","w") as f:
+              f.write("APPROVED\n" if approved else "BLOCKED_PENDING_VALIDATION\n")
+          if approved:
+              print("Emma production acceptance criteria passed")
+          else:
+              print("Candidate generation passed; production promotion remains blocked by explicit quality gates.")
+          PY
+          if grep -qx "APPROVED" docs/emma-assets/production-approval-status.txt; then
+            install -D -m 0644 docs/emma-assets/emma-head-detail-candidate.glb app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb
+            test -s app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb
+          else
+            rm -f app/src/main/assets/english_omega_pwa/emma-assets/emma-production.glb
+            echo "Production asset removed/absent: candidate has not passed all approval gates."
+          fi
+
+      - name: Build facial rig from rebuilt Emma head candidate
+        env:
+          EMMA_GLB: docs/emma-assets/emma-head-detail-candidate.glb
+          EMMA_OUT: docs/emma-assets
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+          python3 -m py_compile cloud/emma-reconstruction/build_facial_rig_candidate.py
+          blender --background --factory-startup --python cloud/emma-reconstruction/build_facial_rig_candidate.py
+          test -s docs/emma-assets/emma-facial-rig-candidate.glb
+          python3 - <<'PY'
+          import json
+          p="docs/emma-assets/emma-facial-rig-candidate.json"
+          d=json.load(open(p,encoding="utf-8"))
+          required={"jawOpen","mouthClose","mouthFunnel","mouthPucker","viseme_PP","viseme_FF","viseme_TH","viseme_aa","viseme_E","viseme_I","viseme_O","viseme_U","eyeBlinkLeft","eyeBlinkRight","browInnerUp"}
+          actual=set(d["shape_keys"])
+          assert required <= actual, sorted(required-actual)
+          assert d["shape_key_count"] >= 35
+          assert d["export_validation"] == "passed"
+          assert not d["zero_displacement_morphs"], d["zero_displacement_morphs"]
+          assert d["source"].endswith("emma-head-detail-candidate.glb"), d["source"]
+          assert d["exported_shape_key_count"] >= d["shape_key_count"]
+          assert d.get("armature_attachment_validation", {}).get("passed") is True, "Facial morphs are not validated on the animated head rig"
+          assert d["viseme_alias_count"] == 0, "Distinct phoneme controls collapsed into identical poses"
+          assert len(d["viseme_distinctness_max_pose_delta"]) == 105
+          assert all(delta > 1e-6 for delta in d["viseme_distinctness_max_pose_delta"].values())
+          cavity_required={"jawOpen","mouthOpen","mouthClose","mouthFunnel","mouthPucker","viseme_PP","viseme_aa","viseme_O"}
+          assert cavity_required <= set(d["mouth_cavity_morphs"])
+          assert d["mouth_cavity_export_validation"] == "passed"
+          assert not d["mouth_cavity_missing_morphs"], d["mouth_cavity_missing_morphs"]
+          assert all(m["moved_vertices"] > 0 for m in d["mouth_cavity_morph_metrics"].values())
+          print("Rebuilt-head facial morphs and GLB round-trip checks passed")
+          PY
+
+      - name: Write inspection status summary
+        if: always()
+        run: |
+          cat > cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md <<'EOF'
+          # Blender GLB inspection
+
+          Reports and four-view renders are uploaded as the `emma-inspection-diagnostics` workflow artifact, including when production acceptance is blocked.
+
+          The source character combines skin and legacy hair in one skinned mesh. The candidate removes a connected posterior bun patch only when the UV classifier finds one compact posterior component with a single closed manifold boundary. It fills the opening and verifies that no skin vertices were deleted and every boundary edge is manifold. If any guard fails, the connected patch is retained and the JSON report records why.
+
+          The current source GLB is a generic character and does not match the supplied Emma reference. Its head preview must never be published or described as Emma's rebuilt portrait. The generated head-detail and facial-rig GLBs are diagnostic candidates only: legacy hair removal, facial-surface integration, and calibrated four-view likeness checks must pass before any candidate is promoted. The Android app must keep its existing safe fallback until a genuinely reference-matched production GLB is available.
+          EOF
+
+      - name: Upload Emma diagnostics even when acceptance fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emma-inspection-diagnostics
+          path: |
+            docs/emma-assets/*.json
+            docs/emma-assets/*.png
+            docs/emma-assets/*.glb
+            cloud/emma-reconstruction/BLENDER_INSPECTION_STATUS.md
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: FAIL build unless Emma passes visual production acceptance
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATUS="docs/emma-assets/production-approval-status.txt"
+          if [[ ! -s "$STATUS" ]]; then
+            echo "VISUAL ACCEPTANCE FAILED: no production approval report was generated."
+            exit 1
+          fi
+          if ! grep -qx "APPROVED" "$STATUS"; then
+            echo "VISUAL ACCEPTANCE FAILED: Emma is not visually/reference approved."
+            echo "The candidate may be exported for diagnostics, but it is not a successful production build."
+            cat "$STATUS"
+            exit 1
+          fi
+          echo "Emma passed all required visual production acceptance gates."
+

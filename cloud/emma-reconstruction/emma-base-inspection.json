@@ -1,0 +1,16 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0"
+  },
+  "meshCount": 1,
+  "nodeCount": 26,
+  "skinCount": 1,
+  "animations": [
+    "run",
+    "walk"
+  ],
+  "materials": 1,
+  "textures": 3,
+  "bytes": 12902608
+}
