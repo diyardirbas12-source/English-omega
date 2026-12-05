@@ -702,11 +702,13 @@ for v in head_mesh.data.vertices:
             delta_y += D*.006*socket-D*.010*upper-D*.007*lower
             if upper>.22: integrated_surface_metrics["upper_lids"]+=1
             if lower>.22: integrated_surface_metrics["lower_lids"]+=1
-    bridge=math.exp(-.5*((x-cx)/(W*.050))**2-.5*((z-(lo.z+H*.565))/(H*.18))**2)
-    tip=math.exp(-.5*((x-cx)/(W*.070))**2-.5*((z-(lo.z+H*.44))/(H*.050))**2)
+    nose_bridge_fraction=reference_z_fraction("nose_bridge_midpoint")
+nose_tip_fraction=reference_z_fraction("nose_tip")
+bridge=math.exp(-.5*((x-cx)/(W*.050))**2-.5*((z-(lo.z+H*nose_bridge_fraction))/(H*.18))**2)
+    tip=math.exp(-.5*((x-cx)/(W*.070))**2-.5*((z-(lo.z+H*nose_tip_fraction))/(H*.050))**2)
     delta_y -= D*(.010*bridge+.014*tip)
     if bridge>.2 or tip>.2: integrated_surface_metrics["nose_bridge_tip"]+=1
-    mz=lo.z+H*.34
+    mz=lo.z+H*reference_z_fraction("mouth_center")
     mouth_x=(x-cx)/(W*.13)
     if abs(mouth_x)<1.25:
         width_gate=math.exp(-.5*(mouth_x/.82)**4)
