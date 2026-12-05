@@ -122,9 +122,12 @@ jobs:
           g=d["glb_roundtrip_validation"]
           hair_structure_ok=(
             g.get("hair_mantle_created") is True
+            and g.get("hair_cap_created") is True
+            and g.get("hair_cap_vertex_count", 0) >= 1000
+            and g.get("hair_cap_face_count", 0) >= 1000
             and g.get("scalp_surface_vertex_samples", 0) >= 1000
             and g.get("scalp_surface_clearance_min_local") is not None
-            and g.get("scalp_surface_vertex_corrections", 0) >= 1
+            and g.get("scalp_surface_vertex_corrections", 0) >= 1000
           )
           hair_rig=d.get("hair_rig_attachment_validation", {})
           hair_rig_ok=(hair_rig.get("passed") is True and hair_rig.get("weighted_hair_mesh_count", 0) >= 1)
