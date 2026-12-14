@@ -72,3 +72,7 @@ The CI workflow fetches the sherpa-onnx AAR and the model assets before building
 - Local model inference can run without a paid API or cloud account.
 - If an external endpoint or Supabase project is configured, the relevant conversation or progress data is sent to that service.
 - Source code is MIT-licensed. Model weights and third-party runtime assets have their own licenses; check the exact upstream terms before commercial distribution.
+
+
+## Lightweight online edition
+The PWA is online-first. Its Three.js r160 dependency is fetched from a pinned CDN only when the learner opens the speaking screen; the large local copy is removed from the web and Android asset bundles. The service worker keeps only the small application shell and refreshes navigation from the network. The browser edition does not bundle LLM or speech model weights. Generative tutoring requires a user-configured compatible endpoint; without one, only limited local correction rules are available.

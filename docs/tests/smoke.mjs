@@ -13,7 +13,6 @@ const manifestText = read(resolve(docsDir, 'manifest.webmanifest'));
 const manifest = JSON.parse(manifestText);
 const sw = read(resolve(docsDir, 'sw.js'));
 const emma3d = read(resolve(docsDir, 'emma-3d.js'));
-const threeRuntime = read(resolve(docsDir, 'vendor/three.min.js'));
 const modelInstaller = read(resolve(root, 'app/src/main/java/com/englishomega/app/models/OfflineModelInstaller.kt'));
 const kokoroSpeaker = read(resolve(root, 'app/src/main/java/com/englishomega/app/audio/SherpaKokoroSpeaker.kt'));
 const forcedAligner = read(resolve(root, 'app/src/main/java/com/englishomega/app/audio/OfflineForcedAligner.kt'));
@@ -23,11 +22,10 @@ const androidMain = read(resolve(root, 'app/src/main/java/com/englishomega/app/M
 const androidManifest = read(resolve(root, 'app/src/main/AndroidManifest.xml'));
 const nativeCpp = read(resolve(root, 'app/src/main/cpp/native_bridge.cpp'));
 const nativeCmake = read(resolve(root, 'app/src/main/cpp/CMakeLists.txt'));
-assert.ok(threeRuntime.length > 500000 && threeRuntime.includes('REVISION'), 'Local Three.js runtime is present');
-assert.ok(sw.includes('./vendor/three.min.js') && sw.includes('./emma-3d.js'), 'Offline cache includes Emma 3D runtime');
 new Script(emma3d, { filename: 'docs/emma-3d.js' });
-assert.ok(html.includes('./vendor/three.min.js'), 'Pinned Three.js runtime is declared');
-assert.ok(html.includes('./emma-3d.js'), 'Emma 3D rig is loaded');
+assert.ok(html.includes('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'), 'Pinned Three.js CDN is declared');
+assert.ok(html.includes('function loadEmma3D()') && html.includes('if(v==="speak")loadEmma3D()'), 'Emma 3D is lazy-loaded only when the speaking view opens');
+assert.ok(!sw.includes('three.min.js') && !sw.includes('emma-3d.js'), 'Large 3D runtime is not precached by the online-first service worker');
 assert.ok(html.includes('id="nativeModels"') && html.includes('installRecommendedModel') && html.includes('onModelProgress') && html.includes('onModelResult'), 'Android PWA exposes model download, progress and result handling');
 assert.ok(nativeBridge.includes('fun getModelStatus()') && nativeBridge.includes('forcedAlignerInstalled') && nativeBridge.includes('fun installRecommendedModel') && !nativeBridge.includes('BundledModelInstaller'), 'Android bridge reports on-device forced-aligner model readiness');
 assert.ok(nativeBridge.includes('ensureLlamaReady()') && nativeBridge.includes('ensureWhisperReady()') && nativeBridge.includes('ensureKokoroReady()') && nativeBridge.includes('loaded lazily'), 'Large native models load only when their feature is first used');
@@ -78,8 +76,7 @@ for (const [file, expected] of [
   ['index.html', html],
   ['manifest.webmanifest', manifestText],
   ['sw.js', sw],
-  ['emma-3d.js', emma3d],
-  ['vendor/three.min.js', threeRuntime]
+  ['emma-3d.js', emma3d]
 ]) {
   const embedded = read(resolve(androidPwaDir, file));
   assert.equal(embedded, expected, 'Android embedded PWA must match docs/' + file);
@@ -95,5 +92,5 @@ for (const icon of manifest.icons) {
   const local = resolve(docsDir, icon.src.replace(/^\.\//, ''));
   assert.ok(existsSync(local), 'Manifest icon exists: ' + icon.src);
 }
-assert.ok(sw.includes('install') && sw.includes('fetch'), 'Service worker install and fetch handlers exist');
+assert.ok(sw.includes('install') && sw.includes('fetch') && sw.includes('event.request.mode==="navigate"'), 'Online-first service worker installs and refreshes navigation requests');
 console.log('ENGLISH Ω PWA and Android embedded-copy smoke tests passed.');
